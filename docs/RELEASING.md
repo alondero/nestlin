@@ -4,7 +4,7 @@ This guide is for maintainers preparing and validating Nestlin releases. The [Re
 
 ## Before tagging
 
-1. Choose an unused stable `vX.Y.Z` version. The tag is the version authority. The first candidate prepared for this process is [v0.2.0](releases/v0.2.0.md); review its scope before cutting the tag.
+1. Choose an unused stable `vX.Y.Z` version. The tag is the version authority. The first public release prepared with this process is [v0.0.1](releases/v0.0.1.md).
 2. Copy the previous notes to `docs/releases/vX.Y.Z.md`, change the title to `# Nestlin vX.Y.Z`, and update Highlights, Downloads, Known limitations and Save compatibility from commits since the last published tag. Link the notes from this page. Run `python tools/release.py validate vX.Y.Z`; incomplete notes or invalid versions fail before building. The Save compatibility section must include the exact lines `Save-state format version: N.` and `Minimum readable save-state version: M.` matching `SaveState.VERSION` and `MIN_SUPPORTED_VERSION`; the validator checks both against production source.
 3. Run `./gradlew build validateTaskGraph --warning-mode=fail`, `python tools/docs_lint.py`, and `git diff --check`. Run relevant bootcheck, Mesen2 and native/manual acceptance checks for changed areas. Document unavailable checks.
 4. Before tagging, dispatch a dry run from the candidate branch:
