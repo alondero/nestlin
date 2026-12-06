@@ -47,6 +47,8 @@ class Nestlin {
     // and we emit one PPU tick per 10 credits: NTSC = exactly 3, PAL = 3,3,3,3,4 (avg 3.2).
     private var ppuDotCredit: Int = 0
 
+    private val rewindSerializationScratch = SaveState.SerializationScratch()
+
     // --- Rewind (issue #52 + #189) ---
     // The ring buffer is constructed here; the state machine in `session/` owns the
     // IDLE/SCRUBBING/WAS_REWINDING transitions. Buffer itself is the same bounded-array backing
@@ -119,8 +121,8 @@ class Nestlin {
         // Constructed BEFORE the frame-completion listener below so the listener can reference it.
         rewind = RewindStateMachine(
             buffer = rewindBuffer,
-            saveState = { saveCurrentStateToBytes() },
-            loadState = { bytes -> loadCurrentStateFromBytes(bytes) },
+            saveState = { out -> saveCurrentStateTo(out) },
+            loadState = { bytes, length -> loadCurrentStateFromBytes(bytes, length) },
             renderOneFrame = { runOneFrameForRender() },
             setMuted = { muted -> apu.outputMuted = muted },
             paceFrame = { paceRewindFrame() },
@@ -443,25 +445,23 @@ class Nestlin {
     // the state machine does the transitions; we expose the per-tick side effects here.
     // ---------------------------------------------------------------------------------------
 
-    /** Serialise the current state into a savestate blob — used by [RewindStateMachine.saveState]. */
-    private fun saveCurrentStateToBytes(): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
+    /** Serialise the current state into a savestate stream — used by [RewindStateMachine.saveState]. */
+    private fun saveCurrentStateTo(out: OutputStream) {
         // Issue #271: thread the configured RA progress bridge into every
         // rewind snapshot. Without this, every per-frame rewind capture
         // would produce a zero-length trailer (the SaveState default) and
         // the runtime progress would never ride alongside the snapshot —
         // defeating the central property the issue requires.
-        SaveState.save(this, out, raProgressCapture)
-        return out.toByteArray()
+        SaveState.save(this, out, raProgressCapture, serializationScratch = rewindSerializationScratch)
     }
 
     /** Restore from a savestate blob — used by [RewindStateMachine.loadState]. */
-    private fun loadCurrentStateFromBytes(bytes: ByteArray) {
-        // Issue #271: pair counterpart to saveCurrentStateToBytes. The
+    private fun loadCurrentStateFromBytes(bytes: ByteArray, length: Int) {
+        // Issue #271: pair counterpart to saveCurrentStateTo. The
         // rewind loader routes through the same restore callback as the
         // public loadState, so the runtime timeline stays in sync with
         // the emulator timeline on every scrub step.
-        SaveState.load(this, java.io.ByteArrayInputStream(bytes), raProgressRestore)
+        SaveState.load(this, java.io.ByteArrayInputStream(bytes, 0, length), raProgressRestore)
     }
 
     /**

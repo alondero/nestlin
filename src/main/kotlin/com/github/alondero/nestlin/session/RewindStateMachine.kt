@@ -1,8 +1,7 @@
 package com.github.alondero.nestlin.session
 
 import com.github.alondero.nestlin.rewind.RewindBuffer
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 
 /**
  * Pure state-transition table for the hold-Backspace rewind feature (issue #52),
@@ -33,8 +32,8 @@ import java.io.ByteArrayOutputStream
  */
 class RewindStateMachine(
     private val buffer: RewindBuffer,
-    private val saveState: () -> ByteArray,
-    private val loadState: (ByteArray) -> Unit,
+    private val saveState: (OutputStream) -> Unit,
+    private val loadState: (ByteArray, Int) -> Unit,
     private val renderOneFrame: () -> Unit,
     private val setMuted: (Boolean) -> Unit,
     /** Sleep ~one display frame between rewind steps so scrubbing reads at ~3× real-time backward. */
@@ -67,9 +66,6 @@ class RewindStateMachine(
 
     /** Frames to walk back per rewind step. Paced at ~display rate (60 Hz), 3 frames/step = ~3× real-time backward. */
     var framesPerStep: Int = 3
-
-    /** Pre-size the per-frame snapshot stream to skip the early doubling reallocs. A typical savestate is ~10 KB. */
-    private val initialSnapshotCapacity = 16 * 1024
 
     // Set while a rewind step is re-rendering a frame, so the capture listener doesn't record
     // re-simulated frames back into the buffer (which would corrupt the timeline being scrubbed).
@@ -137,7 +133,7 @@ class RewindStateMachine(
      * next step reloads from the ring, so that drift never compounds.
      */
     private fun stepScrub() {
-        val snapshot = buffer.rewind(framesPerStep)
+        val snapshot = buffer.rewindSnapshot(framesPerStep)
         if (snapshot == null) {
             // Empty buffer (Backspace held before any frame was captured): nothing to scrub to,
             // and capture only runs during normal play, so the buffer can never fill while we
@@ -148,7 +144,7 @@ class RewindStateMachine(
         }
         suppressCapture = true
         try {
-            loadState(snapshot)
+            loadState(snapshot.bytes, snapshot.length)
             renderOneFrame()
         } finally {
             suppressCapture = false
@@ -171,12 +167,7 @@ class RewindStateMachine(
         if (suppressCapture) return
         if (!isGameLoaded()) return
         try {
-            val out = ByteArrayOutputStream(initialSnapshotCapacity)
-            // SaveState.save is itself a free function that takes a Nestlin; we route via the
-            // saveState lambda so the state machine is testable with a fake.
-            val blob = saveState()
-            out.write(blob)
-            buffer.capture(out.toByteArray())
+            buffer.captureSerialized(saveState)
         } catch (t: Throwable) {
             onCaptureFailure(t)
         }
