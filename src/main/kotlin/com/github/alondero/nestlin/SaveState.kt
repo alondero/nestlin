@@ -143,7 +143,13 @@ object SaveState {
         fun restore(progress: ByteArray?)
     }
 
+    class SerializationScratch {
+        internal val mapperBuffer = ByteArrayOutputStream()
+    }
+
     class IncompatibleSaveStateException(message: String) : RuntimeException(message)
+
+    private val EMPTY_PROGRESS = ByteArray(0)
 
     /**
      * Write the current emulator state to [out].
@@ -160,6 +166,7 @@ object SaveState {
         out: OutputStream,
         captureProgress: ProgressCapture = ProgressCapture { null },
         version: Int = VERSION,
+        serializationScratch: SerializationScratch? = null,
     ) {
         val game = nestlin.cpu.currentGame
             ?: throw IllegalStateException("No game loaded; cannot save state")
@@ -189,7 +196,7 @@ object SaveState {
         nestlin.memory.controller1.saveState(dos)
         nestlin.memory.controller2.saveState(dos)
 
-        val mapperBuf = ByteArrayOutputStream()
+        val mapperBuf = serializationScratch?.mapperBuffer?.apply { reset() } ?: ByteArrayOutputStream()
         nestlin.memory.mapper?.saveState(DataOutputStream(mapperBuf))
         dos.writeInt(mapperBuf.size())
         mapperBuf.writeTo(dos)
@@ -203,8 +210,8 @@ object SaveState {
         // returning an unbounded buffer.
         val progress = captureProgress.capture()
         val progressToWrite = when {
-            progress == null -> ByteArray(0)
-            progress.size > MAX_RA_PROGRESS_BYTES -> ByteArray(0)
+            progress == null -> EMPTY_PROGRESS
+            progress.size > MAX_RA_PROGRESS_BYTES -> EMPTY_PROGRESS
             else -> progress
         }
         dos.writeInt(progressToWrite.size)

@@ -38,8 +38,8 @@ class RewindStateMachineTest {
 
         val machine = RewindStateMachine(
             buffer = buffer,
-            saveState = { saveCount++; byteArrayOf(saveCount.toByte()) },
-            loadState = { loadCount++ },
+            saveState = { out -> saveCount++; out.write(byteArrayOf(saveCount.toByte())) },
+            loadState = { _, _ -> loadCount++ },
             renderOneFrame = { renderCount++ },
             setMuted = { muted = it },
             paceFrame = { paceCount++ },
@@ -169,7 +169,7 @@ class RewindStateMachineTest {
         val machine = RewindStateMachine(
             buffer = h.buffer,
             saveState = { throw IllegalStateException("simulated mapper save failure") },
-            loadState = { h.loadCount++ },
+            loadState = { _, _ -> h.loadCount++ },
             renderOneFrame = { h.renderCount++ },
             setMuted = { h.muted = it },
             paceFrame = { h.paceCount++ },

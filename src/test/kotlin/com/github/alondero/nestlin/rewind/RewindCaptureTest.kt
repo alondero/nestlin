@@ -100,4 +100,22 @@ class RewindCaptureTest {
         assertArrayEquals(pathA, pathB,
             "Running forward from a buffered rewind snapshot must be deterministic")
     }
+    @Test
+    fun `a snapshot captured into a reused full-ring slot is a valid restartable state`() {
+        val nes = newNestlinAtReset()
+        runFrames(nes, 605)
+
+        val rewound = nes.rewindBuffer.rewind(0)!!
+        nes.loadState(ByteArrayInputStream(rewound))
+        runFrames(nes, 3)
+        val pathA = snapshot(nes)
+
+        nes.loadState(ByteArrayInputStream(rewound))
+        runFrames(nes, 3)
+        val pathB = snapshot(nes)
+
+        assertArrayEquals(pathA, pathB,
+            "A full-ring snapshot written into reused storage must remain restartable")
+    }
+
 }

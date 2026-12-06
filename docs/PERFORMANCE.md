@@ -23,7 +23,7 @@ requiring measurement in their own production paths.
 | 3 | Check sprite Y before constructing a complete sprite record. `getSprite` ran for up to 64 candidates on every rendering scanline. | Retain rotated OAMADDR order, the eight-sprite limit, ninth-sprite overflow, height/flips, and immutable evaluation-time snapshots. | Implemented: construct `SpriteData` only after selecting a sprite. |
 | 4 | Reuse selected-sprite scratch slots and remove per-pixel list iterators and scanline `addAll` copies. Baseline allocation samples included `ActiveSprite`, `SecondaryOamEntry`, list iterators and backing arrays. | Preserve shift-register updates, fetch order/dummy reads, A12 edges, sprite-zero hits, and mid-scanline saves. | Implemented in the [issue #323 follow-up](#sprite-scratch-follow-up-issue-323): bounded evaluation/active/next slots, array swaps and indexed loops. |
 | 5 | Use primitive loops or a measured packed-pixel path for UI RGB conversion. `NestlinApplication.frameUpdated` uses nested `withIndex().forEach` on primitive pixel rows. | Preserve exact RGB output, screenshots and buffer ownership. Measure JavaFX allocations first: the headless benchmark excludes this path. | [Issue #321](https://github.com/alondero/nestlin/issues/321). |
-| 6 | Remove redundant rewind serialization copies and reuse scratch streams. `Nestlin` produces a copied blob, then `RewindStateMachine` copies it through another stream. Rewind adds about 75 KB/frame in this fixture. | Retain an immutable snapshot every frame, save-file compatibility, failure handling, and the paired RetroAchievements progress trailer. | [Issue #322](https://github.com/alondero/nestlin/issues/322). |
+| 6 | Remove redundant rewind serialization copies and reuse scratch streams. `Nestlin` produces a copied blob, then `RewindStateMachine` copies it through another stream. Rewind adds about 75 KB/frame in this fixture. | Retain an immutable snapshot every frame, save-file compatibility, failure handling, and the paired RetroAchievements progress trailer. | Implemented in [the rewind snapshot measurements](#rewind-snapshot-storage-issue-322) for [issue #322](https://github.com/alondero/nestlin/issues/322). |
 | 7 | Drain audio into consumer-owned reusable arrays under one lock, with bulk ring copies. `getAudioSamples` allocates arrays and queries availability under a separate lock; buffer reads wrap one sample at a time. Resampler wrap arithmetic is another candidate in this path. | Preserve all PCM samples, configured capacities, drop-oldest overflow, resampler phase, concurrent access and endian conversion. | Implemented below in [the audio pipeline measurements](#audio-pipeline-issue-324); related to the audible-dropout investigation in [#31](https://github.com/alondero/nestlin/issues/31). |
 | 8 | Upload/draw the display when a new frame or geometry change requires it, and reduce contention on the shared frame lock. `AnimationTimer` currently uploads/draws on every UI pulse. | Keep input/overlay polling responsive, preserve pause/resize/ROM-load redraws, and prevent buffer reuse from tearing frames. All PPU cycles still run. | [Issue #321](https://github.com/alondero/nestlin/issues/321). |
 | 9 | Index opcode lookup with 256 slots. The mixed-trace benchmark measures map hashing/boxing and production CPU execution. | Keep the same opcode objects, missing entries, unofficial opcodes, KIL, bus microcode, interrupts and in-flight restore. | Implemented in [issue #325](https://github.com/alondero/nestlin/issues/325); measurements and constraints below. |
@@ -422,9 +422,42 @@ session used an isolated Gradle user home and a 2 GiB in-process compiler heap
 after the default compiler exhausted its heap; those settings do not change the
 benchmark JVM's pinned 256 MB heap and processor count.
 
-Suggested next session: implement #322 first, remove redundant rewind copies with
-explicit snapshot ownership, and compare `coreBench` state/frame/audio hashes and
-allocation before/after. Then profile the production UI for #321.
+Suggested next session: profile the production UI for #321.
+
+## Rewind snapshot storage (issue #322)
+
+Measured 2026-10-03 on the same Windows/JDK 21 host class as the earlier audit.
+The regression test failed before the change at 74,752 bytes/frame after warming
+the full rewind ring. The implemented path passes a 4 KiB/frame budget.
+
+Snapshots remain immutable while they are reachable through the active rewind
+timeline. `SaveState` now writes directly into a ring-owned output stream instead
+of serializing to one temporary blob and copying it into another. Each slot tracks
+its valid prefix because reusable backing storage can be larger than one snapshot.
+Only evicted or scrubbed-out slots become write slots, so backing storage is never
+reused underneath a retained snapshot. A failed capture throws before the ring
+evicts or publishes anything, leaving the prior timeline unchanged. Public rewind
+access still returns an exact copy for callers outside the state machine; the
+internal scrub path uses the ring-owned bytes plus their valid length under the
+buffer lock. The mapper-state scratch stream is reused by rewind captures only;
+public save-state serialization keeps independent storage and the file format is
+unchanged.
+
+`coreBench -Pframes=120 -Pwarmup=650` measures steady-state capture after the
+600-frame ring has filled. NTSC rendering with rewind allocated 417 bytes/frame
+and PAL allocated 320 bytes/frame, down from the pre-change regression-test value
+of 74,752 bytes/frame. The default 300-frame warm-up does not fill a 600-frame
+ring, so its rewind allocation includes first-time retained snapshot storage and
+is not a steady-state figure. Median frame-time differences between rendering
+with and without rewind remain noisy on this host; this change is claimed as an
+allocation/GC-pressure improvement, not a proven latency improvement.
+
+The default `coreBench` reproduces the documented NTSC and PAL state/frame/audio
+fingerprints exactly, including the rewind-enabled scenarios. Focused rewind
+tests cover ring-slot reuse, failed-capture atomicity, state-machine behavior,
+RetroAchievements progress pairing, and a real 605-frame capture whose newest
+snapshot was written into reused storage. That full-ring snapshot reloads and
+continues deterministically.
 
 ## Audio pipeline (issue #324)
 
