@@ -38,7 +38,7 @@ Every change should answer the applicable questions below:
 - `docs/ARCHITECTURE.md`: subsystem ownership and invariants.
 - `MAPPER_SUPPORT.md`: current mapper/game support.
 - `CONTEXT.md`: domain vocabulary.
-- `CLAUDE.md` and `.claude/agents.md`: coding-agent navigation and guardrails.
+- `AGENTS.md` (with the short `CLAUDE.md` pointer): coding-agent navigation and guardrails.
 
 If two pages disagree, update the source-of-truth page first, then remove or replace the stale duplicate rather than adding another exception.
 

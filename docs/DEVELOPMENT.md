@@ -140,7 +140,7 @@ Two complementary mechanisms keep Kotlin style and architectural conventions fro
 
 Why Konsist and not Detekt or ktlint: the project pins Kotlin 1.9.22; the latest Konsist line (0.17.x) embeds Kotlin 2.0.20 and would conflict. 0.13.0 matches the project's Kotlin toolchain, runs in the fast JUnit lane, and expresses rules in Kotlin next to existing tests — no YAML to maintain, no separate Gradle plugin to keep in lock-step. The trade-off is that rules whose signal is in literal source bytes (regex-shaped) stay in the older `*LintTest.kt` files; Konsist can host them via `KoFileDeclaration.text`, but doing so would lose the grandfathered-baseline migration machinery those tests use to shrink one offender at a time.
 
-To add a new AST rule, see the "Static analysis — Konsist" bullet in `CLAUDE.md`. To add a new source-text lint, copy an existing `*LintTest.kt`, define a `RAW_*_PATTERNS` regex, an `EXCLUDED` set of files that legitimately mention the pattern (the builder, the lint itself, doc comments), and a `BASELINE` set of grandfathered offenders that must only shrink.
+To add a new AST rule, copy an existing test in `KonsistArchitectureTest.kt` and start from `productionFiles()`. To add a new source-text lint, copy an existing `*LintTest.kt`, define a `RAW_*_PATTERNS` regex, an `EXCLUDED` set of files that legitimately mention the pattern (the builder, the lint itself, doc comments), and a `BASELINE` set of grandfathered offenders that must only shrink.
 
 **Scope invariant:** start Konsist rules from `KonsistArchitectureTest.productionFiles()` rather than a bare `Konsist.scopeFromProduction()`. Konsist resolves the production source root by finding a `src/main/kotlin` directory anywhere under the project tree, so with the git worktrees this project parks under `.claude/worktrees/`, the unfiltered scope also returns every worktree's copy of the sources and reports violations against other branches' stale files — `./gradlew test` failed with 448 phantom violations on any machine that had a worktree checked out, while CI (no worktrees) stayed green. `productionFiles()` filters by absolute path and asserts the result is non-empty, so the rules can never pass vacuously by inspecting zero files.
 
@@ -153,6 +153,6 @@ docs: add mapper troubleshooting workflow
 fix(ppu): preserve vblank latch during pre-render
 ```
 
-An agent may assist with analysis or edits, but the human author is responsible for reviewing every line and reporting which checks actually ran. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [`.claude/agents.md`](../.claude/agents.md).
+An agent may assist with analysis or edits, but the human author is responsible for reviewing every line and reporting which checks actually ran. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md).
 
 Release tooling and packaging checks are maintained in [Releasing](RELEASING.md); update that guide and the release skill when changing the distribution contract.

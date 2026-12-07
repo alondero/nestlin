@@ -27,4 +27,4 @@ The pull-request template is a checklist, not a substitute for a clear descripti
 - [Testing strategy](docs/TESTING_STRATEGY.md)
 - [Mapper support and checklist](MAPPER_SUPPORT.md)
 - [Documentation standards](docs/DOCUMENTATION_STANDARDS.md)
-- [Agent guide](.claude/agents.md)
+- [Agent guide](AGENTS.md)

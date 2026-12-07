@@ -107,7 +107,7 @@ When adding or changing a mapper, record the exact mapper/submapper, game or dum
 - **Verification:** unit-level register coverage only; no end-to-end boot/render test yet — it would
   fail until the items above land. Use `./gradlew bootcheck -Prom=<castlevania3.nes>` to track
   progress (expect FAIL/garbage until the bank decode + scanline IRQ are implemented).
-- See the "Known limits" note in `CLAUDE.md` for the same summary.
+- Mapper 5 remains a stub; treat it as routed-but-not-playable evidence, not compatibility.
 
 ## Mapper 9 (MMC2 / PxROM)
 **Status:** Working (Added 2026-05-20)

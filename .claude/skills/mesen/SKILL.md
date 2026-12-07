@@ -1,6 +1,6 @@
 ---
 name: mesen
-description: Use Mesen as a reference emulator for headless screenshot comparison, Lua-based test automation, mapper-register tracing, A12 IRQ debugging, and any byte-level comparison with Nestlin. Invoke whenever the user mentions Mesen, needs headless NES emulation, wants to compare emulator output pixel-by-pixel, dump mapper state, trace PPU/CPU memory accesses, or capture state at specific frames.
+description: Use Mesen2 as the reference oracle for scripted headless captures, Lua memory/register tracing, IRQ/NMI counting, and byte-level comparison with Nestlin.
 ---
 
 # Mesen Skill
@@ -24,13 +24,13 @@ Mesen is a cycle-accurate NES/Famicom emulator. Two distinct binaries ship on th
 
 ## Absolute paths (no relative path discipline survives worktrees)
 
-All runner plumbing is consolidated in `Mesen2Process.kt`. Defaults: `MESEN2_PATH` env → `mesen2.path` system property → `X:\src\nestlin\tools\Mesen2\Mesen.exe`.
+All runner plumbing is consolidated in `Mesen2Process.kt`; inspect that file or `./gradlew verifyTestEnv` for the current resolution order rather than copying machine-local paths into documentation.
 
 ROM paths passed to runners must be absolute. `ProcessBuilder.directory(mesenDir)` makes the cwd the Mesen install folder, so `testroms/foo.nes` would resolve to `tools/Mesen2/testroms/foo.nes` and silently fail to load. Symptom: capture wall-time >10s (v2 GUI normally captures Kirby at ~75 fps, so 150 frames = ~2s). `Mesen2Process.runScript` already calls `.toAbsolutePath()` on script + rom — callers passing paths in must still hand absolute paths to `runScript`.
 
 In generated Lua, `emu.getScriptDataFolder()` returns no trailing separator on Windows. Always append `\\` if missing before concatenating filenames, or files land outside the script's data folder with names like `capturescreenshot.png`.
 
-Worktree caveat: `tools/` and `testroms/` are gitignored. A fresh worktree has neither. The runners' absolute defaults let any worktree reach the parent's copies; ROM paths in tests must also use absolute paths (e.g. `Paths.get("X:/src/nestlin/testroms/kirby.nes").toAbsolutePath()`).
+Worktree caveat: `tools/` and `testroms/` are gitignored. A fresh worktree has neither. The runners resolve shared tool locations; ROM paths in tests must still be absolute before they are passed across process boundaries.
 
 ## GUI-mode invocation
 
