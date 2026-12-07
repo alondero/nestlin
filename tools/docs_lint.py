@@ -38,7 +38,7 @@ REQUIRED = (
     "CONTRIBUTING.md",
     "CODE_OF_CONDUCT.md",
     "CLAUDE.md",
-    ".claude/agents.md",
+    "AGENTS.md",
     ".github/SECURITY.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -69,10 +69,6 @@ def markdown_files() -> list[Path]:
     files: list[Path] = []
     for path in ROOT.rglob("*.md"):
         relative = path.relative_to(ROOT).as_posix()
-        if relative == "AGENTS.md":
-            # AGENTS.md is a repository symlink target pointer on platforms
-            # where Git cannot materialise symlinks; it is not a Markdown page.
-            continue
         if any(relative == item or relative.startswith(item + "/") for item in excluded):
             continue
         files.append(path)

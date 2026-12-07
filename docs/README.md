@@ -25,13 +25,12 @@ Nestlin is a learning-focused NES emulator. This directory separates the informa
 - [Domain language](../CONTEXT.md) — project terms and ownership boundaries.
 - [Architecture decision records](adr/) — decisions that should remain durable after an implementation changes.
 - [Research](research/) — cited comparisons and other time-sensitive investigations.
-- [Historical design notes](PPU_RENDERING_PLAN.md) and [Donkey Kong rendering notes](DONKEY_KONG_RENDERING_PLAN.md) — milestone notes retained for context, not current status.
 - [Native RetroAchievements integration](../RA_INTEGRATION.md) — design, build, and runtime fallback details.
 - [Manual RA acceptance script](MANUAL_RA_ACCEPTANCE.md) — per-OS validation steps for the RetroAchievements integration.
 
 ## Source-of-truth rule
 
-User-visible behavior belongs in the [user guide](USER_GUIDE.md) or [troubleshooting guide](TROUBLESHOOTING.md). Build, test, and code-ownership rules belong in the [development guide](DEVELOPMENT.md) or [contributor guide](../CONTRIBUTING.md). Current mapper compatibility belongs in [`MAPPER_SUPPORT.md`](../MAPPER_SUPPORT.md). `CLAUDE.md` and `.claude/agents.md` are navigation and automation guidance for coding agents; they must link to, not replace, the human-facing documentation.
+User-visible behavior belongs in the [user guide](USER_GUIDE.md) or [troubleshooting guide](TROUBLESHOOTING.md). Build, test, and code-ownership rules belong in the [development guide](DEVELOPMENT.md) or [contributor guide](../CONTRIBUTING.md). Current mapper compatibility belongs in [`MAPPER_SUPPORT.md`](../MAPPER_SUPPORT.md). `AGENTS.md` (with the short `CLAUDE.md` pointer) is navigation and automation guidance for coding agents; it must link to, not replace, the human-facing documentation.
 
 When a change affects behavior, update the relevant source-of-truth document in the same change. The documentation linter checks local links, required entry points, heading structure, and final newlines in CI and through the optional pre-commit hook.
 

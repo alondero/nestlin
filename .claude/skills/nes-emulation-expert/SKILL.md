@@ -1,6 +1,6 @@
 ---
 name: nes-emulation-expert
-description: Provides comprehensive NES/Famicom architecture expertise for emulator development, debugging, and feature implementation. Covers 6502 CPU, PPU rendering, memory systems, and APU. Use when developing NES emulators, debugging behavior discrepancies, identifying unimplemented features, or planning emulation components.
+description: NES hardware reference for the 6502 CPU, 2C02 PPU, memory, mappers, and APU. Use when implementing or debugging emulator behavior.
 ---
 
 <objective>
