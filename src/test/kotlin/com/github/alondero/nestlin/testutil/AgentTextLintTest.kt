@@ -91,11 +91,19 @@ class AgentTextLintTest {
         )
     }
 
+    @Test
+    fun `machine-local path matcher catches Windows backslash paths`() {
+        assertTrue(
+            MACHINE_LOCAL_PATH.containsMatchIn("""X:\src\nestlin\tools\Mesen2\Mesen.exe"""),
+            "The lint must catch the Windows backslash paths it is meant to keep out",
+        )
+    }
+
     companion object {
         private const val MAX_SKILL_DESCRIPTION_CHARS = 240
 
         private val MACHINE_LOCAL_PATH = Regex(
-            """(?:[A-Za-z]:[\/](?:src|Users|Media)(?:[\/]|)|/home/alond(?:/|)|/mnt/[a-z]/)"""
+            """(?:[A-Za-z]:[\\/](?:src|Users|Media)(?:[\\/]|\b)|/home/alond(?:/|\b)|/mnt/[a-z]/)"""
         )
     }
 }

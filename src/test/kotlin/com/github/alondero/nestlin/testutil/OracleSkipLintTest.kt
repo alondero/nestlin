@@ -1,5 +1,6 @@
 package com.github.alondero.nestlin.testutil
 
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
@@ -39,9 +40,36 @@ class OracleSkipLintTest {
         )
     }
 
+    @Test
+    fun `bare Mesen2 assumption matcher catches multiline calls`() {
+        val source = """
+            assumeTrue(
+                Mesen2StateCapturer.isMesen2Available(),
+                "Mesen2 not available",
+            )
+        """.trimIndent()
+        assertTrue(
+            BARE_MESEN_ASSUME.containsMatchIn(source),
+            "The lint must catch a bare Mesen2 assumption split across lines",
+        )
+    }
+
+    @Test
+    fun `bare Mesen2 assumption matcher does not cross into later mentions`() {
+        val source = """
+            assumeTrue(Files.exists(rom), "ROM not found")
+
+            // The Mesen2 oracle comparison is annotated with @RequiresMesen2.
+        """.trimIndent()
+        assertFalse(
+            BARE_MESEN_ASSUME.containsMatchIn(source),
+            "The lint must not treat an unrelated ROM availability assumption as a bare Mesen2 skip",
+        )
+    }
+
     companion object {
         private val BARE_MESEN_ASSUME = Regex(
-            """assumeTrue\s*\([^\n]*(?:Mesen2|isMesen2Available)"""
+            """assumeTrue\s*\((?:[^\n]*(?:Mesen2|isMesen2Available)|\s*(?:Mesen2|isMesen2Available))"""
         )
 
         /** Snapshot 2026-12-06. This list must only shrink. */
