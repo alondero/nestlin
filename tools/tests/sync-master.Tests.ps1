@@ -82,6 +82,7 @@ function Set-PhantomScenario {
         git add .gitattributes | Out-Null
         git commit -q -m 'pin eol' | Out-Null
 
+        [System.IO.File]::WriteAllBytes($path, [System.Text.Encoding]::ASCII.GetBytes($content))
         git update-index --really-refresh 2>&1 | Out-Null
 
         $status = git status --porcelain
