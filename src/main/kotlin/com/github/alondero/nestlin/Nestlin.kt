@@ -34,6 +34,8 @@ class Nestlin {
 
     private var ppuDotCredit: Int = 0
 
+    private val rewindSerializationScratch = SaveState.SerializationScratch()
+
     internal val rewindBuffer = RewindBuffer(config.rewindCapacityFrames)
     internal lateinit var rewind: RewindStateMachine
 
@@ -56,8 +58,8 @@ class Nestlin {
 
         rewind = RewindStateMachine(
             buffer = rewindBuffer,
-            saveState = { saveCurrentStateToBytes() },
-            loadState = { bytes -> loadCurrentStateFromBytes(bytes) },
+            saveState = { out -> saveCurrentStateTo(out) },
+            loadState = { bytes, length -> loadCurrentStateFromBytes(bytes, length) },
             renderOneFrame = { runOneFrameForRender() },
             setMuted = { muted -> apu.outputMuted = muted },
             paceFrame = { paceRewindFrame() },
@@ -226,14 +228,12 @@ class Nestlin {
     }
 
 
-    private fun saveCurrentStateToBytes(): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        SaveState.save(this, out, raProgressCapture)
-        return out.toByteArray()
+    private fun saveCurrentStateTo(out: OutputStream) {
+        SaveState.save(this, out, raProgressCapture, serializationScratch = rewindSerializationScratch)
     }
 
-    private fun loadCurrentStateFromBytes(bytes: ByteArray) {
-        SaveState.load(this, java.io.ByteArrayInputStream(bytes), raProgressRestore)
+    private fun loadCurrentStateFromBytes(bytes: ByteArray, length: Int) {
+        SaveState.load(this, java.io.ByteArrayInputStream(bytes, 0, length), raProgressRestore)
     }
 
     private fun runOneFrameForRender() {

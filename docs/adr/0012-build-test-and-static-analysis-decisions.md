@@ -25,6 +25,8 @@
 - Konsist resolves the production-scope file list once per JVM. Tests that plant a source tree during the run must read that tree through an explicit `scopeFromDirectory` path rather than expecting it to appear in the cached production scope.
 - Literal source-byte rules stay in focused lint tests when the signal is textual rather than a good fit for the Konsist AST.
 - Ratchet baselines only shrink. A grandfathered violation that disappears must be removed from the baseline in the same change, locking in progress.
+- Agent-facing instructions have one canonical root (`AGENTS.md`); compatibility files point there instead of carrying duplicated copies. Session-injected text is linted because duplication drifts and every always-loaded token has context cost.
+- New oracle-dependent tests use loud requirement extensions rather than bare assumptions. A missing oracle must be a visible skip or configured failure, never silent green.
 
 ### Gradle packaging and task graph
 
@@ -34,6 +36,7 @@
 - Native-library packaging is opt-in. The default JVM test path must work on machines without a C compiler or the native library.
 - Downloading prebuilt native assets is best-effort. Network or release-shape failure cannot break a normal build.
 - Gson is used for JSON manipulation in build logic because it avoids Groovy/Kotlin overload-resolution failures in `JsonOutput` and keeps build code typed and boring.
+- Release packaging validates the actual native launcher and bundled runtime without depending on host Java. Required legal/documentation files are mandatory packaging inputs, native asset names stay stable for Gradle fetch compatibility, and generated smoke ROMs are packaging fixtures rather than game-accuracy evidence.
 
 ### Documentation and repository mechanics
 

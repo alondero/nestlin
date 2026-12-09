@@ -51,7 +51,7 @@ class RetroAchievementsServiceFactoryTest {
     fun `native service reports hard core as forced off`() {
         val svc = RetroAchievementsServiceFactory.create()
         assertTrue(svc is NativeRetroAchievementsService,
-            "Test requires the native service — the @EnabledIf gate failed to skip it correctly")
+            "Test requires the native service — the @EnabledIf gate must require a loadable library")
         assertFalse(svc.isSignedIn(),
             "Service must report not-signed-in because hardcore is forced off and login is #268")
     }
@@ -122,6 +122,11 @@ class RetroAchievementsServiceFactoryTest {
 private const val NATIVE_GATE =
     "com.github.alondero.nestlin.session.RetroAchievementsServiceFactoryTestKt#nativeLibraryIsPresent"
 
-fun nativeLibraryIsPresent(): Boolean =
-    System.getProperty("nestlin.test.nativeRa") == "true" &&
-        com.github.alondero.nestlin.session.RetroAchievementsServiceFactory.isNativeLibraryAvailable()
+fun nativeLibraryIsPresent(): Boolean {
+    if (System.getProperty("nestlin.test.nativeRa") != "true") return false
+    check(RetroAchievementsServiceFactory.isNativeLibraryAvailable()) {
+        "Native RetroAchievements library required by testNativeRa but unavailable; " +
+            "build the native library and check the [RA] loader diagnostic above"
+    }
+    return true
+}

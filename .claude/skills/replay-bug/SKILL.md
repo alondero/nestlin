@@ -1,6 +1,6 @@
 ---
 name: replay-bug
-description: Reproduce a reported NES game bug (hang, freeze, crash, graphical glitch, desync) deterministically from a ROM + an FM2 input log, using Nestlin's headless `replay` command. Invoke whenever a user reports or attaches a bug repro for a specific game, says the emulator hangs/freezes/crashes on a ROM, hands you an `.fm2` file, asks to reproduce or bisect a game-specific failure, or wants to turn a repro into a regression fingerprint/bundle. This is the first step before debugging any game-specific issue.
+description: Reproduce a game-specific hang, freeze, crash, glitch, or desync from a ROM plus FM2 input log using Nestlin's headless replay command.
 ---
 
 # Replay-as-test: reproduce a game bug from a ROM + FM2
@@ -75,8 +75,7 @@ This is exactly how issue #141 (Akira hangs on game start, Mapper 33) was charac
 
 1. **Get the FM2.** If attached to an issue inside a zip, download + extract it. FM2 is text; its
    header carries `romChecksum` (base64 MD5 of PRG+CHR), so the movie self-identifies its ROM.
-2. **Find the ROM.** Local working ROMs are under `X:\src\nestlin\testroms\`; the full NO-INTRO
-   library is at `S:\Media\Nintendo NES\Games\` (see `CLAUDE.local.md` for all paths). Use the exact
+2. **Find the ROM.** Resolve the ROM from the user-supplied path, `NESTLIN_TESTROMS`, or the local library configured in ignored `CLAUDE.local.md`. Use the exact
    filename from the FM2's `romFilename` header.
 3. **Replay it.** Run record mode. The checksum guard (`exit 2`) tells you immediately if you grabbed
    the wrong ROM dump.

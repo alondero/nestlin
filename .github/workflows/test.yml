@@ -10,12 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test release guards
+        run: python3 tools/test_release.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v3
       - run: ./gradlew test
+      - name: Reject missing native library in opt-in test lane
+        run: python3 tools/test_native_ra_gate.py
 
       - name: Run isolated performance checks
         run: ./gradlew testPerformance --warning-mode=fail

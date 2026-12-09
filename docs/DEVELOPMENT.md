@@ -150,7 +150,7 @@ Two complementary mechanisms keep Kotlin style and architectural conventions fro
 
 Why Konsist and not Detekt or ktlint: the project pins Kotlin 1.9.22; the latest Konsist line (0.17.x) embeds Kotlin 2.0.20 and would conflict. 0.13.0 matches the project's Kotlin toolchain, runs in the fast JUnit lane, and expresses rules in Kotlin next to existing tests — no YAML to maintain, no separate Gradle plugin to keep in lock-step. The trade-off is that rules whose signal is in literal source bytes (regex-shaped) stay in the older `*LintTest.kt` files; Konsist can host them via `KoFileDeclaration.text`, but doing so would lose the grandfathered-baseline migration machinery those tests use to shrink one offender at a time.
 
-To add a new AST rule, see the "Static analysis — Konsist" bullet in `CLAUDE.md`. To add a new source-text lint, copy an existing `*LintTest.kt`, define a `RAW_*_PATTERNS` regex, an `EXCLUDED` set of files that legitimately mention the pattern, and a `BASELINE` set of grandfathered offenders that must only shrink.
+To add a new AST rule, copy an existing test in `KonsistArchitectureTest.kt` and start from `productionFiles()`. To add a new source-text lint, copy an existing `*LintTest.kt`, define a `RAW_*_PATTERNS` regex, an `EXCLUDED` set of files that legitimately mention the pattern, and a `BASELINE` set of grandfathered offenders that must only shrink.
 
 `CommentBanLintTest` is the lexical ratchet for [ADR-0013](adr/0013-comment-free-codebase-policy.md). It scans Kotlin, Gradle, C, shell, PowerShell, Python, Lua, batch, CMake, YAML, properties, and XML-like source files while skipping comment-like text inside ordinary string literals. Shebangs and PowerShell `#requires` lines are functional directives and are exempt. The baseline is currently empty; if a difficult vendored import ever needs entries, record exact per-file comment counts and reduce them in later changes rather than letting them grow.
 
@@ -165,4 +165,6 @@ docs: add mapper troubleshooting workflow
 fix(ppu): preserve vblank latch during pre-render
 ```
 
-An agent may assist with analysis or edits, but the human author is responsible for reviewing every line and reporting which checks actually ran. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [`.claude/agents.md`](../.claude/agents.md).
+An agent may assist with analysis or edits, but the human author is responsible for reviewing every line and reporting which checks actually ran. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md).
+
+Release tooling and packaging checks are maintained in [Releasing](RELEASING.md); update that guide and the release skill when changing the distribution contract.

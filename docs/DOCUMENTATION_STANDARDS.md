@@ -39,7 +39,7 @@ Every change should answer the applicable questions below:
 - `docs/ARCHITECTURE.md`: subsystem ownership and invariants.
 - `MAPPER_SUPPORT.md`: current mapper/game support.
 - `CONTEXT.md`: domain vocabulary.
-- `CLAUDE.md` and `.claude/agents.md`: coding-agent navigation and guardrails.
+- `AGENTS.md` (with the short `CLAUDE.md` pointer): coding-agent navigation and guardrails.
 
 If two pages disagree, update the source-of-truth page first, then remove or replace the stale duplicate rather than adding another exception.
 
@@ -61,3 +61,5 @@ python tools/docs_lint.py
 - mapper IDs dispatched by GamePak.kt match the mapper headings in MAPPER_SUPPORT.md.
 
 The linter deliberately does not impose a universal line length, prose style, or spelling dictionary. Those checks create noisy churn in technical emulator notes and should be added only with a repository-wide migration plan.
+
+Release tooling and packaging checks are maintained in [Releasing](RELEASING.md); update that guide and the release skill when changing the distribution contract.

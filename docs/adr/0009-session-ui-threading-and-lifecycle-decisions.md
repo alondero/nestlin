@@ -52,6 +52,14 @@ A bytes-only load has no `.sav` path, but the service still sees the same unload
 - rcheevos memory reads use the side-effect-free `Memory.peek` path. Achievement evaluation must not advance controller shift registers, clear PPU/APU flags, or mutate open bus.
 - Service exceptions inside per-frame evaluation are contained and redacted. A service bug must not escape into the emulation thread or leak credentials.
 
+### Rewind state ownership
+
+- The rewind ring owns its snapshot backing arrays. A backing array may be reused only after the snapshot it belonged to has left the active timeline; retained snapshots must remain stable for as long as they are reachable. Restore uses only the snapshot's valid prefix.
+- The newest snapshot is the head of the rewind timeline. Scrubbing removes newer snapshots and never removes the single oldest snapshot, so holding rewind past the start parks on the oldest available state instead of failing.
+- Capturing again after a rewind appends to the shortened timeline. Scrubbed-away frames are intentionally rewritten rather than preserved as an alternate future.
+- `WAS_REWINDING` is a real state because leaving a scrub has one-shot audio/throttle transition behaviour. Encoding that boundary in the state machine avoids a parallel “was scrubbing” flag in the run loop.
+- Re-rendered rewind frames must not be captured back into the ring. Capture failure disables rewind and clears partial history rather than killing the emulation thread.
+
 ### UI presentation choices
 
 - Canvas plus `GraphicsContext.isImageSmoothing = false` is the rendering path because JavaFX `ImageView.isSmooth` is unreliable on the Windows D3D pipeline. This preserves nearest-neighbour scaling across pipelines.

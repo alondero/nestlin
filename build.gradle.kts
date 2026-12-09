@@ -370,6 +370,8 @@ tasks.named("check") { dependsOn(testPerformance) }
 tasks.register<Test>("testNativeRa") {
     group = "verification"
     description = "Runs native RetroAchievements contract tests (loads rcheevos_facade via JNA)"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
     dependsOn("buildNative", "copyNativeRa", "writeNativeRaManifest")
     useJUnitPlatform {
         includeTags("nativeRa")

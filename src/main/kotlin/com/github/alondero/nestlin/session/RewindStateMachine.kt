@@ -1,13 +1,12 @@
 package com.github.alondero.nestlin.session
 
 import com.github.alondero.nestlin.rewind.RewindBuffer
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 
 class RewindStateMachine(
     private val buffer: RewindBuffer,
-    private val saveState: () -> ByteArray,
-    private val loadState: (ByteArray) -> Unit,
+    private val saveState: (OutputStream) -> Unit,
+    private val loadState: (ByteArray, Int) -> Unit,
     private val renderOneFrame: () -> Unit,
     private val setMuted: (Boolean) -> Unit,
     private val paceFrame: () -> Unit,
@@ -29,8 +28,6 @@ class RewindStateMachine(
     fun isRewinding(): Boolean = state == State.SCRUBBING
 
     var framesPerStep: Int = 3
-
-    private val initialSnapshotCapacity = 16 * 1024
 
     private var suppressCapture = false
 
@@ -72,14 +69,14 @@ class RewindStateMachine(
     }
 
     private fun stepScrub() {
-        val snapshot = buffer.rewind(framesPerStep)
+        val snapshot = buffer.rewindSnapshot(framesPerStep)
         if (snapshot == null) {
             park()
             return
         }
         suppressCapture = true
         try {
-            loadState(snapshot)
+            loadState(snapshot.bytes, snapshot.length)
             renderOneFrame()
         } finally {
             suppressCapture = false
@@ -92,10 +89,7 @@ class RewindStateMachine(
         if (suppressCapture) return
         if (!isGameLoaded()) return
         try {
-            val out = ByteArrayOutputStream(initialSnapshotCapacity)
-            val blob = saveState()
-            out.write(blob)
-            buffer.capture(out.toByteArray())
+            buffer.captureSerialized(saveState)
         } catch (t: Throwable) {
             onCaptureFailure(t)
         }

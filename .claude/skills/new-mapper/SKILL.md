@@ -1,6 +1,6 @@
 ---
 name: new-mapper
-description: Checklist-driven workflow for implementing a new NES mapper in Nestlin (or fixing a mapper that "works in unit tests but the game doesn't boot"). Invoke whenever adding mapper support for a new mapper number, implementing a board (MMC/VRC/FME/Namco/Bandai/etc.), or when a newly-merged mapper still fails in a real game. Encodes the oracle ordering and test requirements distilled from every past mapper implementation.
+description: Workflow for adding or fixing an NES mapper, especially when unit tests pass but a real game fails. Covers header decode, oracle order, tests, and boot verification.
 ---
 
 # New Mapper Implementation Checklist

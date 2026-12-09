@@ -95,8 +95,8 @@ class RunLoopTest {
         nes.config.rewindEnabled = false
         return RewindStateMachine(
             buffer = nes.rewindBuffer,
-            saveState = { ByteArray(0) },
-            loadState = { },
+            saveState = { },
+            loadState = { _, _ -> },
             renderOneFrame = { },
             setMuted = { nes.apu.outputMuted = it },
             paceFrame = { },

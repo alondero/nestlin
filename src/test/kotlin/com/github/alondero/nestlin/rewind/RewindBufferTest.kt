@@ -104,4 +104,44 @@ class RewindBufferTest {
         assertThat(buf.canRewind, equalTo(false))
         assertNull(buf.rewind())
     }
+    @Test
+    fun `reused serialized slots retain only the valid snapshot prefix`() {
+        val buf = RewindBuffer(2)
+        fun capture(id: Int, size: Int) {
+            buf.captureSerialized { out -> repeat(size) { out.write(id) } }
+        }
+
+        capture(1, 10)
+        capture(2, 2)
+        capture(3, 1)
+        assertThat(buf.rewind(0)!!.toList(), equalTo(List(1) { 3.toByte() }))
+        assertThat(buf.rewind(1)!!.toList(), equalTo(List(2) { 2.toByte() }))
+
+        capture(4, 5)
+        assertThat(buf.rewind(0)!!.toList(), equalTo(List(5) { 4.toByte() }))
+        assertThat(buf.rewind(1)!!.toList(), equalTo(List(2) { 2.toByte() }))
+    }
+
+    @Test
+    fun `failed serialized capture leaves the active ring unchanged and reusable`() {
+        val buf = RewindBuffer(1)
+        fun capture(id: Int, size: Int) {
+            buf.captureSerialized { out -> repeat(size) { out.write(id) } }
+        }
+
+        capture(1, 4)
+        capture(2, 4)
+        assertThrows(IllegalStateException::class.java) {
+            buf.captureSerialized { out ->
+                out.write(9)
+                throw IllegalStateException("simulated capture failure")
+            }
+        }
+
+        assertThat(buf.size, equalTo(1))
+        assertThat(buf.rewind(0)!!.toList(), equalTo(List(4) { 2.toByte() }))
+        capture(3, 4)
+        assertThat(buf.rewind(0)!!.toList(), equalTo(List(4) { 3.toByte() }))
+    }
+
 }
