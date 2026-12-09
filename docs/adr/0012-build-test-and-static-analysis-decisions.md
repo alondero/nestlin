@@ -14,6 +14,7 @@
 - `testNativeRa` includes only the `nativeRa` lane, depends on the native build/copy/manifest chain, and points JNA at the freshly built library.
 - `testPerformance` runs allocation-sensitive tests in an isolated JVM with constrained resources. It is part of `check` so performance guards cannot be forgotten.
 - Mapper coverage lint verifies that mapper regression tests are in the correct lane. “Forgot to wire the test” must be a red build, not a silent skip.
+- Mesen2 oracle processes are pooled per ROM rather than per suite because Mesen2 v2.1.1's Lua API cannot load or swap a ROM in an existing process. Same-ROM multi-frame captures share one boot; different-ROM cases pay bounded separate boots. Session cleanup is a best-effort JVM shutdown hook with forced termination as the fallback.
 
 ### Static analysis
 

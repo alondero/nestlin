@@ -72,7 +72,6 @@ class OracleSkipLintTest {
             "Mapper113RegressionTest.kt",
             "Mapper33RegressionTest.kt",
             "Mapper64KlaxRegressionTest.kt",
-            "Mesen2Session.kt",
             "Mesen2StateCapturerSmokeTest.kt",
             "MicroMachinesDivergenceSweepTest.kt",
             "MicroMachinesMapper71StateComparisonTest.kt",
