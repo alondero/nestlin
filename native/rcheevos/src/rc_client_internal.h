@@ -19,9 +19,6 @@
 
 RC_BEGIN_C_DECLS
 
-/*****************************************************************************\
-| Callbacks                                                                   |
-\*****************************************************************************/
 
 struct rc_api_fetch_game_sets_response_t;
 typedef void (RC_CCONV *rc_client_post_process_game_sets_response_t)(const rc_api_server_response_t* server_response,
@@ -71,16 +68,13 @@ struct rc_client_async_handle_t {
 
 int rc_client_async_handle_aborted(rc_client_t* client, rc_client_async_handle_t* async_handle);
 
-/*****************************************************************************\
-| Achievements                                                                |
-\*****************************************************************************/
 
 enum {
   RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_NONE = 0,
   RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_TRIGGERED = (1 << 1),
   RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_CHALLENGE_INDICATOR_SHOW = (1 << 2),
   RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_CHALLENGE_INDICATOR_HIDE = (1 << 3),
-  RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_UPDATE = (1 << 4) /* not a real event, just triggers update */
+  RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_UPDATE = (1 << 4)
 };
 
 typedef struct rc_client_achievement_info_t {
@@ -122,9 +116,6 @@ typedef struct rc_client_progress_tracker_t {
   uint8_t action;
 } rc_client_progress_tracker_t;
 
-/*****************************************************************************\
-| Leaderboard Trackers                                                        |
-\*****************************************************************************/
 
 enum {
   RC_CLIENT_LEADERBOARD_TRACKER_PENDING_EVENT_NONE = 0,
@@ -146,9 +137,6 @@ typedef struct rc_client_leaderboard_tracker_info_t {
   uint8_t value_from_hits;
 } rc_client_leaderboard_tracker_info_t;
 
-/*****************************************************************************\
-| Leaderboards                                                                |
-\*****************************************************************************/
 
 enum {
   RC_CLIENT_LEADERBOARD_PENDING_EVENT_NONE = 0,
@@ -192,9 +180,6 @@ typedef struct rc_client_leaderboard_entry_list_info_t {
 
 uint8_t rc_client_map_leaderboard_format(int format);
 
-/*****************************************************************************\
-| Subsets                                                                     |
-\*****************************************************************************/
 
 enum {
   RC_CLIENT_SUBSET_PENDING_EVENT_NONE = 0,
@@ -230,9 +215,6 @@ typedef struct rc_client_subset_list_info_t {
   rc_client_destroy_subset_list_func_t destroy_func;
 } rc_client_subset_list_info_t;
 
-/*****************************************************************************\
-| Game                                                                        |
-\*****************************************************************************/
 
 typedef struct rc_client_game_hash_t {
   char hash[33];
@@ -278,9 +260,6 @@ typedef struct rc_client_game_info_t {
 void rc_client_update_active_achievements(rc_client_game_info_t* game);
 void rc_client_update_active_leaderboards(rc_client_game_info_t* game);
 
-/*****************************************************************************\
-| Client                                                                      |
-\*****************************************************************************/
 
 enum {
   RC_CLIENT_USER_STATE_NONE,
@@ -357,9 +336,6 @@ struct rc_client_t {
   rc_client_state_t state;
 };
 
-/*****************************************************************************\
-| Helpers                                                                     |
-\*****************************************************************************/
 
 #ifdef RC_NO_VARIADIC_MACROS
  void RC_CLIENT_LOG_ERR_FORMATTED(const rc_client_t* client, const char* format, ...);
@@ -380,18 +356,14 @@ void rc_client_log_message(const rc_client_t* client, const char* message);
 #define RC_CLIENT_LOG_INFO(client, message) { if (client->state.log_level >= RC_CLIENT_LOG_LEVEL_INFO) rc_client_log_message(client, message); }
 #define RC_CLIENT_LOG_VERBOSE(client, message) { if (client->state.log_level >= RC_CLIENT_LOG_LEVEL_VERBOSE) rc_client_log_message(client, message); }
 
-/* internals pulled from runtime.c */
 void rc_runtime_checksum(const char* memaddr, uint8_t* md5);
 int rc_trigger_contains_memref(const rc_trigger_t* trigger, const rc_memref_t* memref);
 int rc_value_contains_memref(const rc_value_t* value, const rc_memref_t* memref);
-/* end runtime.c internals */
 
-/* helper functions for unit tests */
 #ifdef RC_CLIENT_SUPPORTS_HASH
 struct rc_hash_iterator;
 struct rc_hash_iterator* rc_client_get_load_state_hash_iterator(rc_client_t* client);
 #endif
-/* end helper functions for unit tests */
 
 enum {
   RC_CLIENT_LEGACY_PEEK_AUTO,
@@ -406,4 +378,4 @@ void rc_client_release_leaderboard_tracker(rc_client_game_info_t* game, rc_clien
 
 RC_END_C_DECLS
 
-#endif /* RC_CLIENT_INTERNAL_H */
+#endif

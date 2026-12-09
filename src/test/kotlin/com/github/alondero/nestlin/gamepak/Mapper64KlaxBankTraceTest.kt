@@ -7,20 +7,6 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/**
- * Regression guard for *why* Mapper64 must implement the full RAMBO-1
- * decode rather than inheriting MMC3's. Klax exercises the three features
- * that the original MMC3-derived implementation got wrong, leaving a blank
- * screen:
- *   - register select bits 0-3 (R8/R9/RF) vs MMC3's bits 0-2 (R0-R7)
- *   - bit 5 (K) "1 KB CHR mode" (adds R8/R9)
- *   - the third PRG bank RF (register 0x0F)
- *
- * Decorates the live Mapper64, records every $8000 (bank select) write,
- * and asserts Klax actually touches all three. If a future refactor drops
- * any of them, this fails loudly with the captured usage in
- * `build/reports/klax-bank-trace.txt`.
- */
 class Mapper64KlaxBankTraceTest {
 
     @Test
@@ -75,7 +61,6 @@ class Mapper64KlaxBankTraceTest {
     private class Trace(private val wrapped: Mapper) : Mapper by wrapped {
         val bankSelects = mutableListOf<Int>()
         override fun cpuWrite(address: Int, value: Byte) {
-            // RAMBO-1 bank select = $8000-$9FFF, even address.
             if (address in 0x8000..0x9FFF && (address and 1) == 0) {
                 bankSelects += value.toInt() and 0xFF
             }

@@ -1,6 +1,6 @@
 #include "rc_internal.h"
 
-#include <string.h> /* memcpy */
+#include <string.h>
 
 enum {
   RC_CONDITION_CLASSIFICATION_COMBINING,
@@ -23,7 +23,6 @@ static int rc_classify_condition(const rc_condition_t* cond) {
     case RC_CONDITION_ADD_ADDRESS:
     case RC_CONDITION_ADD_SOURCE:
     case RC_CONDITION_SUB_SOURCE:
-      /* these are handled by rc_modified_memref_t */
       return RC_CONDITION_CLASSIFICATION_INDIRECT;
 
     case RC_CONDITION_ADD_HITS:
@@ -36,7 +35,6 @@ static int rc_classify_condition(const rc_condition_t* cond) {
 
     case RC_CONDITION_MEASURED:
     case RC_CONDITION_MEASURED_IF:
-      /* even if not measuring a hit target, we still want to evaluate it every frame */
       return RC_CONDITION_CLASSIFICATION_MEASURED;
 
     default:
@@ -103,9 +101,6 @@ static int32_t rc_classify_conditions(rc_condset_t* self, const char* memaddr, c
     chain_length = 1;
   } while (*memaddr++ == '_');
 
-  /* any combining conditions that don't actually feed into a non-combining condition
-   * need to still have space allocated for them. put them in "other" to match the
-   * logic in rc_find_next_classification */
   self->num_other_conditions += chain_length - 1;
 
   rc_destroy_parse_state(&parse);
@@ -165,7 +160,6 @@ static void rc_update_condition_pause_remember(rc_condset_t* self) {
   rc_condition_t* pause_conditions;
   const rc_condition_t* end_pause_condition;
 
-  /* ASSERT: pause conditions are first conditions */
   pause_conditions = rc_condset_get_conditions(self);
   end_pause_condition = pause_conditions + self->num_pause_conditions;
 
@@ -174,7 +168,6 @@ static void rc_update_condition_pause_remember(rc_condset_t* self) {
       pause_remember = &condition->operand1;
     }
     else if (pause_remember == NULL) {
-      /* if we picked up a non-pause remember, discard it */
       if (condition->operand1.type == RC_OPERAND_RECALL &&
           rc_operand_type_is_memref(condition->operand1.memref_access_type)) {
         condition->operand1.value.memref = NULL;
@@ -190,12 +183,10 @@ static void rc_update_condition_pause_remember(rc_condset_t* self) {
   if (pause_remember) {
     for (condition = self->conditions; condition; condition = condition->next) {
       if (condition >= end_pause_condition) {
-        /* if we didn't find a remember for a non-pause condition, use the last pause remember */
         rc_condition_update_recall_operand(&condition->operand1, pause_remember);
         rc_condition_update_recall_operand(&condition->operand2, pause_remember);
       }
 
-      /* Anything after this point will have already been handled */
       if (condition->type == RC_CONDITION_REMEMBER)
         break;
     }
@@ -220,7 +211,6 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
   int32_t result;
 
   if (**memaddr == 'S' || **memaddr == 's' || !**memaddr) {
-    /* empty group - editor allows it, so we have to support it */
     self = RC_ALLOC(rc_condset_t, parse);
     memset(self, 0, sizeof(*self));
     return self;
@@ -263,12 +253,10 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
 
   next = &self->conditions;
 
-  /* prevent bleedthrough of incomplete conditions from other groups */
   parse->addsource_oper = RC_OPERATOR_NONE;
   parse->addsource_parent.type = RC_OPERAND_NONE;
   parse->indirect_parent.type = RC_OPERAND_NONE;
 
-  /* each condition set has a functionally new recall accumulator */
   parse->remember.type = RC_OPERAND_NONE;
 
   for (;;) {
@@ -283,14 +271,11 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
         case RC_CONDITION_ADD_SOURCE:
         case RC_CONDITION_SUB_SOURCE:
         case RC_CONDITION_REMEMBER:
-          /* these conditions don't require a right hand side (implied *1) */
           break;
 
         case RC_CONDITION_MEASURED:
-          /* right hand side is not required when Measured is used in a value */
           if (parse->is_value)
             break;
-          /* fallthrough */ /* to default */
 
         default:
           parse->offset = RC_INVALID_OPERATOR;
@@ -301,7 +286,6 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
     switch (condition.type) {
       case RC_CONDITION_MEASURED:
         if (measured_target != 0) {
-          /* multiple Measured flags cannot exist in the same group */
           if (!parse->ignore_non_parse_errors) {
             parse->offset = RC_MULTIPLE_MEASURED;
             return NULL;
@@ -310,7 +294,6 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
         else if (parse->is_value) {
           measured_target = (uint32_t)-1;
           if (!rc_operator_is_modifying(condition.oper)) {
-            /* measuring comparison in a value results in a tally (hit count). set target to MAX_INT */
             condition.required_hits = measured_target;
           }
         }
@@ -329,7 +312,6 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
         }
 
         if (parse->measured_target && measured_target != parse->measured_target) {
-          /* multiple Measured flags in separate groups must have the same target */
           if (!parse->ignore_non_parse_errors) {
             parse->offset = RC_MULTIPLE_MEASURED;
             return NULL;
@@ -341,7 +323,6 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
 
       case RC_CONDITION_STANDARD:
       case RC_CONDITION_TRIGGER:
-        /* these flags are not allowed in value expressions */
         if (parse->is_value && !parse->ignore_non_parse_errors) {
           parse->offset = RC_INVALID_VALUE_FLAG;
           return NULL;
@@ -356,7 +337,7 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
       if (classification == RC_CONDITION_CLASSIFICATION_COMBINING) {
         if (combining_classification == RC_CONDITION_CLASSIFICATION_COMBINING) {
           if (**memaddr == '_')
-            combining_classification = rc_find_next_classification(&(*memaddr)[1]); /* skip over '_' */
+            combining_classification = rc_find_next_classification(&(*memaddr)[1]);
           else
             combining_classification = RC_CONDITION_CLASSIFICATION_OTHER;
         }
@@ -418,47 +399,38 @@ rc_condset_t* rc_parse_condset(const char** memaddr, rc_parse_state_t* parse) {
 }
 
 static uint8_t rc_condset_evaluate_condition_no_add_hits(rc_condition_t* condition, rc_eval_state_t* eval_state) {
-  /* evaluate the current condition */
   uint8_t cond_valid = (uint8_t)rc_test_condition(condition, eval_state);
   condition->is_true = cond_valid;
 
   if (eval_state->reset_next) {
-    /* previous ResetNextIf resets the hit count on this condition and prevents it from being true */
     eval_state->was_cond_reset |= (condition->current_hits != 0);
 
     condition->current_hits = 0;
     cond_valid = 0;
   }
   else {
-    /* apply chained logic flags */
     cond_valid &= eval_state->and_next;
     cond_valid |= eval_state->or_next;
 
     if (cond_valid) {
-      /* true conditions should update their hit count */
       eval_state->has_hits = 1;
 
       if (condition->required_hits == 0) {
-        /* no target hit count, just keep tallying */
         ++condition->current_hits;
       }
       else if (condition->current_hits < condition->required_hits) {
-        /* target hit count hasn't been met, tally and revalidate - only true if hit count becomes met */
         ++condition->current_hits;
         cond_valid = (condition->current_hits == condition->required_hits);
       }
       else {
-        /* target hit count has been met, do nothing */
       }
     }
     else if (condition->current_hits > 0) {
-      /* target has been true in the past, if the hit target is met, consider it true now */
       eval_state->has_hits = 1;
       cond_valid = (condition->current_hits == condition->required_hits);
     }
   }
 
-  /* reset chained logic flags for the next condition */
   eval_state->and_next = 1;
   eval_state->or_next = 0;
 
@@ -469,13 +441,10 @@ static uint32_t rc_condset_evaluate_total_hits(rc_condition_t* condition, rc_eva
   uint32_t total_hits = condition->current_hits;
 
   if (condition->required_hits != 0) {
-    /* if the condition has a target hit count, we have to recalculate cond_valid including the AddHits counter */
     const int32_t signed_hits = (int32_t)condition->current_hits + eval_state->add_hits;
     total_hits = (signed_hits >= 0) ? (uint32_t)signed_hits : 0;
   }
   else {
-    /* no target hit count. we can't tell if the add_hits value is from this frame or not, so ignore it.
-       complex condition will only be true if the current condition is true */
   }
 
   eval_state->add_hits = 0;
@@ -491,7 +460,6 @@ static uint8_t rc_condset_evaluate_condition(rc_condition_t* condition, rc_eval_
     cond_valid = (total_hits >= condition->required_hits);
   }
 
-  /* reset logic flags for the next condition */
   eval_state->reset_next = 0;
 
   return cond_valid;
@@ -513,18 +481,14 @@ static void rc_condset_evaluate_pause_if(rc_condition_t* condition, rc_eval_stat
   if (cond_valid) {
     eval_state->is_paused = 1;
 
-    /* set cannot be valid if it's paused */
     eval_state->is_true = eval_state->is_primed = 0;
 
-    /* as soon as we find a PauseIf that evaluates to true, stop processing the rest of the group */
     eval_state->stop_processing = 1;
   }
   else if (condition->required_hits == 0) {
-    /* PauseIf didn't evaluate true, and doesn't have a HitCount, reset the HitCount to indicate the condition didn't match */
     condition->current_hits = 0;
   }
   else {
-    /* PauseIf has a HitCount that hasn't been met, ignore it for now. */
   }
 }
 
@@ -532,17 +496,12 @@ static void rc_condset_evaluate_reset_if(rc_condition_t* condition, rc_eval_stat
   const uint8_t cond_valid = rc_condset_evaluate_condition(condition, eval_state);
 
   if (cond_valid) {
-    /* flag the condition as being responsible for the reset */
-    /* make sure not to modify bit0, as we use bitwise-and operators to combine truthiness */
     condition->is_true |= 0x02;
 
-    /* set cannot be valid if we've hit a reset condition */
     eval_state->is_true = eval_state->is_primed = 0;
 
-    /* let caller know to reset all hit counts */
     eval_state->was_reset = 1;
 
-    /* can stop processing once an active ResetIf is encountered */
     eval_state->stop_processing = 1;
   }
 }
@@ -557,12 +516,10 @@ static void rc_condset_evaluate_measured(rc_condition_t* condition, rc_eval_stat
   if (condition->required_hits == 0) {
     rc_condset_evaluate_standard(condition, eval_state);
 
-    /* Measured condition without a hit target measures the value of the left operand */
     rc_evaluate_operand(&eval_state->measured_value, &condition->operand1, eval_state);
     eval_state->measured_from_hits = 0;
   }
   else {
-    /* this largely mimicks rc_condset_evaluate_condition, but captures the total_hits */
     uint8_t cond_valid = rc_condset_evaluate_condition_no_add_hits(condition, eval_state);
     const uint32_t total_hits = rc_condset_evaluate_total_hits(condition, eval_state);
 
@@ -570,12 +527,10 @@ static void rc_condset_evaluate_measured(rc_condition_t* condition, rc_eval_stat
     eval_state->is_true &= cond_valid;
     eval_state->is_primed &= cond_valid;
 
-    /* if there is a hit target, capture the current hits */
     eval_state->measured_value.value.u32 = total_hits;
     eval_state->measured_value.type = RC_VALUE_TYPE_UNSIGNED;
     eval_state->measured_from_hits = 1;
 
-    /* reset logic flags for the next condition */
     eval_state->reset_next = 0;
   }
 }
@@ -593,7 +548,6 @@ static void rc_condset_evaluate_add_hits(rc_condition_t* condition, rc_eval_stat
 
   eval_state->add_hits += (int32_t)condition->current_hits;
 
-  /* ResetNextIf was applied to this AddHits condition; don't apply it to future conditions */
   eval_state->reset_next = 0;
 }
 
@@ -602,7 +556,6 @@ static void rc_condset_evaluate_sub_hits(rc_condition_t* condition, rc_eval_stat
 
   eval_state->add_hits -= (int32_t)condition->current_hits;
 
-  /* ResetNextIf was applied to this AddHits condition; don't apply it to future conditions */
   eval_state->reset_next = 0;
 }
 
@@ -645,7 +598,6 @@ void rc_test_condset_internal(rc_condition_t* condition, uint32_t num_conditions
       case RC_CONDITION_SUB_SOURCE:
       case RC_CONDITION_ADD_ADDRESS:
       case RC_CONDITION_REMEMBER:
-        /* these are handled by rc_modified_memref_t */
         break;
       case RC_CONDITION_ADD_HITS:
         rc_condset_evaluate_add_hits(condition, eval_state);
@@ -683,7 +635,6 @@ rc_condition_t* rc_condset_get_conditions(rc_condset_t* self) {
 int rc_test_condset(rc_condset_t* self, rc_eval_state_t* eval_state) {
   rc_condition_t* conditions;
 
-  /* reset the processing state before processing each condset. do not reset the result state. */
   eval_state->measured_value.type = RC_VALUE_TYPE_NONE;
   eval_state->add_hits = 0;
   eval_state->is_true = 1;
@@ -696,17 +647,13 @@ int rc_test_condset(rc_condset_t* self, rc_eval_state_t* eval_state) {
   eval_state->reset_next = 0;
   eval_state->stop_processing = 0;
 
-  /* the conditions array is allocated immediately after the rc_condset_t, without a separate pointer */
   conditions = rc_condset_get_conditions(self);
 
   if (self->num_pause_conditions) {
-    /* one or more Pause conditions exist. if any of them are true (eval_state->is_paused),
-     * stop processing this group */
     rc_test_condset_internal(conditions, self->num_pause_conditions, eval_state, 1);
 
     self->is_paused = eval_state->is_paused;
     if (self->is_paused) {
-      /* condset is paused. stop processing immediately. */
       return 0;
     }
 
@@ -714,15 +661,11 @@ int rc_test_condset(rc_condset_t* self, rc_eval_state_t* eval_state) {
   }
 
   if (self->num_reset_conditions) {
-    /* one or more Reset conditions exists. if any of them are true (eval_state->was_reset),
-     * we'll skip some of the later steps */
     rc_test_condset_internal(conditions, self->num_reset_conditions, eval_state, eval_state->can_short_curcuit);
     conditions += self->num_reset_conditions;
   }
 
   if (self->num_hittarget_conditions) {
-    /* one or more hit target conditions exists. these must be processed every frame,
-     * unless their hit count is going to be reset */
     if (!eval_state->was_reset)
       rc_test_condset_internal(conditions, self->num_hittarget_conditions, eval_state, 0);
 
@@ -730,24 +673,16 @@ int rc_test_condset(rc_condset_t* self, rc_eval_state_t* eval_state) {
   }
 
   if (self->num_measured_conditions) {
-    /* IMPORTANT: reset hit counts on these conditions before processing them so
-     *            the MeasuredIf logic and Measured value are correct.
-     *      NOTE: a ResetIf in a later alt group may not have been processed yet.
-     *            Accept that as a weird edge case, and just recommend the user
-     *            move the ResetIf if it becomes a problem. */
     if (eval_state->was_reset) {
       int i;
       for (i = 0; i < self->num_measured_conditions; ++i)
         conditions[i].current_hits = 0;
     }
 
-    /* the measured value must be calculated every frame, even if hit counts will be reset */
     rc_test_condset_internal(conditions, self->num_measured_conditions, eval_state, 0);
     conditions += self->num_measured_conditions;
 
     if (eval_state->measured_value.type != RC_VALUE_TYPE_NONE) {
-      /* if a MeasuredIf was false (!eval_state->can_measure), or the measured
-       * value is a hitcount and a ResetIf is true, zero out the measured value */
       if (!eval_state->can_measure ||
           (eval_state->measured_from_hits && eval_state->was_reset)) {
         eval_state->measured_value.type = RC_VALUE_TYPE_UNSIGNED;
@@ -757,10 +692,8 @@ int rc_test_condset(rc_condset_t* self, rc_eval_state_t* eval_state) {
   }
 
   if (self->num_other_conditions) {
-    /* the remaining conditions only need to be evaluated if the rest of the condset is true */
     if (eval_state->is_true)
       rc_test_condset_internal(conditions, self->num_other_conditions, eval_state, eval_state->can_short_curcuit);
-    /* something else is false. if we can't short circuit, and there wasn't a reset, we still need to evaluate these */
     else if (!eval_state->can_short_curcuit && !eval_state->was_reset)
       rc_test_condset_internal(conditions, self->num_other_conditions, eval_state, eval_state->can_short_curcuit);
   }

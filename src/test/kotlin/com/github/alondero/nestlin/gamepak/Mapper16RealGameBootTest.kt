@@ -13,21 +13,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Boot smoke test for issue #86 (Mapper 16 / Bandai FCG).
- *
- * The original byte-level state-diff against Mesen2 (the reference oracle) is
- * kept here for posterity, but the assertion threshold is *visual*, not byte
- * exact: the games are checked for (a) the mapper doing real work (PRG bank
- * switches during boot, mapper state diverges from reset) and (b) the CPU
- * running many more instructions than it would in a tight poll loop.
- *
- * Strict byte-equal state diff at frame 60-300 fails because the two
- * emulators capture at different scanlines (Mesen2 = 240, Nestlin = 261) and
- * the games are mid-NMI-handler at the capture point, so CPU registers
- * legitimately differ by a few instructions. The screenshot tests
- * ([Mapper16ScreenshotTest]) are the real visual oracle.
- */
 class Mapper16RealGameBootTest {
 
     private fun crayonShinChanRom(): Path {
@@ -50,9 +35,6 @@ class Mapper16RealGameBootTest {
             load(rom)
         }
         nestlin.powerReset()
-        // powerReset() calls readCartridge() which re-creates the mapper from
-        // the GamePak. Grab the live mapper AFTER powerReset so we observe the
-        // one the CPU is actually writing to.
         val mapper = nestlin.memory.mapper as Mapper16
 
         val prgBankHistory = mutableListOf<Int>()
@@ -81,14 +63,8 @@ class Mapper16RealGameBootTest {
         val progress = "PRG banks seen (240 frames): $prgDistinct; CHR banks: $chrDistinct size ${chrDistinct.size}; total instructions: $totalInstructions"
         println("$label boot $progress")
 
-        // The mapper must be reachable: any non-default CHR bank value proves
-        // the game wrote to the register window. (PRG bank ends at 0 for many
-        // games, so we don't require >1 PRG distinct values — just that CHR
-        // banking is being driven, which a visible title screen implies.)
         Assertions.assertTrue(chrDistinct.size > 1 || chrDistinct.contains(0).not()
         , "$label never wrote to the CHR register ($progress) — the register window is not wired")
-        // 1500 instructions/frame is a healthy boot; a frozen game does <500.
-        // (Bandai FCG games spend a lot of time in idle loops between NMIs.)
         Assertions.assertTrue(totalInstructions > 200_000
         , "$label barely ran ($progress) — game is stuck")
     }
@@ -103,9 +79,6 @@ class Mapper16RealGameBootTest {
         bootIndicatesProgress(dragonBallRom(), "Dragon Ball")
     }
 
-    // ---- The original Mesen2 byte-diff is preserved below for reference. ----
-    // It runs only when explicitly enabled; byte equality isn't expected until
-    // the scanline capture offset is closed. To run, set NESTLIN_RUN_MESEN2_DIFF=1.
 
     @Test
     fun `crayon shin-chan state diff against mesen2 (best-effort)`() {

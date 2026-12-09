@@ -12,14 +12,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * Tests for [RaSignInManager] (issue #268). Uses [FakeRaFacadeBindings]
- * to stand in for the JNA façade without loading the native library —
- * every test in this class is hermetic and offline.
- */
 class RaSignInManagerTest {
 
-    /** Combined fixture: returns a manager, the underlying fake bindings, the fake transport, and the credentials store. */
     private data class Fixture(
         val manager: RaSignInManager,
         val bindings: FakeRaFacadeBindings,
@@ -27,9 +21,6 @@ class RaSignInManagerTest {
         val store: RaCredentialsStore,
     )
 
-    /** A non-null [Pointer] used as the façade handle in tests. JNA's
-     *  `Pointer.NULL` is a singleton Kotlin treats specially and evaluates
-     *  to the Kotlin null literal, so we create a fresh pointer instead. */
     private val testHandle: Pointer = Pointer.createConstant(0L)
 
     private fun fixture(saved: RaCredentials? = null): Fixture {
@@ -38,7 +29,7 @@ class RaSignInManagerTest {
         val store = RaCredentialsStore(InMemoryPreferences())
         if (saved != null) store.save(saved)
         val manager = RaSignInManager(
-            native = null,  // unused when bindings/handle are supplied directly
+            native = null,
             bindings = bindings,
             handle = testHandle,
             credentialsStore = store,
@@ -89,12 +80,10 @@ class RaSignInManagerTest {
         try {
             f.manager.signInWithPassword("", "pass")
         } catch (e: IllegalArgumentException) {
-            // expected
         }
         try {
             f.manager.signInWithPassword("user", "")
         } catch (e: IllegalArgumentException) {
-            // expected
         }
         assertSame(before, f.manager.state)
         assertEquals(0, f.bindings.beginPasswordCalls.size, "no C-side calls should have happened")
@@ -163,12 +152,6 @@ class RaSignInManagerTest {
         }
     }
 
-    /**
-     * Regression for "sign-in stays on Signing in… forever". rcheevos sends
-     * every API call to `/dorequest.php` with the method (`r=login2`) in the
-     * POST body; the manager used to wait for a `login2.php` URL that never
-     * arrives, so a successful round-trip never left Authenticating.
-     */
     @Test
     fun `password login reaches SignedIn once the login response is delivered`() {
         val f = fixture()
@@ -232,11 +215,6 @@ class RaSignInManagerTest {
         }
     }
 
-    /**
-     * rcheevos only releases a request's bookkeeping (and a login's
-     * single-flight guard) when its response is delivered, so signing out
-     * must not strand requests by stopping the bridge.
-     */
     @Test
     fun `signing out keeps delivering responses for requests already issued`() {
         val f = fixture()
@@ -258,20 +236,15 @@ class RaSignInManagerTest {
     @Test
     fun `addListener then removeListener works in any order`() {
         val f = fixture()
-        val tokenA = f.manager.addListener { /* never fires */ }
-        val tokenB = f.manager.addListener { /* never fires */ }
+        val tokenA = f.manager.addListener {  }
+        val tokenB = f.manager.addListener {  }
         f.manager.removeListener(tokenA)
         f.manager.removeListener(tokenB)
     }
 
-    /**
-     * Helper: did the façade receive any login-related call? The fake
-     * tracks every method invocation; we accept either password or token.
-     */
     private fun bingsCalledLogin(bindings: FakeRaFacadeBindings): Boolean =
         bindings.beginPasswordCalls.isNotEmpty() || bindings.beginTokenCalls.isNotEmpty()
 
-    /** Poll [manager] until [predicate] holds; the HTTP bridge settles on its own thread. */
     private fun awaitState(
         manager: RaSignInManager,
         timeoutMs: Long = 3_000,
@@ -287,14 +260,6 @@ class RaSignInManagerTest {
     }
 }
 
-/**
- * Test double for [RaFacadeBindings]. Records every method invocation
- * instead of touching JNA; tests assert against the recorded list.
- *
- * Only the methods used by [RaSignInManager] are tracked; adding new
- * methods to [RaFacadeBindings] without extending this fake fails the
- * build at compile time, which is the desired signal.
- */
 internal class FakeRaFacadeBindings : RaFacadeBindings {
     val beginPasswordCalls: MutableList<Pair<String, String>> = mutableListOf()
     val beginTokenCalls: MutableList<Pair<String, String>> = mutableListOf()
@@ -302,23 +267,13 @@ internal class FakeRaFacadeBindings : RaFacadeBindings {
     var isSignedInReturn: Int = 0
     val dequeueCalls: Int = 0
 
-    /** One response the bridge delivered back to the "façade". */
     class Completion(val requestId: Int, val status: Int, val body: ByteArray?, val bodyLength: Int)
 
-    /** Every completion the bridge delivered, in order. */
     val completeCalls: MutableList<Completion> = java.util.concurrent.CopyOnWriteArrayList()
     var pendingUserInfo: String? = null
 
-    /**
-     * Server reason reported for a login the server rejects (4xx). Mirrors
-     * what rcheevos copies out of the `Error` field of the login2 response.
-     */
     var rejectionMessage: String = "Invalid User/Password combination. Please try again"
 
-    /**
-     * When set, begin-login settles synchronously with this (rc result,
-     * message) and issues no HTTP — rcheevos's "rejected up front" path.
-     */
     var settleLoginUpFront: Pair<Int, String>? = null
 
     private class Request(val id: Int, val url: String, val body: String?, val isLogin: Boolean)
@@ -333,17 +288,10 @@ internal class FakeRaFacadeBindings : RaFacadeBindings {
     private var loginResult = 0
     private var loginMessage = ""
 
-    /**
-     * A begin-login call enqueues one HTTP request shaped exactly like
-     * rcheevos's (`POST /dorequest.php`, `r=login2` in the body). A 2xx
-     * completion signs this user in; a negative status settles as
-     * RC_NO_RESPONSE; any other status as RC_INVALID_CREDENTIALS.
-     */
     fun scriptLoginRoundTrip(username: String, token: String) {
         scriptedLogin = username to token
     }
 
-    /** Simulate rcheevos issuing a non-login request (e.g. a game load). */
     fun enqueueRequest(url: String, body: String? = null) {
         synchronized(lock) { queued.addLast(Request(nextRequestId++, url, body, isLogin = false)) }
     }
@@ -446,9 +394,6 @@ internal class FakeRaFacadeBindings : RaFacadeBindings {
     override fun ra_facade_get_game_summary(handle: Pointer, out: RaGameSummarySlot): Int = 0
     override fun ra_facade_wait_for_load_settle(handle: Pointer, timeoutMs: Int, pollMs: Int, outState: IntByReference): Int = 0
     override fun ra_facade_badge_url(badgeName: String, outUrl: ByteArray, outUrlCapacity: Int): Int = 0
-    // Per-achievement list (issue #272) — the sign-in manager doesn't
-    // touch these directly, but the interface still has to be fully
-    // implemented for the test compile to pass.
     override fun ra_facade_has_achievements(handle: Pointer): Int = 0
     override fun ra_facade_create_achievement_list(handle: Pointer, category: Int, grouping: Int): Int = 0
     override fun ra_facade_achievement_list_bucket_count(handle: Pointer): Int = 0
@@ -456,9 +401,6 @@ internal class FakeRaFacadeBindings : RaFacadeBindings {
     override fun ra_facade_get_achievement_at(handle: Pointer, bucketIndex: Int, achievementIndex: Int, out: RaAchievementSlot): Int = 0
     override fun ra_facade_destroy_achievement_list(handle: Pointer) {}
 
-    /** NUL-padded fixed-size buffer, as the C side writes into the struct arrays. */
     private fun fixed(text: String, size: Int): ByteArray =
         text.toByteArray(Charsets.UTF_8).copyOf(size)
 }
-
-/** In-memory [Preferences] is in InMemoryPreferences.kt — shared with RaCredentialsStoreTest. */

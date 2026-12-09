@@ -10,11 +10,6 @@ import java.net.InetSocketAddress
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
-/**
- * [JavaHttpClientTransport] against a loopback server — never the real RA
- * host. Response bodies must arrive byte-for-byte: rcheevos parses the JSON
- * by byte length, and badge/avatar images are binary.
- */
 class JavaHttpClientTransportTest {
 
     private val server: HttpServer = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)

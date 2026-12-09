@@ -15,4 +15,4 @@ int rc_validate_trigger_for_console(const rc_trigger_t* trigger, char result[], 
 
 RC_END_C_DECLS
 
-#endif /* RC_VALIDATE_H */
+#endif

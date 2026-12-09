@@ -26,7 +26,7 @@ class MixerLoadedStateTest {
             when (channel) {
                 Channel.PULSE -> {
                     apu.handleRegisterWrite(0x15, 1)
-                    apu.handleRegisterWrite(0x00, 0xFD.toByte()) // constant envelope volume 13
+                    apu.handleRegisterWrite(0x00, 0xFD.toByte())
                     apu.handleRegisterWrite(0x02, 0xFC.toByte())
                     apu.handleRegisterWrite(0x03, 0x08)
                     corruptAmplitude(apu.pulse1::saveState, apu.pulse1::loadState, level)
@@ -34,9 +34,9 @@ class MixerLoadedStateTest {
                 Channel.NOISE -> {
                     apu.handleRegisterWrite(0x15, 8)
                     apu.handleRegisterWrite(0x0C, 0x3D)
-                    apu.handleRegisterWrite(0x0E, 0x0F) // retain the audible LFSR phase for the first sample
+                    apu.handleRegisterWrite(0x0E, 0x0F)
                     apu.handleRegisterWrite(0x0F, 0x08)
-                    apu.noise.shiftRegister = 0x4000 // reachable non-silent phase
+                    apu.noise.shiftRegister = 0x4000
                     corruptAmplitude(apu.noise::saveState, apu.noise::loadState, level)
                 }
                 Channel.DMC -> {
@@ -44,7 +44,6 @@ class MixerLoadedStateTest {
                     corruptAmplitude(apu.dmc::saveState, apu.dmc::loadState, level)
                 }
             }
-            // Exercise the complete public .nstl loader as well as the channel's unchecked readInt.
             val save = ByteArrayOutputStream().also { source.saveState(it) }.toByteArray()
             val restored = emulator()
             restored.loadState(ByteArrayInputStream(save))
@@ -68,7 +67,6 @@ class MixerLoadedStateTest {
 
     private fun corruptAmplitude(save: (DataOutput) -> Unit, load: (DataInput) -> Unit, level: Int) {
         val bytes = ByteArrayOutputStream().also { save(DataOutputStream(it)) }.toByteArray()
-        // Find the unique constant-volume/output-level marker within this channel's own wire block.
         val offsets = (0..bytes.size - 4).filter { ByteBuffer.wrap(bytes).getInt(it) == 13 }
         assertEquals(1, offsets.size, "Amplitude marker must be unique in the serialized channel")
         ByteBuffer.wrap(bytes).putInt(offsets.single(), level)

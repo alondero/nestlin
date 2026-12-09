@@ -8,35 +8,11 @@ import java.nio.file.Paths
 import kotlin.io.path.extension
 import kotlin.io.path.readText
 
-/**
- * Lint-as-test: keeps NEW tests off the two Kotlin/JUnit-5 footguns that
- * [TestAsserts] exists to replace.
- *
- *  - `import kotlin.test.*` does not compile here (kotlin-test is
- *    intentionally not on the classpath; JUnit 5 + Hamkrest only). Failing
- *    THIS test points at [assertThrowsWithMessage] instead of letting the
- *    developer chase a confusing compiler error.
- *  - `Assertions.fail(<string>)` trips a Kotlin overload-resolution bug
- *    against JUnit 5's `fail(Supplier<String>): V`. Use [failTest] instead.
- *
- * Mirrors the [HeaderConstructionLintTest] shape: walk `src/test/kotlin`,
- * grandfather existing offenders in [BASELINE_FAIL], fail on anything new.
- * The baseline must only SHRINK — migrate a file to TestAsserts, then
- * delete its entry here.
- *
- * Comments (line and block) are stripped before matching so that
- * documentation explaining the bug — e.g. in [TestAsserts]'s KDoc or in
- * `StateComparisonTest`'s "why we throw AssertionFailedError directly" note —
- * does not trip the rule.
- */
 class TestAssertsLintTest {
 
     @Test
     fun `no new kotlin-test imports`() {
         val offenders = scan(KOTLIN_TEST_PATTERN, EXCLUDED)
-        // No baseline because there are currently zero offenders. If a
-        // legitimate use ever appears, add a BASELINE_KOTLIN_TEST set
-        // mirroring BASELINE_FAIL below.
         assertTrue(
             offenders.isEmpty(),
             "Do not import kotlin.test in this project — kotlin-test is not on " +
@@ -66,26 +42,15 @@ class TestAssertsLintTest {
         )
     }
 
-    /**
-     * Regex-shape regression: the `Assertions.fail(<non-lambda>)` rule must
-     * flag string and variable args while leaving all lambda-call forms
-     * alone. An earlier draft used `\s*(?!\{)` (whitespace OUTSIDE the
-     * lookahead), which let the regex engine backtrack the greedy `\s*` to
-     * empty and then match against the space character — falsely flagging
-     * `Assertions.fail( { ... })` (paren-space-lambda). The fix moves `\s*`
-     * INSIDE the lookahead so the whitespace and the brace are checked as
-     * one indivisible unit.
-     */
     @Test
     fun `Assertions_fail regex shape — lambdas pass, string args fail`() {
         val pattern = ASSERTIONS_FAIL_PATTERN[0]
 
-        // Forms that SHOULD NOT match (lambda overload — compiles cleanly).
         val allowed = listOf(
-            """Assertions.fail { "msg" }""",                  // trailing lambda, no parens
-            """Assertions.fail({ "msg" })""",                 // explicit parens, no space
-            """Assertions.fail( { "msg" })""",                // paren, SPACE, then lambda — the regression
-            """Assertions.fail(  { "msg" })""",               // multiple spaces before lambda
+            """Assertions.fail { "msg" }""",
+            """Assertions.fail({ "msg" })""",
+            """Assertions.fail( { "msg" })""",
+            """Assertions.fail(  { "msg" })""",
         )
         for (input in allowed) {
             assertTrue(
@@ -94,12 +59,11 @@ class TestAssertsLintTest {
             )
         }
 
-        // Forms that SHOULD match (string / variable arg — the bug-prone overload).
         val banned = listOf(
-            """Assertions.fail("msg")""",                     // string literal
-            """Assertions.fail(failMessage)""",                // bare identifier
-            """Assertions.fail( "msg")""",                    // leading space then string
-            """org.junit.jupiter.api.Assertions.fail("msg")""", // FQN form
+            """Assertions.fail("msg")""",
+            """Assertions.fail(failMessage)""",
+            """Assertions.fail( "msg")""",
+            """org.junit.jupiter.api.Assertions.fail("msg")""",
         )
         for (input in banned) {
             assertTrue(
@@ -128,12 +92,6 @@ class TestAssertsLintTest {
     private fun relativePath(root: Path, file: Path): String =
         root.relativize(file).toString().replace('\\', '/')
 
-    /**
-     * Strips Kotlin block (`/* ... */`) and line (`// ...`) comments so the
-     * lint patterns only see real code. Doesn't try to be string-literal-aware
-     * — a `// Assertions.fail(` inside a string would slip through, but in
-     * test code that's content worth flagging anyway.
-     */
     private fun stripComments(source: String): String {
         val noBlock = BLOCK_COMMENT_RE.replace(source, "")
         return noBlock.lineSequence().joinToString("\n") { line ->
@@ -150,35 +108,17 @@ class TestAssertsLintTest {
             Regex("""import\s+kotlin\.test"""),
         )
 
-        /**
-         * Matches either:
-         *  - `Assertions.fail(<anything-not-whitespace-then-{>` — the bug-prone
-         *    overload, but leaves `Assertions.fail { "..." }` AND
-         *    `Assertions.fail( { "..." })` (paren-space-lambda) alone (the
-         *    Supplier-via-lambda form resolves correctly). The `\s*` lives
-         *    INSIDE the lookahead so the engine cannot backtrack the
-         *    whitespace away from the brace check, or
-         *  - `import org.junit.jupiter.api.Assertions.fail` — the import that
-         *    enables bare `fail("...")` calls (which would otherwise be too
-         *    generic to lint without false positives).
-         */
         private val ASSERTIONS_FAIL_PATTERN = listOf(
             Regex("""Assertions\.fail\((?!\s*\{)"""),
             Regex("""import\s+org\.junit\.jupiter\.api\.Assertions\.fail(\b|$)"""),
         )
 
-        /** Files that legitimately mention these patterns. */
         private val EXCLUDED = setOf(
             "com/github/alondero/nestlin/testutil/TestAsserts.kt",
             "com/github/alondero/nestlin/testutil/TestAssertsTest.kt",
             "com/github/alondero/nestlin/testutil/TestAssertsLintTest.kt",
         )
 
-        /**
-         * Grandfathered offenders for the Assertions.fail rule (snapshot
-         * 2026-06-11). This list must ONLY SHRINK — never add to it. Migrate
-         * the file to testutil.failTest and delete its entry here.
-         */
         private val BASELINE_FAIL = setOf(
             "com/github/alondero/nestlin/SaveStateTest.kt",
             "com/github/alondero/nestlin/movie/MovieRoundTripTest.kt",

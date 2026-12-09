@@ -2,7 +2,6 @@ package com.github.alondero.nestlin.testutil
 
 import java.util.concurrent.locks.ReentrantLock
 
-// Frozen baseline ring for same-process timings; retain its original locking and modulo loop.
 internal class OriginalAudioBuffer(val sampleRate: Int = 44100, bufferSize: Int = 4096) {
     private val buffer = ShortArray(bufferSize)
     private var writePos = 0
@@ -18,7 +17,6 @@ internal class OriginalAudioBuffer(val sampleRate: Int = 44100, bufferSize: Int 
                 writePos = (writePos + 1) % buffer.size
                 available++
             } else {
-                // Buffer overrun - drop oldest sample
                 readPos = (readPos + 1) % buffer.size
                 buffer[writePos] = sample
                 writePos = (writePos + 1) % buffer.size

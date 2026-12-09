@@ -8,7 +8,6 @@ import java.lang.management.ManagementFactory
 import java.util.Locale
 import com.github.alondero.nestlin.testutil.OriginalAudioBuffer
 
-/** Manual timings, never test assertions. Keep drains outside the producer measurement. */
 object AudioBenchmark {
     @JvmStatic
     fun main(args: Array<String>) {

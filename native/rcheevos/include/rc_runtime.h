@@ -8,11 +8,8 @@
 
 RC_BEGIN_C_DECLS
 
-/*****************************************************************************\
-| Forward Declarations (defined in rc_runtime_types.h)                        |
-\*****************************************************************************/
 
-#ifndef RC_RUNTIME_TYPES_H /* prevents pedantic redefinition error */
+#ifndef RC_RUNTIME_TYPES_H
 
 typedef struct rc_trigger_t rc_trigger_t;
 typedef struct rc_lboard_t rc_lboard_t;
@@ -22,20 +19,9 @@ typedef struct rc_value_t rc_value_t;
 
 #endif
 
-/*****************************************************************************\
-| Callbacks                                                                   |
-\*****************************************************************************/
 
-/**
- * Callback used to read num_bytes bytes from memory starting at address. If
- * num_bytes is greater than 1, the value is read in little-endian from
- * memory.
- */
 typedef uint32_t(RC_CCONV *rc_runtime_peek_t)(uint32_t address, uint32_t num_bytes, void* ud);
 
-/*****************************************************************************\
-| Runtime                                                                     |
-\*****************************************************************************/
 
 typedef struct rc_runtime_trigger_t {
   uint32_t id;
@@ -102,7 +88,7 @@ RC_EXPORT int RC_CCONV rc_runtime_activate_richpresence(rc_runtime_t* runtime, c
 RC_EXPORT int RC_CCONV rc_runtime_get_richpresence(const rc_runtime_t* runtime, char* buffer, size_t buffersize, rc_runtime_peek_t peek, void* peek_ud, void* unused_L);
 
 enum {
-  RC_RUNTIME_EVENT_ACHIEVEMENT_ACTIVATED, /* from WAITING, PAUSED, or PRIMED to ACTIVE */
+  RC_RUNTIME_EVENT_ACHIEVEMENT_ACTIVATED,
   RC_RUNTIME_EVENT_ACHIEVEMENT_PAUSED,
   RC_RUNTIME_EVENT_ACHIEVEMENT_RESET,
   RC_RUNTIME_EVENT_ACHIEVEMENT_TRIGGERED,
@@ -135,14 +121,12 @@ RC_EXPORT void RC_CCONV rc_runtime_invalidate_address(rc_runtime_t* runtime, uin
 
 RC_EXPORT uint32_t RC_CCONV rc_runtime_progress_size(const rc_runtime_t* runtime, void* unused_L);
 
-/* [deprecated] use rc_runtime_serialize_progress_sized instead */
 RC_EXPORT int RC_CCONV rc_runtime_serialize_progress(void* buffer, const rc_runtime_t* runtime, void* unused_L);
 RC_EXPORT int RC_CCONV rc_runtime_serialize_progress_sized(uint8_t* buffer, uint32_t buffer_size, const rc_runtime_t* runtime, void* unused_L);
 
-/* [deprecated] use rc_runtime_deserialize_progress_sized instead */
 RC_EXPORT int RC_CCONV rc_runtime_deserialize_progress(rc_runtime_t* runtime, const uint8_t* serialized, void* unused_L);
 RC_EXPORT int RC_CCONV rc_runtime_deserialize_progress_sized(rc_runtime_t* runtime, const uint8_t* serialized, uint32_t serialized_size, void* unused_L);
 
 RC_END_C_DECLS
 
-#endif /* RC_RUNTIME_H */
+#endif

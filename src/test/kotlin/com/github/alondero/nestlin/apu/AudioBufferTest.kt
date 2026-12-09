@@ -46,21 +46,18 @@ class AudioBufferTest {
     fun bufferOverrunDropsOldestSample() {
         val buffer = AudioBuffer(bufferSize = 4)
 
-        // Fill buffer: [1, 2, 3, 4]
         buffer.write(1.toShort())
         buffer.write(2.toShort())
         buffer.write(3.toShort())
         buffer.write(4.toShort())
         assertThat(buffer.availableSamples(), equalTo(4))
 
-        // Add 5 - should drop oldest (1)
         buffer.write(5.toShort())
         assertThat(buffer.availableSamples(), equalTo(4))
 
         val output = ShortArray(4)
         buffer.read(output, 4)
 
-        // Should read 2, 3, 4, 5 (1 was dropped)
         assertThat(output[0], equalTo(2.toShort()))
         assertThat(output[1], equalTo(3.toShort()))
         assertThat(output[2], equalTo(4.toShort()))
@@ -75,7 +72,7 @@ class AudioBufferTest {
         buffer.write(2.toShort())
 
         val output = ShortArray(10)
-        val read = buffer.read(output, 5)  // Request 5, only 2 available
+        val read = buffer.read(output, 5)
 
         assertThat(read, equalTo(2))
         assertThat(output[0], equalTo(1.toShort()))
@@ -103,12 +100,10 @@ class AudioBufferTest {
     fun wrapAroundWriteRead() {
         val buffer = AudioBuffer(bufferSize = 8)
 
-        // Write 8 samples
         for (i in 0 until 8) {
             buffer.write(i.toShort())
         }
 
-        // Read 4 samples (positions wrap around)
         val output1 = ShortArray(4)
         buffer.read(output1, 4)
         assertThat(output1[0], equalTo(0.toShort()))
@@ -116,12 +111,10 @@ class AudioBufferTest {
         assertThat(output1[2], equalTo(2.toShort()))
         assertThat(output1[3], equalTo(3.toShort()))
 
-        // Write 4 more samples
         for (i in 0 until 4) {
             buffer.write((10 + i).toShort())
         }
 
-        // Read all 8 - should get 4,5,6,7,10,11,12,13
         val output2 = ShortArray(8)
         buffer.read(output2, 8)
         assertThat(output2[0], equalTo(4.toShort()))
@@ -142,7 +135,6 @@ class AudioBufferTest {
         val samplesWritten = AtomicInteger(0)
         val samplesRead = AtomicInteger(0)
 
-        // Writer thread
         executor.submit {
             for (i in 0 until 500) {
                 buffer.write(i.toShort())
@@ -151,7 +143,6 @@ class AudioBufferTest {
             latch.countDown()
         }
 
-        // Reader thread
         executor.submit {
             var totalRead = 0
             while (totalRead < 500) {

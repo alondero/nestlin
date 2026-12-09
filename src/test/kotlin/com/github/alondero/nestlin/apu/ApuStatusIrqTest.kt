@@ -7,19 +7,6 @@ import com.github.alondero.nestlin.toSignedByte
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
 
-/**
- * `$4015` status-register IRQ acknowledge semantics (nesdev APU $4015).
- *
- * The two IRQ flags are acknowledged on DIFFERENT accesses:
- *  - The **frame** interrupt flag is cleared by *reading* `$4015`.
- *  - The **DMC** interrupt flag is cleared by *writing* `$4015` — reading
- *    `$4015` must leave it untouched.
- *
- * The old code had these swapped for DMC: it cleared the DMC flag on read and
- * never cleared it on write, so a game whose IRQ handler reads `$4015` to
- * identify the source would silently ack (and lose) a DMC IRQ, while a write
- * that is supposed to ack it did nothing.
- */
 class ApuStatusIrqTest {
 
     private fun newApu(): Apu = Memory.createWithApu().second
@@ -41,8 +28,6 @@ class ApuStatusIrqTest {
         apu.dmc.irqEnabled = true
         apu.dmc.irqPending = true
 
-        // bit 4 set = enable DMC. The clear must come from the write itself, not
-        // from the channel-disable path (which would mask the bug).
         apu.handleRegisterWrite(0x15, 0x10.toSignedByte())
         assertFalse(apu.dmc.irqPending, "writing \$4015 must clear the DMC IRQ")
     }
@@ -50,7 +35,6 @@ class ApuStatusIrqTest {
     @Test
     fun `reading $4015 still clears the frame interrupt flag`() {
         val apu = newApu()
-        // Drive the 4-step sequencer to its frame-IRQ boundary (cycle 29829).
         repeat(29829) { apu.tick() }
         assertTrue(apu.isIrqPending(), "frame IRQ should be pending at the sequence end")
 

@@ -15,16 +15,6 @@ import java.nio.file.Path
 import java.nio.file.NoSuchFileException
 import javax.imageio.ImageIO
 
-/**
- * Tests for the slot-based save state UI (GitHub issue #45).
- *
- * The slot manager is a thin file-I/O layer over the existing SaveState codec:
- * it owns the `savestates/<rom-crc>.slot-N.nstl` + `savestates/<rom-crc>.slot-N.png`
- * pair and the directory layout. The SaveState determinism property
- * (see SaveStateTest) means that a byte-equal .nstl round-trip guarantees a
- * byte-equal next-frame, so the "frame hash matches pre-save" promise in the
- * issue is exercised transitively by the .nstl byte-equality assertions.
- */
 class SaveStateSlotManagerTest {
 
     @TempDir
@@ -37,7 +27,6 @@ class SaveStateSlotManagerTest {
         return nes
     }
 
-    /** Drives the emulator like Nestlin.start() does, but for a fixed tick budget. */
     private fun runCpuSteps(nes: Nestlin, cpuTicks: Int) {
         repeat(cpuTicks) {
             repeat(3) { nes.ppu.tick() }
@@ -56,7 +45,6 @@ class SaveStateSlotManagerTest {
         nes.loadState(ByteArrayInputStream(bytes))
     }
 
-    /** A unique deterministic frame buffer: each byte = (its index modulo 256). */
     private fun syntheticFrame(): ByteArray =
         ByteArray(SaveStateSlotManager.FRAME_BYTES) { (it and 0xFF).toByte() }
 
@@ -74,7 +62,6 @@ class SaveStateSlotManagerTest {
             slot.thumbnailPath(3).toString().endsWith("$expectedCrc.slot-3.png"),
             "thumbnail path should encode CRC and slot, got: ${slot.thumbnailPath(3)}"
         )
-        // State and thumbnail must be sibling files (same directory, different extension).
         assertTrue(
             slot.statePath(3).parent == slot.thumbnailPath(3).parent,
             "state and thumbnail must live in the same directory"
@@ -101,15 +88,11 @@ class SaveStateSlotManagerTest {
 
         slot.save(2, state, frame)
 
-        // Both files exist
         assertTrue(Files.exists(slot.statePath(2)), "state file must exist after save")
         assertTrue(Files.exists(slot.thumbnailPath(2)), "thumbnail must exist after save")
-        // exists() reports true
         assertTrue(slot.exists(2), "exists(2) must be true after save")
-        // NSTL bytes round-trip exactly
         assertArrayEquals(state, Files.readAllBytes(slot.statePath(2))
         , "nstl file on disk must equal the bytes we passed to save()")
-        // Thumbnail is a valid PNG of 256x240 (NES native resolution)
         val png = ImageIO.read(slot.thumbnailPath(2).toFile())
         assertNotNull(png, "thumbnail must be a valid PNG")
         assertTrue(png!!.width == 256, "PNG width must be 256, got ${png.width}")
@@ -118,18 +101,12 @@ class SaveStateSlotManagerTest {
 
     @Test
     fun `save then hard reset then load round-trips state (frame-hash regression)`() {
-        // This is the issue's headline acceptance test: save, hard-reset, load,
-        // and the resulting state must match the pre-save state. Because the
-        // existing SaveStateTest proves that an identical state produces an
-        // identical next frame, byte-equal state after restore guarantees the
-        // "frame hash matches" promise.
         val nes = newNestlinAtReset()
         val slot = SaveStateSlotManager(nes, tempFolder)
         runCpuSteps(nes, 500)
         val stateBeforeSave = snapshot(nes)
         slot.save(3, stateBeforeSave, syntheticFrame())
 
-        // Hard-reset: throw away the in-memory state and re-load the ROM.
         val fresh = newNestlinAtReset()
         val loadedBytes = slot.loadStateBytes(3)
         restore(fresh, loadedBytes)
@@ -168,11 +145,6 @@ class SaveStateSlotManagerTest {
     fun `lastModified returns a recent instant for a populated slot`() {
         val nes = newNestlinAtReset()
         val slot = SaveStateSlotManager(nes, tempFolder)
-        // Anchor "earlier than this is impossible" far enough back to be safe
-        // across file systems with coarse mtime resolution (FAT32 = 2s,
-        // some Linux tmpfs = 1s, NTFS = 100ns). The looseness doesn't weaken
-        // the test: the slot didn't exist a moment ago, so its mtime cannot
-        // predate this anchor unless something is very wrong.
         val anchor = System.currentTimeMillis() - 10_000L
         slot.save(1, snapshot(nes), syntheticFrame())
         val lm = slot.lastModifiedMillis(1)

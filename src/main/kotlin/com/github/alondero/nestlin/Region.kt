@@ -1,55 +1,17 @@
 package com.github.alondero.nestlin
 
-/**
- * Console region / TV-system timing profile.
- *
- * The NES shipped as two incompatible machines. Everything that differs between
- * them in a way the emulation core cares about lives here, so no other file needs
- * to hard-code a region-specific number:
- *
- * - **NTSC** (US/Japan): 262 scanlines/frame, ~60.0988 Hz, 1.789773 MHz CPU,
- *   PPU runs exactly 3× the CPU clock.
- * - **PAL** (most of Europe/Australia): 312 scanlines/frame, ~50.007 Hz,
- *   1.662607 MHz CPU, PPU runs 3.2× the CPU clock.
- *
- * The PPU:CPU ratio is the awkward one — PAL's 3.2 isn't an integer, so the main
- * loop spreads it as 3,3,3,3,4 dots per CPU cycle (see [ppuDotsPerCpuTimes10]).
- *
- * NTSC values below are copied verbatim from the constants they replace, so an
- * NTSC machine is bit-identical to the pre-region code.
- */
 enum class Region(
-    /** Total scanlines per frame, including post-render and pre-render lines. */
     val totalScanlines: Int,
-    /** Index of the pre-render ("dummy") scanline — the last line of the frame. */
     val preRenderScanline: Int,
-    /** CPU (and therefore APU) master clock in Hz. */
     val cpuFrequencyHz: Double,
-    /** Display refresh rate in Hz, used for wall-clock throttling. */
     val refreshRateHz: Double,
-    /**
-     * PPU dots per CPU cycle, scaled ×10 to stay integer (NTSC 30 = 3.0,
-     * PAL 32 = 3.2). The main loop accumulates this and emits one PPU tick per
-     * 10 credits, so PAL naturally alternates 3 and 4 dots without float drift.
-     */
     val ppuDotsPerCpuTimes10: Int,
-    /**
-     * Whole CPU cycles per frame, used only to derive nanoseconds-per-tick for throttling.
-     * The PPU/CPU ratios produce fractional frame lengths, so this is the ceiling of the
-     * nominal frame duration; the NTSC scheduler alternates 29,781 and 29,780 cycles.
-     */
     val cpuCyclesPerFrame: Long,
-    /** APU frame-counter step boundaries (CPU cycles) in 4-step mode. */
     val apuFourStepSequence: IntArray,
-    /** APU frame-counter step boundaries (CPU cycles) in 5-step mode. */
     val apuFiveStepSequence: IntArray,
-    /** CPU cycle at which the 4-step frame-counter sequence wraps. */
     val apuFourStepMaxCycles: Int,
-    /** CPU cycle at which the 5-step frame-counter sequence wraps. */
     val apuFiveStepMaxCycles: Int,
-    /** Noise channel period lookup table (CPU cycles), indexed by the 4-bit period field. */
     val noisePeriods: IntArray,
-    /** DMC channel rate lookup table (CPU cycles), indexed by the 4-bit rate field. */
     val dmcRates: IntArray
 ) {
     NTSC(

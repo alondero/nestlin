@@ -3,9 +3,6 @@ package com.github.alondero.nestlin.compare
 import java.nio.file.Files
 import java.nio.file.Path
 
-/**
- * Compares two EmulatorStateSnapshot objects and produces detailed mismatch reports.
- */
 object StateComparator {
 
     fun compare(nestlin: EmulatorStateSnapshot, mesen2: EmulatorStateSnapshot): StateDiffResult {
@@ -84,19 +81,15 @@ object StateComparator {
     private fun compareMemory(nestlin: EmulatorStateSnapshot, mesen2: EmulatorStateSnapshot): List<MemoryMismatch> {
         val mismatches = mutableListOf<MemoryMismatch>()
 
-        // Compare CPU RAM - report first mismatch per region
         val cpuRamMismatch = findFirstMismatch(nestlin.cpuRam, mesen2.cpuRam, "cpuRam")
         if (cpuRamMismatch != null) mismatches.add(cpuRamMismatch)
 
-        // Compare OAM
         val oamMismatch = findFirstMismatch(nestlin.oam, mesen2.oam, "oam")
         if (oamMismatch != null) mismatches.add(oamMismatch)
 
-        // Compare Palette RAM
         val paletteMismatch = findFirstMismatch(nestlin.paletteRam, mesen2.paletteRam, "paletteRam")
         if (paletteMismatch != null) mismatches.add(paletteMismatch)
 
-        // Compare PPU registers
         val ppuRegsMismatch = comparePpuRegisters(nestlin.ppuRegisters, mesen2.ppuRegisters)
         if (ppuRegsMismatch != null) mismatches.add(ppuRegsMismatch)
 
@@ -111,7 +104,7 @@ object StateComparator {
             }
         }
         if (nestlin.size != mesen2.size) {
-            return MemoryMismatch(region, minLen, -1, -1) // Size mismatch
+            return MemoryMismatch(region, minLen, -1, -1)
         }
         return null
     }

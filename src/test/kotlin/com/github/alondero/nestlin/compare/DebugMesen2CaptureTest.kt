@@ -4,9 +4,6 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/**
- * Test to verify Mesen2 state capture works.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class DebugMesen2CaptureTest {
 
@@ -17,7 +14,6 @@ class DebugMesen2CaptureTest {
 
         val mesenAvailable = Mesen2StateCapturer.isMesen2Available()
 
-        // Write availability status to a file
         val debugDir = Paths.get("build/debug-state")
         Files.createDirectories(debugDir)
         Files.writeString(debugDir.resolve("mesen2-available.txt"), mesenAvailable.toString())
@@ -33,7 +29,6 @@ class DebugMesen2CaptureTest {
         try {
             val state = Mesen2StateCapturer.captureState(romPath, 60)
 
-            // Write to file
             Files.writeString(debugDir.resolve("mesen2-state.json"), state.toJson())
 
             println("=== Mesen2 State at frame 60 for tetris.nes ===")
@@ -42,7 +37,6 @@ class DebugMesen2CaptureTest {
             println("PPU Registers: control=0x${state.ppuRegisters.controller.toString(16).uppercase()}, mask=0x${state.ppuRegisters.mask.toString(16).uppercase()}, status=0x${state.ppuRegisters.status.toString(16).uppercase()}")
             println("Cycle count: ${state.cpu.cycleCount}")
 
-            // Also capture Nestlin for comparison
             val nestlinState = NestlinStateCapturer.captureState(romPath, 60)
             Files.writeString(debugDir.resolve("nestlin-state.json"), nestlinState.toJson())
 

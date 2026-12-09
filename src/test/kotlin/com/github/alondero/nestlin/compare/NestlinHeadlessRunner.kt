@@ -10,12 +10,6 @@ import javax.imageio.ImageIO
 
 object NestlinHeadlessRunner {
 
-    /**
-     * Capture a single frame from a ROM and save as PNG.
-     * @param romPath Path to the .nes ROM file
-     * @param frameNumber Frame to capture (0 = first frame)
-     * @param outputPath Where to save the PNG
-     */
     fun captureFrame(romPath: Path, frameNumber: Int, outputPath: Path) {
         val nestlin = Nestlin().apply {
             config.speedThrottlingEnabled = false
@@ -34,10 +28,6 @@ object NestlinHeadlessRunner {
         nestlin.start()
     }
 
-    /**
-     * Capture multiple frames from the same ROM session.
-     * Useful for capturing at different timestamps without restarting emulation.
-     */
     fun captureFrames(romPath: Path, frames: List<Int>, outputDir: Path, baseName: String) {
         if (frames.isEmpty()) return
 
@@ -46,7 +36,6 @@ object NestlinHeadlessRunner {
             outputDir.resolve("${baseName}_frame${f}.png")
         }
 
-        // Ensure output directory exists once before emulation
         Files.createDirectories(outputDir)
 
         val nestlin = Nestlin().apply {

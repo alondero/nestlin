@@ -5,27 +5,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * Pin the diagnostic-safety contract (issue #273 AC: "Failures
- * contain enough safe diagnostic context to troubleshoot
- * platform/runtime issues without exposing credentials").
- *
- * Every [Redactor]-routed log path in the RA integration must
- * scrub the credentials a misbehaving service or a verbose C
- * error message might leak. This test asserts the redaction
- * rules on the contract surface itself:
- *
- *  - URLs with sensitive query params have those params replaced
- *    with `***`.
- *  - Long alphanumeric runs (>= 16 chars) in free-form messages
- *    are replaced with `***`.
- *  - The combined `redactLogLine` does both in one call.
- *
- * It does NOT scan source code for unprotected println calls —
- * that's a static-analysis concern handled by a future
- * `RaLogSafetyLintTest`. This test pins the contract the lint
- * would enforce.
- */
 class RaDiagnosticSafetyTest {
 
     @Test
@@ -33,7 +12,6 @@ class RaDiagnosticSafetyTest {
         val safe = Redactor.redactUrl(
             "https://retroachievements.org/dorequest.php?r=login&t=abcdef0123456789abcdef0123456789"
         )
-        // Path preserved; credential param value scrubbed.
         assertTrue(safe.startsWith("https://retroachievements.org/dorequest.php?"),
             "URL path must be preserved: $safe")
         assertTrue(safe.contains("t=***"), "token param must be scrubbed: $safe")
@@ -82,10 +60,6 @@ class RaDiagnosticSafetyTest {
 
     @Test
     fun `every documented failure reason can be expressed without a token-shaped run`() {
-        // The Redactor scrubs anything >= 16 alphanumeric chars. A
-        // maintainer adding a new failure message must NOT include a
-        // 16+ char run, or the Redactor will wipe the diagnostic.
-        // We assert the actual messages we ship stay clean.
         val messages = listOf(
             "Manifest not bundled in JAR (expected at native-ra/MANIFEST.json).",
             "Manifest has no entry for platform 'linux-x86_64'.",

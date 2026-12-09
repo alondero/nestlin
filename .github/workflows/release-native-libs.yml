@@ -1,5 +1,3 @@
-# Native assets are built, tested and attached by build.yml together with the app.
-# Keep this manual compatibility entry point for existing bookmarks.
 name: release-native-libs
 on:
   workflow_dispatch:

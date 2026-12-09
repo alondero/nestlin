@@ -11,46 +11,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * RetroAchievements performance benchmark (issue #273 AC: "A
- * repeatable benchmark uses a real-sized achievement set and records
- * p95 evaluation latency and audio health").
- *
- * The benchmark drives the full Nestlin boot path with `nestest.nes`
- * (the only ROM in git) for a configurable number of frames, ticking
- * CPU cycles through the PPU's frame-completion listener (which is
- * the production call site for
- * [RetroAchievementsService.evaluateFrame]). Every frame's evaluation
- * duration is recorded into an [RaLatencyTracker] ring buffer; the
- * p95 + budget-breach count are reported at the end.
- *
- * Audio health is sampled by reading [com.github.alondero.nestlin.Apu.silentReads]
- * before and after the run — an audio underrun shows up as a
- * silent-read spike.
- *
- * The benchmark uses [RetroAchievementsServiceFactory.create] which
- * falls back to `NoOpRetroAchievementsService` when the native lib
- * is absent. With NoOp the per-frame cost is ~0 (a single virtual
- * call); with the native service the cost includes the JNA round-trip
- * into the C façade. Either way, the benchmark exercises the full
- * production code path: `preFrameCaptureHook` → `evaluateFrameNext`
- * → `service.evaluateFrame`.
- *
- * When the service is a [NativeRetroAchievementsService], we attach
- * an [RaLatencyTracker] so the production `evaluateFrame` records
- * its own wall-clock duration; when it's NoOp / Fake, the bench
- * records overall throughput instead.
- *
- * ## Usage
- *
- *     java -jar nestlin-all.jar ra-bench [--frames N] [--warmup M]
- *
- * Exit codes:
- *   0 — benchmark completed; p95 < 1 ms (budget honoured) — or
- *       service was NoOp so p95 wasn't measurable
- *   1 — benchmark completed; p95 >= 1 ms (budget breached)
- *   2 — usage / bad args
- */
 object RaBench {
 
     data class Result(
@@ -62,29 +22,9 @@ object RaBench {
         val silentReadsMeasured: Long,
         val usingNativeService: Boolean,
     ) {
-        /**
-         * A frame meets the 1 ms budget if its evaluation cost is
-         * strictly less than 1 ms. When the service is NoOp the
-         * tracker is not wired, so [p95Micros] is 0 and
-         * [meetsBudget] returns true (no measurements, no breaches).
-         */
         val meetsBudget: Boolean get() = !usingNativeService || budgetBreaches == 0
     }
 
-    /**
-     * Run the benchmark.
-     *
-     * @param out where to write the report (default System.out).
-     * @param romPath path to a `.nes` ROM to drive the emulation.
-     *   The benchmark needs *some* ROM; nestest.nes works because
-     *   it boots in <1 s and never depends on inputs.
-     * @param frames number of measured frames. Default 1000 ≈ 16 s
-     *   at 60 Hz — enough to fill the [RaLatencyTracker] ring
-     *   (capacity 1024).
-     * @param warmupFrames number of warm-up frames before measurement
-     *   starts. The JIT, the APU mixer, and the audio buffer all
-     *   need a few hundred frames to settle.
-     */
     fun run(
         out: Appendable = System.out,
         romPath: Path,
@@ -102,32 +42,18 @@ object RaBench {
         val service = RetroAchievementsServiceFactory.create()
         val coord = GameSessionCoordinator(nestlin, service)
 
-        // Audio health: wrap the APU's sample source with an observer
-        // that records underruns at the consumer layer (NOT inside the
-        // Apu class itself — see AudioHealthObserver's class doc for
-        // why). The benchmark owns the observer; production audio
-        // paths that don't care about health metrics wrap with a
-        // pass-through observer.
         val audioObserver = AudioHealthObserver()
         val audioSource = audioObserver.wrap(nestlin.apu)
 
-        // When the service is the native impl, attach a tracker so
-        // the production evaluateFrame call records its own
-        // wall-clock duration. The tracker field is `internal var`
-        // on NativeRetroAchievementsService — the only place this
-        // benchmark talks to the native service directly.
         val tracker: RaLatencyTracker? = (service as? NativeRetroAchievementsService)?.let { svc ->
             RaLatencyTracker().also { svc.latencyTracker = it }
         }
         val usingNativeService = tracker != null
 
-        // Warmup: tick frames, but discard the latency samples so
-        // JIT warm-up + audio buffer fill don't poison the p95.
         tickFrames(nestlin, warmupFrames, audioSource)
         tracker?.reset()
         audioObserver.reset()
 
-        // Measured window: full tracker, full audio health.
         val start = System.nanoTime()
         tickFrames(nestlin, frames, audioSource)
         val totalNanos = System.nanoTime() - start
@@ -165,13 +91,6 @@ object RaBench {
         return result
     }
 
-    /**
-     * Tick CPU cycles until the PPU signals `frames` frame completions.
-     * The PPU frame-completion listener is the production call site
-     * for `RetroAchievementsService.evaluateFrame` (via
-     * `preFrameCaptureHook` → `evaluateFrameNext`), so this drives
-     * the full per-frame path.
-     */
     private fun tickFrames(
         nestlin: Nestlin,
         frames: Int,
@@ -180,10 +99,6 @@ object RaBench {
         var completed = 0
         while (completed < frames) {
             nestlin.stepCpuCycle()
-            // Drain any audio samples produced this cycle so the
-            // observer can record underruns. Production code wires
-            // this through Application.kt's audio thread; the bench
-            // drains inline because there's no separate audio thread.
             audioSource.getAudioSamples()
             if (nestlin.ppu.frameJustCompleted()) {
                 completed++
@@ -247,7 +162,6 @@ object RaBenchCli {
     }
 }
 
-/** Entry point for `./gradlew raBench` (or `java -jar nestlin-all.jar ra-bench`). */
 fun main(args: Array<String>) {
     kotlin.system.exitProcess(RaBenchCli.main(args.toList()))
 }

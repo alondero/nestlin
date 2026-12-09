@@ -13,10 +13,6 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.nio.file.Path
 
-/**
- * Captures CPU, PPU, and memory state from Nestlin at a specific frame boundary.
- * Uses the existing FrameListener pattern from NestlinHeadlessRunner.
- */
 object NestlinStateCapturer {
 
     fun captureState(romPath: Path, frameNumber: Int): EmulatorStateSnapshot {
@@ -27,9 +23,6 @@ object NestlinStateCapturer {
 
         var captured: EmulatorStateSnapshot? = null
         var frameCount = 0
-        // Interrupt-counter baselines at frame N-1, so the snapshot can report how
-        // many NMIs/IRQs were dispatched during the LAST FULL FRAME (N-1 -> N).
-        // For frameNumber == 1 the baseline is power-on (0), i.e. "since boot".
         var nmiBaseline = 0
         var irqBaseline = 0
 
@@ -68,38 +61,24 @@ object NestlinStateCapturer {
         val ppu = nestlin.ppu
         val memory = nestlin.memory
 
-        // Capture CPU state
         val cpuState = captureCpuState(cpu)
 
-        // Capture PPU state
         val ppuState = capturePpuState(ppu, memory)
 
-        // Capture CPU RAM ($0000-$07FF)
         val cpuRam = IntArray(0x800) { i ->
             getInternalRam(memory)[i].toUnsignedInt()
         }
 
-        // Capture PPU registers ($2000-$2007)
         val ppuRegisters = capturePpuRegisters(memory.ppuAddressedMemory)
 
-        // Capture OAM (256 bytes from ObjectAttributeMemory)
         val oam = IntArray(256) { i ->
             memory.ppuAddressedMemory.objectAttributeMemory[i].toUnsignedInt()
         }
 
-        // Capture Palette RAM via PpuInternalMemory.get() at 0x3F00-0x3F1F
         val paletteRam = IntArray(32) { i ->
             memory.ppuAddressedMemory.ppuInternalMemory[0x3F00 + i].toUnsignedInt()
         }
 
-        // Capture the active 8KB PPU pattern data ($0000-$1FFF) straight through the
-        // mapper's CHR banking. This reflects whichever CHR bank is currently mapped,
-        // so a wrong CHR-bank decode shows up as a byte diff here.
-        //
-        // Some mappers (MMC2/MMC4) flip a CHR latch as a *read* side effect, so
-        // sweeping the pattern table would mutate mapper state and yield a
-        // self-inconsistent dump. Snapshot the mapper's state, read, then restore it
-        // so capturing is non-destructive for any mapper.
         val mapper = memory.mapper
         val chr = if (mapper != null) {
             val saved = ByteArrayOutputStream().also { mapper.saveState(DataOutputStream(it)) }.toByteArray()

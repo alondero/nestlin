@@ -1,6 +1,5 @@
 package com.github.alondero.nestlin.apu
 
-/** Host PCM conversion shared by playback and the device benchmark. */
 internal object PcmEncoder {
     fun encode(samples: ShortArray, count: Int, output: ByteArray, bits: Int, bigEndian: Boolean): Int {
         require(count in 0..samples.size)

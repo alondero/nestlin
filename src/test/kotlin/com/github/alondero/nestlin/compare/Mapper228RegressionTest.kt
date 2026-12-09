@@ -8,22 +8,6 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-/**
- * Structured-state regression test for issue #140 (Mapper 228 / Action 52).
- *
- * Two-pronged, following the `Mapper10RegressionTest` worked example:
- *  1. A banking register moves during boot to the game-selection menu — proves
- *     the address-decoded bank-select is wired and the chip isn't frozen at its
- *     `InitMapper` state. Because Action 52's menu may page PRG *or* CHR, the
- *     guard accepts movement in any of `prgBank0` / `prgBank1` / `chrBank`
- *     (the Mapper33 multi-bank-guard idiom).
- *  2. Render output is byte-identical to Mesen2 at the menu frame.
- *
- * The game-selection menu is the only meaningful oracle: the 52 games are
- * mostly short and buggy on real hardware too, so per-game state isn't a stable
- * target. The ROM lives only in the NO-INTRO library (not in git); override with
- * `NESTLIN_ACTION52_ROM`. Skipped (not failed) when the ROM / Mesen2 is absent.
- */
 class Mapper228RegressionTest : MapperRegressionTestBase() {
 
     private val frameNumber = 120

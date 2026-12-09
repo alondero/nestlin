@@ -1,19 +1,3 @@
-# Builds the native RetroAchievements shared library for the current host
-# platform. Invoked by Gradle's :buildNative task and by tools/ for local
-# verification.
-#
-# Output:
-#   - librcheevos_facade.so   (Linux)
-#   - librcheevos_facade.dylib (macOS)
-#   - rcheevos_facade.dll     (Windows)
-#
-# The artifact name matches JNA's standard mapping so the JNA-side Library
-# name "rcheevos_facade" picks up the right artifact automatically.
-#
-# Exit codes:
-#   0   built successfully
-#   1   compiler or build failure
-#   2   no supported compiler found (Gradle treats this as "build skipped")
 param(
     [Parameter(Mandatory=$true)][string]$OutputDir,
     [Parameter(Mandatory=$true)][string]$RchDir,
@@ -26,7 +10,6 @@ $ErrorActionPreference = 'Continue'
 function Find-Compiler($name) {
     $cmd = Get-Command $name -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
-    # Windows-specific common install paths
     foreach ($p in @(
         "C:\ProgramData\mingw64\mingw64\bin\$name.exe",
         "C:\msys64\mingw64\bin\$name.exe",
@@ -39,7 +22,6 @@ function Find-Compiler($name) {
     return $null
 }
 
-# Resolve compiler
 $useCompiler = $null
 if ($Compiler -eq 'auto' -or $Compiler -eq 'gcc') {
     $useCompiler = Find-Compiler 'gcc'
@@ -60,7 +42,6 @@ New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 $objDir = Join-Path $OutputDir 'obj'
 New-Item -ItemType Directory -Force -Path $objDir | Out-Null
 
-# rcheevos sources (relative to rcheevos/src)
 $rchSources = @(
     'rapi\rc_api_common.c','rapi\rc_api_editor.c','rapi\rc_api_info.c','rapi\rc_api_runtime.c','rapi\rc_api_user.c',
     'rc_client.c','rc_client_external.c','rc_compat.c','rc_util.c','rc_version.c',
@@ -74,7 +55,6 @@ $rchSources = @(
 $srcDir   = Join-Path $RchDir 'src'
 $incDir   = Join-Path $RchDir 'include'
 
-# Determine host platform → output library name and link flags
 $isWindows = ($env:OS -eq 'Windows_NT') -or $IsWindows
 $isMac     = $IsMacOS
 if ($isWindows) {
@@ -91,7 +71,6 @@ if ($isWindows) {
     $linkLibs = @('-lpthread', '-ldl')
 }
 
-# Compile each rcheevos source (caching by mtime)
 $objFiles = @()
 foreach ($src in $rchSources) {
     $objName = ($src -replace '\\','_') -replace '\.c$','.o'
@@ -113,7 +92,6 @@ foreach ($src in $rchSources) {
     }
 }
 
-# Compile the façade
 $facObj = Join-Path $objDir 'ra_facade.o'
 $objFiles += $facObj
 $facSrc = Join-Path $FacadeDir 'ra_facade.c'
@@ -128,7 +106,6 @@ if (-not (Test-Path $facObj) -or ((Get-Item $facObj).LastWriteTime -lt (Get-Item
     }
 }
 
-# Link into the shared library
 $libPath = Join-Path $OutputDir $libName
 Write-Host "[BUILD-NATIVE-RA] link: $libPath"
 $linkArgs = @('-shared') + $linkExt + @('-o', $libPath) + $objFiles + $linkLibs
@@ -141,24 +118,6 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path $libPath)) {
 $libSize = (Get-Item $libPath).Length
 Write-Host "[BUILD-NATIVE-RA] Built: $libPath ($libSize bytes)" -ForegroundColor Green
 
-# Emit a per-platform manifest fragment (issue #273 AC: runtime validates
-# checksum + pinned rcheevos version). The Gradle :buildNative task picks
-# up this file alongside the .dll / .so / .dylib and merges the per-platform
-# fragments into a single MANIFEST.json that ships in the runnable JAR.
-#
-# Fields:
-#   platformId      - the canonical id RaManifest.currentPlatformId() emits
-#   libraryFilename - the file JNA resolves at Native.load time
-#   resourcePath    - the JAR-relative slash path
-#   sha256Hex       - lowercase 64-char hex digest of the library bytes
-#   sizeBytes       - library size in bytes (cheap pre-check vs. corruption)
-#
-# Note: PowerShell 5.1 (the default on GitHub Actions windows-latest) does
-# NOT support `if` as an expression — only as a statement. The earlier
-# `$resourcePath = "native-ra/" + (if (...) { "windows" } ...)` form errors
-# out with "The term 'if' is not recognized", leaves $resourcePath at
-# its previous value (a stripped-extension string), and the runtime then
-# fails with LIBRARY_MISSING. Use a switch instead.
 if ($isWindows) {
     $platformId = 'windows-x86_64'
     $resourceSubdir = 'windows'
@@ -170,16 +129,9 @@ if ($isWindows) {
     $resourceSubdir = 'linux'
 }
 $resourcePath = "native-ra/$resourceSubdir/$libName"
-# Get-FileHash .Hash returns a [string]. On PowerShell 5.1 the
-# runtime can sometimes wrap that string in a way that [string]
-# cast produces an empty string — use the .Hash property directly
-# and call .ToLower() on it. (Earlier [string] cast produced
-# length=0 — the runtime was calling .ToString() on something
-# non-stringy that returned ''.)
 $sha256 = (Get-FileHash -Path $libPath -Algorithm SHA256).Hash
 if ($null -eq $sha256 -or $sha256 -isnot [string] -or $sha256.Length -ne 64) {
     Write-Host "[BUILD-NATIVE-RA] WARNING: sha256 hash is not a 64-char string. Type=$($sha256.GetType().FullName) Value='$sha256'"
-    # Fallback: compute via .NET directly.
     $sha256 = [System.BitConverter]::ToString(
         [System.Security.Cryptography.SHA256]::Create().ComputeHash(
             [System.IO.File]::ReadAllBytes($libPath)
@@ -188,17 +140,9 @@ if ($null -eq $sha256 -or $sha256 -isnot [string] -or $sha256.Length -ne 64) {
 }
 $sha256 = $sha256.ToLower()
 $libSize = (Get-Item -Path $libPath).Length
-# Diagnostic: emit the computed values so a CI log can verify the
-# script produced what we expect.
 Write-Host "[BUILD-NATIVE-RA] libPath=$libPath"
 Write-Host "[BUILD-NATIVE-RA] sha256 length=$($sha256.Length) preview=$($sha256.Substring(0, [Math]::Min(12, $sha256.Length)))"
 $manifestPath = Join-Path $OutputDir 'MANIFEST.fragment.json'
-# Build the JSON fragment via plain string concatenation. PowerShell
-# 5.1's here-string parser can choke on bodies that mix quoted JSON,
-# curly braces, and trailing commas — emit each field on its own line
-# instead and `Join-Path`-style the result. Use [System.IO.File]
-# directly (bypassing Set-Content's BOM behaviour on some hosts) so
-# the SHA-256 round-trips byte-for-byte.
 $fragment = '{' + [Environment]::NewLine +
     '  "platforms": [' + [Environment]::NewLine +
     '    {' + [Environment]::NewLine +

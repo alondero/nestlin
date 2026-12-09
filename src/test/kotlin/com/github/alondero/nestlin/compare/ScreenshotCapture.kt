@@ -5,18 +5,6 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Captures screenshots from ROMs specified via environment variables.
- *
- * Configuration (environment variables):
- *   NESTLIN_SCREENSHOT_ROMS  - comma-separated list of ROM paths (required)
- *   NESTLIN_SCREENSHOT_FRAME - frame number to capture (default: 60)
- *   NESTLIN_SCREENSHOT_OUTPUT - output directory (default: build/reports/mapper-screenshots)
- *
- * Usage:
- *   export NESTLIN_SCREENSHOT_ROMS="/path/to/rom1.nes,/path/to/rom2.nes"
- *   ./gradlew test --tests "ScreenshotCapture" --no-daemon
- */
 @org.junit.jupiter.api.Tag("externalRom")
 class ScreenshotCapture {
 

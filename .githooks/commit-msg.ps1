@@ -1,7 +1,3 @@
-<#
-PowerShell Git commit-msg hook enforcing Conventional Commits standard.
-Usage: powershell -File .githooks/commit-msg.ps1 <path-to-commit-msg-file>
-#>
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string]$CommitMsgFile

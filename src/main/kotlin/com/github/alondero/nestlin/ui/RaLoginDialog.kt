@@ -21,19 +21,6 @@ import javafx.scene.text.FontWeight
 import javafx.stage.Modality
 import javafx.stage.Stage
 
-/**
- * Modal username/password dialog for RetroAchievements sign-in (issue #268).
- *
- * Submits the entered credentials via [RaSignInManager.signInWithPassword]
- * which discards the password locally; only the returned token survives
- * (in the OS-level Java Preferences). The dialog is modal so the user
- * can't interact with the rest of the UI during the round-trip.
- *
- * The dialog renders the current sign-in state at the bottom so the user
- * can see whether the request is in flight, succeeded, or failed. The
- * "Sign In" button is disabled while the manager reports
- * [RaSignInState.Authenticating] to enforce the single-flight rule.
- */
 class RaLoginDialog(
     private val manager: RaSignInManager,
     private val credentialsStore: RaCredentialsStore = RaCredentialsStore(),
@@ -52,7 +39,6 @@ class RaLoginDialog(
         stage.initModality(Modality.APPLICATION_MODAL)
         stage.isResizable = false
 
-        // Pre-fill the username from the last successful login (case-corrected).
         credentialsStore.load()?.let { saved ->
             if (saved.username.isNotEmpty()) {
                 usernameField.text = saved.username
@@ -76,12 +62,7 @@ class RaLoginDialog(
                 statusLabel.text = "Username and password are required."
                 return@setOnAction
             }
-            // Hand off to the manager — the password is consumed locally and
-            // never reaches the credentials store. The manager updates state
-            // asynchronously; we re-render the status label on the listener.
             manager.signInWithPassword(username, password)
-            // Don't close the dialog — let the user see the result. The
-            // listener below closes the dialog on a successful SignedIn.
         }
         cancelButton.setOnAction { stage.close() }
 
@@ -110,19 +91,15 @@ class RaLoginDialog(
 
         stage.scene = Scene(root)
 
-        // Close on success — the listener fires on the manager's bridge
-        // thread; we hop to JavaFX before touching the scene graph.
         token = manager.addListener { state -> onStateChanged(state) }
         renderState(manager.state)
 
-        // Re-render on close so we always tear down the listener.
         stage.setOnCloseRequest {
             token?.let { manager.removeListener(it) }
             token = null
         }
     }
 
-    /** Show the dialog. Blocks (modally) until the user signs in or cancels. */
     fun showAndWait() {
         stage.showAndWait()
     }
@@ -135,10 +112,8 @@ class RaLoginDialog(
         when (state) {
             is RaSignInState.SignedIn -> {
                 statusLabel.text = "Signed in as ${state.account.displayName}."
-                // Don't auto-close — let the user dismiss with OK; auto-close
-                // races the user reading the confirmation.
                 signInButton.isDisable = true
-                passwordField.text = ""  // clear from memory
+                passwordField.text = ""
                 stage.close()
             }
             is RaSignInState.Authenticating -> {

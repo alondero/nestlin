@@ -11,11 +11,6 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.greaterThanOrEqualTo
 import com.natpryce.hamkrest.contains
 
-/**
- * Detailed trace of Kirby's boot sequence - decode operands correctly.
- *
- * This test validates that Kirby's boot sequence completes and NMIs start firing.
- */
 @org.junit.jupiter.api.Tag("externalRom")
 class KirbyInstructionTraceTest {
 
@@ -27,13 +22,11 @@ class KirbyInstructionTraceTest {
             load(romPath)
         }
 
-        // Trace up to 500,000 instructions
         val trace = nestlin.cpu.enableInstructionTrace(500000)
 
         var frameCount = 0
         val ppuCtrlWrites = mutableListOf<String>()
 
-        // Track NMI handler entries
         var nmiHandlerEntryCount = 0
 
         nestlin.addFrameListener(object : FrameListener {
@@ -48,15 +41,12 @@ class KirbyInstructionTraceTest {
 
         val nmiVector = (nestlin.memory[0xFFFB].toUnsignedInt() shl 8) or nestlin.memory[0xFFFA].toUnsignedInt()
 
-        // Analyze all $2000 writes from the trace
         var lastA = 0
         trace.forEachIndexed { idx, (pc, opcode) ->
-            // Check for NMI handler entry
             if (pc == nmiVector) {
                 nmiHandlerEntryCount++
             }
 
-            // Update last known A value if it was an LDA immediate or zero page
             if (opcode == 0xA9) {
                 lastA = nestlin.memory[pc + 1].toUnsignedInt()
             }
@@ -64,7 +54,6 @@ class KirbyInstructionTraceTest {
                 lastA = nestlin.memory[nestlin.memory[pc + 1].toUnsignedInt()].toUnsignedInt()
             }
 
-            // Check for STA to $2000 (PPUCTRL)
             if (opcode == 0x8D) {
                 val low = nestlin.memory[pc + 1].toUnsignedInt()
                 val high = nestlin.memory[pc + 2].toUnsignedInt()
@@ -75,19 +64,12 @@ class KirbyInstructionTraceTest {
             }
         }
 
-        // === ASSERTIONS ===
 
-        // Assert 1: We ran long enough (at least 4 frames)
         assertThat("Should have run at least 4 frames", frameCount, greaterThanOrEqualTo(4))
 
-        // Assert 2: PPUCTRL was ever written with bit 7 set (NMI enabled)
-        // Note: we check nmiHandlerEntryCount as a more reliable proof than trace analysis heuristics
         assertThat("At least one NMI should have fired", nmiHandlerEntryCount, greaterThanOrEqualTo(1))
     }
 
-    /**
-     * Get instruction mnemonic for opcode
-     */
     fun opcodeName(op: Int): String = when (op) {
         0x00 -> "BRK"
         0x01 -> "ORA"
@@ -238,38 +220,30 @@ class KirbyInstructionTraceTest {
         else -> "???${String.format("%02X", op)}"
     }
 
-    /**
-     * Decode instruction with operand - returns format like "LDA #$12" or "STA $1234"
-     */
     fun decodeInstruction(nestlin: Nestlin, pc: Int, opcode: Int): String {
         val mem = nestlin.memory
         val name = opcodeName(opcode)
 
         return when (opcode) {
-            // 1-byte opcodes
             0x0A, 0x2A, 0x4A, 0x6A, 0xEA, 0xAA, 0x88, 0x8A, 0x98, 0x9A, 0xE8, 0xC8, 0xCA -> name
 
-            // Immediate: A9, A2, A0, C9, E9, E0, C0, 49
             0xA9, 0xA2, 0xA0, 0xC9, 0xE9, 0xE0, 0xC0, 0x49 -> {
                 val imm = mem[pc + 1].toUnsignedInt()
                 "$name #$${String.format("%02X", imm)}"
             }
 
-            // Relative branches: 10, 30, 50, 70, 90, B0, D0, F0
             0x10, 0x30, 0x50, 0x70, 0x90, 0xB0, 0xD0, 0xF0 -> {
                 val offset = mem[pc + 1].toUnsignedInt()
                 val target = (pc + 2 + (if (offset > 127) offset - 256 else offset)) and 0xFFFF
                 "$name $${String.format("%04X", target)}"
             }
 
-            // Zero page: 85, 86, 84, 06, 26, 46, 66, A5, A6, A4, C5, C6, E5, E6, 25, 45, 65, 24
             0x85, 0x86, 0x84, 0x06, 0x26, 0x46, 0x66, 0xA5, 0xA6, 0xA4,
             0xC5, 0xC6, 0xE5, 0xE6, 0x25, 0x45, 0x65, 0x24 -> {
                 val addr = mem[pc + 1].toUnsignedInt()
                 "$name $${String.format("%02X", addr)}"
             }
 
-            // Absolute: 8D, 8E, 8C, 0D, 2C, 4C, 6D, AC, AD, AE, CC, CD, CE, EE, 20
             0x8D, 0x8E, 0x8C, 0x0D, 0x2C, 0x4C, 0x6D, 0xAC, 0xAD, 0xAE,
             0xCC, 0xCD, 0xCE, 0xEE, 0x20 -> {
 
@@ -279,7 +253,6 @@ class KirbyInstructionTraceTest {
                 "$name $${String.format("%04X", addr)}"
             }
 
-            // Absolute,X: 9D, BC, BD, BE, DD, DE, FE
             0x9D, 0xBC, 0xBD, 0xBE, 0xDD, 0xDE, 0xFE -> {
                 val low = mem[pc + 1].toUnsignedInt()
                 val high = mem[pc + 2].toUnsignedInt()
@@ -287,7 +260,6 @@ class KirbyInstructionTraceTest {
                 "$name $${String.format("%04X", addr)},X"
             }
 
-            // Absolute,Y: 99, B9, B5, B6, 95, 96
             0x99, 0xB9, 0xB5, 0xB6, 0x95, 0x96 -> {
                 val low = mem[pc + 1].toUnsignedInt()
                 val high = mem[pc + 2].toUnsignedInt()
@@ -295,7 +267,6 @@ class KirbyInstructionTraceTest {
                 "$name $${String.format("%04X", addr)},Y"
             }
 
-            // Indirect: 6C
             0x6C -> {
                 val low = mem[pc + 1].toUnsignedInt()
                 val high = mem[pc + 2].toUnsignedInt()
@@ -306,13 +277,11 @@ class KirbyInstructionTraceTest {
                 "$name ($${String.format("%04X", addr)}) -> $${String.format("%04X", target)}"
             }
 
-            // Indirect,X: 81
             0x81 -> {
                 val addr = mem[pc + 1].toUnsignedInt()
                 "$name ($${String.format("%02X", addr)},X)"
             }
 
-            // Indirect,Y: 71, B1
             0x71, 0xB1 -> {
                 val addr = mem[pc + 1].toUnsignedInt()
                 "$name ($${String.format("%02X", addr)}),Y"

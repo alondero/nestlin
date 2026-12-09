@@ -69,7 +69,7 @@ class Logger {
         opcodeLog[0x65] = {"${it.byte1} ${nValue()}  ADC $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x66] = {"${it.byte1} ${nValue()}  ROR $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x6a] = {"${nValue()} ${nValue()}  ROR A"}
-        opcodeLog[0x6c] = {"${it.byte1} ${it.byte2}  JMP ($${it.byte2}${it.byte1}) = XXXX"} // TODO: Fix this without replicating logic here
+        opcodeLog[0x6c] = {"${it.byte1} ${it.byte2}  JMP ($${it.byte2}${it.byte1}) = XXXX"}
         opcodeLog[0x6d] = {"${it.byte1} ${it.byte2}  ADC $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x6e] = {"${it.byte1} ${it.byte2}  ROR $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x68] = {"${nValue()} ${nValue()}  PLA"}
@@ -163,7 +163,6 @@ class Logger {
         opcodeLog[0xfe] = { absoluteXOp(it, "INC")}
     }
 
-    //  TODO: This is stupid... Refactor so that don't need to replicate logic here
     private fun indirectXOp(args: Arguments, op: String): String {
         return args.let {
             val lookupAddr = it.cpu.memory[(it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt()] + it.cpu.registers.indexX) and 0xFF, ((it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt()] + it.cpu.registers.indexX) and 0xFF) + 1]
@@ -230,14 +229,6 @@ class Logger {
                 "Y:${format(cpu.registers.indexY)} " +
                 "P:${format(cpu.processorStatus.asByte())} " +
                 "SP:${format(cpu.registers.stackPointer)} " +
-                // CYC column reports PPU cycles (3× CPU cycles) modulo 341 to
-                // match nestest.log's convention. The 341 wrap is a quirk of
-                // the original nestest author's reference emulator: each
-                // "test section" runs for ~113 CPU cycles (~341 PPU cycles),
-                // then the displayed counter rolls over to 0. cpu.cycleCount
-                // is the cumulative CPU cycles elapsed before this
-                // instruction's first tick — multiplied by 3 gives the PPU
-                // cycle value the golden log expects. See issue #17.
                 "CYC:${"%1$3s".format((cpu.cycleCount * 3 % 341).toString())}")
     }
 

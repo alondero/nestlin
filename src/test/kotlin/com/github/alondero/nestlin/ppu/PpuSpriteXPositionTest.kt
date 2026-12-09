@@ -21,7 +21,6 @@ class PpuSpriteXPositionTest {
 
         memory.ppuAddressedMemory.ppuInternalMemory[0x3F11] = 0x30.toSignedByte()
 
-        // OAM Y semantics: sprite at Y=99 renders on scanline 100.
         with(memory.ppuAddressedMemory.objectAttributeMemory) {
             this[0] = 99.toSignedByte()
             this[1] = 0x00.toSignedByte()
@@ -38,7 +37,6 @@ class PpuSpriteXPositionTest {
             }
         })
 
-        // One NTSC frame is 89342 PPU cycles; cap at 2x to fail fast if frame completion regresses.
         val maxTicks = 2 * 89342
         var ticks = 0
         while (captured == null && ticks < maxTicks) {

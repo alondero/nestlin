@@ -4,7 +4,6 @@
 
 #include "aes.h"
 
-/* ===================================================== */
 
 static rc_hash_3ds_get_cia_normal_key_func _3ds_get_cia_normal_key_func = NULL;
 static rc_hash_3ds_get_ncch_normal_keys_func _3ds_get_ncch_normal_keys_func = NULL;
@@ -25,7 +24,6 @@ void rc_hash_init_3ds_get_ncch_normal_keys_func(rc_hash_3ds_get_ncch_normal_keys
   _3ds_get_ncch_normal_keys_func = func;
 }
 
-/* ===================================================== */
 
 static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_t header[0x200],
   struct AES_ctx* cia_aes, const rc_hash_iterator_t* iterator)
@@ -47,7 +45,6 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
   exefs_offset = ((uint32_t)header[0x1A3] << 24) | (header[0x1A2] << 16) | (header[0x1A1] << 8) | header[0x1A0];
   exefs_real_size = ((uint32_t)header[0x1A7] << 24) | (header[0x1A6] << 16) | (header[0x1A5] << 8) | header[0x1A4];
 
-  /* Offset and size are in "media units" (1 media unit = 0x200 bytes) */
   exefs_offset *= 0x200;
   exefs_real_size *= 0x200;
 
@@ -56,11 +53,9 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
   else
     exefs_buffer_size = (uint32_t)exefs_real_size;
 
-  /* This region is technically optional, but it should always be present for executable content (i.e. games) */
   if (exefs_offset == 0 || exefs_real_size == 0)
     return rc_hash_iterator_error(iterator, "ExeFS was not available");
 
-  /* NCCH flag 7 is a bitfield of various crypto related flags */
   fixed_key_flag = header[0x188 + 7] & 0x01;
   no_crypto_flag = header[0x188 + 7] & 0x04;
   seed_crypto_flag = header[0x188 + 7] & 0x20;
@@ -71,7 +66,6 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
     rc_hash_iterator_verbose(iterator, "Encrypted NCCH detected");
 
     if (fixed_key_flag != 0) {
-      /* Fixed crypto key means all 0s for both keys */
       memset(primary_key, 0, sizeof(primary_key));
       memset(secondary_key, 0, sizeof(secondary_key));
       rc_hash_iterator_verbose(iterator, "Using fixed key crypto");
@@ -80,10 +74,8 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
       if (iterator->callbacks.encryption.get_3ds_ncch_normal_keys == NULL)
         return rc_hash_iterator_error(iterator, "An encrypted NCCH was detected, but the NCCH normal keys callback was not set");
 
-      /* Primary key y is just the first 16 bytes of the header */
       memcpy(primary_key_y, header, sizeof(primary_key_y));
 
-      /* NCCH flag 3 indicates which secondary key x slot is used */
       crypto_method = header[0x188 + 3];
 
       switch (crypto_method) {
@@ -107,7 +99,6 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
           return rc_hash_iterator_error_formatted(iterator, "Invalid crypto method %02X", (unsigned)crypto_method);
       }
 
-      /* We only need the program id if we're doing seed crypto */
       if (seed_crypto_flag != 0) {
         rc_hash_iterator_verbose(iterator, "Using seed crypto");
         memcpy(program_id, &header[0x118], sizeof(program_id));
@@ -122,28 +113,22 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
       case 2:
         rc_hash_iterator_verbose(iterator, "Detected NCCH version 0/2");
         for (i = 0; i < 8; i++) {
-          /* First 8 bytes is the partition id in reverse byte order */
           iv[7 - i] = header[0x108 + i];
         }
 
-        /* Magic number for ExeFS */
         iv[8] = 2;
 
-        /* Rest of the bytes are 0 */
         memset(&iv[9], 0, sizeof(iv) - 9);
         break;
 
       case 1:
         rc_hash_iterator_verbose(iterator, "Detected NCCH version 1");
         for (i = 0; i < 8; i++) {
-          /* First 8 bytes is the partition id in normal byte order */
           iv[i] = header[0x108 + i];
         }
 
-        /* Next 4 bytes are 0 */
         memset(&iv[8], 0, 4);
 
-        /* Last 4 bytes is the ExeFS byte offset in big endian */
         iv[12] = (exefs_offset >> 24) & 0xFF;
         iv[13] = (exefs_offset >> 16) & 0xFF;
         iv[14] = (exefs_offset >> 8) & 0xFF;
@@ -155,14 +140,9 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
     }
   }
 
-  /* ASSERT: file position must be +0x200 from start of NCCH (i.e. end of header) */
   exefs_offset -= 0x200;
 
   if (cia_aes) {
-    /* CBC decryption works by setting the IV to the encrypted previous block.
-     * Normally this means we would need to decrypt the data between the header and the ExeFS so the CIA AES state is correct.
-     * However, we can abuse how CBC decryption works and just set the IV to last block we would otherwise decrypt.
-     * We don't care about the data betweeen the header and ExeFS, so this works fine. */
 
     rc_file_seek(iterator, file_handle, (int64_t)exefs_offset - AES_BLOCKLEN, SEEK_CUR);
     if (rc_file_read(iterator, file_handle, cia_iv, AES_BLOCKLEN) != AES_BLOCKLEN)
@@ -171,7 +151,6 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
     AES_ctx_set_iv(cia_aes, cia_iv);
   }
   else {
-    /* No encryption present, just skip over the in-between data */
     rc_file_seek(iterator, file_handle, (int64_t)exefs_offset, SEEK_CUR);
   }
 
@@ -179,7 +158,6 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
   if (!hash_buffer)
     return rc_hash_iterator_error_formatted(iterator, "Failed to allocate %u bytes", (unsigned)exefs_buffer_size);
 
-  /* Clear out crypto flags to ensure we get the same hash for decrypted and encrypted ROMs */
   memset(&header[0x114], 0, 4);
   header[0x188 + 3] = 0;
   header[0x188 + 7] &= ~(0x20 | 0x04 | 0x01);
@@ -211,34 +189,26 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
       exefs_section_offset = ((uint32_t)hash_buffer[i * 16 + 11] << 24) | (hash_buffer[i * 16 + 10] << 16) | (hash_buffer[i * 16 + 9] << 8) | hash_buffer[i * 16 + 8];
       exefs_section_size = ((uint32_t)hash_buffer[i * 16 + 15] << 24) | (hash_buffer[i * 16 + 14] << 16) | (hash_buffer[i * 16 + 13] << 8) | hash_buffer[i * 16 + 12];
 
-      /* 0 size indicates an unused section */
       if (exefs_section_size == 0)
         continue;
 
-      /* Offsets must be aligned by a media unit */
       if (exefs_section_offset & 0x1FF)
         return rc_hash_iterator_error(iterator, "ExeFS section offset is misaligned");
 
-      /* Offset is relative to the end of the header */
       exefs_section_offset += 0x200;
 
-      /* Check against malformed sections */
       if (exefs_section_offset + ((exefs_section_size + 0x1FF) & ~(uint64_t)0x1FF) > (uint64_t)exefs_real_size)
         return rc_hash_iterator_error(iterator, "ExeFS section would overflow");
 
       if (memcmp(exefs_section_name, "icon", 4) == 0 ||
           memcmp(exefs_section_name, "banner", 6) == 0) {
-        /* Align size up by a media unit */
         exefs_section_size = (exefs_section_size + 0x1FF) & ~(uint64_t)0x1FF;
         AES_init_ctx(&ncch_aes, primary_key);
       }
       else {
-        /* We don't align size up here, as the padding bytes will use the primary key rather than the secondary key */
         AES_init_ctx(&ncch_aes, secondary_key);
       }
 
-      /* In theory, the section offset + size could be greater than the buffer size */
-      /* In practice, this likely never occurs, but just in case it does, ignore the section or constrict the size */
       if (exefs_section_offset + exefs_section_size > exefs_buffer_size) {
         if (exefs_section_offset >= exefs_buffer_size)
           continue;
@@ -253,27 +223,21 @@ static int rc_hash_nintendo_3ds_ncch(md5_state_t* md5, void* file_handle, uint8_
       AES_CTR_xcrypt_buffer(&ncch_aes, &hash_buffer[exefs_section_offset], exefs_section_size & ~(uint64_t)0xF);
 
       if (exefs_section_size & 0x1FF) {
-        /* Handle padding bytes, these always use the primary key */
         exefs_section_offset += exefs_section_size;
         exefs_section_size = 0x200 - (exefs_section_size & 0x1FF);
 
         rc_hash_iterator_verbose_formatted(iterator, "Decrypting ExeFS padding at ExeFS offset %08X with size %08X",
           (unsigned)exefs_section_offset, (unsigned)exefs_section_size);
 
-        /* Align our decryption start to an AES block boundary */
         if (exefs_section_size & 0xF) {
-          /* We're a little evil here re-using the IV like this, but this seems to be the best way to deal with this... */
           memcpy(iv, ncch_aes.Iv, sizeof(iv));
           exefs_section_offset &= ~(uint64_t)0xF;
 
-          /* First decrypt these last bytes using the secondary key */
           AES_CTR_xcrypt_buffer(&ncch_aes, &hash_buffer[exefs_section_offset], 0x10 - (exefs_section_size & 0xF));
 
-          /* Now re-encrypt these bytes using the primary key */
           AES_init_ctx_iv(&ncch_aes, primary_key, iv);
           AES_CTR_xcrypt_buffer(&ncch_aes, &hash_buffer[exefs_section_offset], 0x10 - (exefs_section_size & 0xF));
 
-          /* All of the padding can now be decrypted using the primary key */
           AES_ctx_set_iv(&ncch_aes, iv);
           exefs_section_size += 0x10 - (exefs_section_size & 0xF);
         }
@@ -316,8 +280,8 @@ static uint32_t rc_hash_nintendo_3ds_cia_signature_size(uint8_t header[0x200], c
 static int rc_hash_nintendo_3ds_cia(md5_state_t* md5, void* file_handle, uint8_t header[0x200],
   const rc_hash_iterator_t* iterator)
 {
-  const uint32_t CIA_HEADER_SIZE = 0x2020; /* Yes, this is larger than the header[0x200], but we only use the beginning of the header */
-  const uint64_t CIA_ALIGNMENT_MASK = 64 - 1; /* sizes are aligned by 64 bytes */
+  const uint32_t CIA_HEADER_SIZE = 0x2020;
+  const uint64_t CIA_ALIGNMENT_MASK = 64 - 1;
   struct AES_ctx aes;
   uint8_t iv[AES_BLOCKLEN], normal_key[AES_KEYLEN], title_key[AES_KEYLEN], title_id[sizeof(uint64_t)];
   uint32_t cert_size, tik_size, tmd_size;
@@ -335,7 +299,6 @@ static int rc_hash_nintendo_3ds_cia(md5_state_t* md5, void* file_handle, uint8_t
   tmd_offset = (tik_offset + tik_size + CIA_ALIGNMENT_MASK) & ~CIA_ALIGNMENT_MASK;
   content_offset = (tmd_offset + tmd_size + CIA_ALIGNMENT_MASK) & ~CIA_ALIGNMENT_MASK;
 
-  /* Check if this CIA is encrypted, if it isn't, we can hash it right away */
 
   rc_file_seek(iterator, file_handle, tmd_offset, SEEK_SET);
   if (rc_file_read(iterator, file_handle, header, 4) != 4)
@@ -343,7 +306,7 @@ static int rc_hash_nintendo_3ds_cia(md5_state_t* md5, void* file_handle, uint8_t
 
   signature_size = rc_hash_nintendo_3ds_cia_signature_size(header, iterator);
   if (signature_size == 0)
-    return 0; /* rc_hash_nintendo_3ds_cia_signature_size will call rc_hash_error, so we don't need to do so here */
+    return 0;
 
   rc_file_seek(iterator, file_handle, signature_size + 0x9E, SEEK_CUR);
   if (rc_file_read(iterator, file_handle, header, 2) != 2)
@@ -356,7 +319,6 @@ static int rc_hash_nintendo_3ds_cia(md5_state_t* md5, void* file_handle, uint8_t
     if (rc_file_read(iterator, file_handle, header, 0x30) != 0x30)
       return rc_hash_iterator_error(iterator, "Could not read TMD content chunk");
 
-    /* Content index 0 is the main content (i.e. the 3DS executable)  */
     if (((header[4] << 8) | header[5]) == 0)
       break;
 
@@ -367,7 +329,6 @@ static int rc_hash_nintendo_3ds_cia(md5_state_t* md5, void* file_handle, uint8_t
     return rc_hash_iterator_error(iterator, "Could not find main content chunk in TMD");
 
   if ((header[7] & 1) == 0) {
-    /* Not encrypted, we can hash the NCCH immediately */
     rc_file_seek(iterator, file_handle, content_offset, SEEK_SET);
     if (rc_file_read(iterator, file_handle, header, 0x200) != 0x200)
       return rc_hash_iterator_error(iterator, "Could not read NCCH header");
@@ -381,8 +342,6 @@ static int rc_hash_nintendo_3ds_cia(md5_state_t* md5, void* file_handle, uint8_t
   if (iterator->callbacks.encryption.get_3ds_cia_normal_key == NULL)
     return rc_hash_iterator_error(iterator, "An encrypted CIA was detected, but the CIA normal key callback was not set");
 
-  /* Acquire the encrypted title key, title id, and common key index from the ticket */
-  /* These will be needed to decrypt the title key, and that will be needed to decrypt the CIA */
 
   rc_file_seek(iterator, file_handle, tik_offset, SEEK_SET);
   if (rc_file_read(iterator, file_handle, header, 4) != 4)
@@ -410,16 +369,14 @@ static int rc_hash_nintendo_3ds_cia(md5_state_t* md5, void* file_handle, uint8_t
   memcpy(iv, title_id, sizeof(title_id));
   AES_init_ctx_iv(&aes, normal_key, iv);
 
-  /* Finally, decrypt the title key */
   AES_CBC_decrypt_buffer(&aes, title_key, sizeof(title_key));
 
-  /* Now we can hash the NCCH */
 
   rc_file_seek(iterator, file_handle, content_offset, SEEK_SET);
   if (rc_file_read(iterator, file_handle, header, 0x200) != 0x200)
     return rc_hash_iterator_error(iterator, "Could not read NCCH header");
 
-  memset(iv, 0, sizeof(iv)); /* Content index is iv (which is always 0 for main content) */
+  memset(iv, 0, sizeof(iv));
   AES_init_ctx_iv(&aes, title_key, iv);
   AES_CBC_decrypt_buffer(&aes, header, 0x200);
 
@@ -439,7 +396,6 @@ static int rc_hash_nintendo_3ds_3dsx(md5_state_t* md5, void* file_handle, uint8_
   reloc_header_size = (header[7] << 8) | header[6];
   code_size = ((uint32_t)header[0x13] << 24) | (header[0x12] << 16) | (header[0x11] << 8) | header[0x10];
 
-  /* 3 relocation headers are in-between the 3DSX header and code segment */
   code_offset = header_size + reloc_header_size * 3;
 
   if (code_size > MAX_BUFFER_SIZE)
@@ -468,7 +424,7 @@ int rc_hash_nintendo_3ds(char hash[33], const rc_hash_iterator_t* iterator)
 {
   md5_state_t md5;
   void* file_handle;
-  uint8_t header[0x200]; /* NCCH and NCSD headers are both 0x200 bytes */
+  uint8_t header[0x200];
   int64_t header_offset;
 
   file_handle = rc_file_open(iterator, iterator->path);
@@ -477,7 +433,6 @@ int rc_hash_nintendo_3ds(char hash[33], const rc_hash_iterator_t* iterator)
 
   rc_file_seek(iterator, file_handle, 0, SEEK_SET);
 
-  /* If we don't have a full header, this is probably not a 3DS ROM */
   if (rc_file_read(iterator, file_handle, header, sizeof(header)) != sizeof(header)) {
     rc_file_close(iterator, file_handle);
     return rc_hash_iterator_error(iterator, "Could not read 3DS ROM header");
@@ -486,15 +441,9 @@ int rc_hash_nintendo_3ds(char hash[33], const rc_hash_iterator_t* iterator)
   md5_init(&md5);
 
   if (memcmp(&header[0x100], "NCSD", 4) == 0) {
-    /* A NCSD container contains 1-8 NCCH partitions */
-    /* The first partition (index 0) is reserved for executable content */
     header_offset = ((uint32_t)header[0x123] << 24) | (header[0x122] << 16) | (header[0x121] << 8) | header[0x120];
-    /* Offset is in "media units" (1 media unit = 0x200 bytes) */
     header_offset *= 0x200;
 
-    /* We include the NCSD header in the hash, as that will ensure different versions of a game result in a different hash
-     * This is due to some revisions / languages only ever changing other NCCH paritions (e.g. the game manual)
-     */
     rc_hash_iterator_verbose(iterator, "Hashing 512 byte NCSD header");
     md5_append(&md5, header, sizeof(header));
 
@@ -524,9 +473,7 @@ int rc_hash_nintendo_3ds(char hash[33], const rc_hash_iterator_t* iterator)
     return rc_hash_iterator_error(iterator, "Failed to hash 3DS NCCH container");
   }
 
-  /* Couldn't identify either an NCSD or NCCH */
 
-  /* Try to identify this as a CIA */
   if (header[0] == 0x20 && header[1] == 0x20 && header[2] == 0x00 && header[3] == 0x00) {
     rc_hash_iterator_verbose(iterator, "Detected CIA, attempting to find executable NCCH");
 
@@ -539,7 +486,6 @@ int rc_hash_nintendo_3ds(char hash[33], const rc_hash_iterator_t* iterator)
     return rc_hash_iterator_error(iterator, "Failed to hash 3DS CIA container");
   }
 
-  /* This might be a homebrew game, try to detect that */
   if (memcmp(&header[0], "3DSX", 4) == 0) {
     rc_hash_iterator_verbose(iterator, "Detected 3DSX");
 
@@ -552,11 +498,9 @@ int rc_hash_nintendo_3ds(char hash[33], const rc_hash_iterator_t* iterator)
     return rc_hash_iterator_error(iterator, "Failed to hash 3DS 3DSX container");
   }
 
-  /* Raw ELF marker (AXF/ELF files) */
   if (memcmp(&header[0], "\x7f\x45\x4c\x46", 4) == 0) {
     rc_hash_iterator_verbose(iterator, "Detected AXF/ELF file, hashing entire file");
 
-    /* Don't bother doing anything fancy here, just hash entire file */
     rc_file_close(iterator, file_handle);
     return rc_hash_whole_file(hash, iterator);
   }

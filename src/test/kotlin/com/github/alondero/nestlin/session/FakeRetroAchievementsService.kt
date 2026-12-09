@@ -3,63 +3,21 @@ package com.github.alondero.nestlin.session
 import com.github.alondero.nestlin.Region
 import com.github.alondero.nestlin.testutil.failTest
 
-/**
- * Recording fake for [RetroAchievementsService], used by every
- * [GameSessionCoordinator] test to assert on the *order* and *count* of
- * lifecycle calls without standing up a real RA client.
- *
- * The fake is intentionally a class (not a singleton) so each test can
- * construct its own — that gives the test a private call log and avoids
- * one test polluting another's view of "what was called".
- *
- * Two knobs drive the fake's behaviour:
- *
- *  - [prepareGameResult] — what `prepareGame` should return. Default `true`
- *    (the service "succeeded"). Setting it `false` simulates a network /
- *    auth failure and lets the coordinator's failure-recovery branch be
- *    exercised.
- *  - [prepareGameException] — when non-null, `prepareGame` throws the
- *    contained exception instead of returning. The coordinator's contract
- *    is "never throw", so the test asserts the coordinator absorbs this
- *    into the same recovery path as a `false` return.
- *
- * `evaluateFrame` is intentionally absent: the documented per-frame seam
- * lands in a later issue (#268). The fake satisfies the interface by
- * throwing on it, so a test that accidentally calls into it gets a
- * clear, immediate failure rather than silent acceptance.
- */
 class FakeRetroAchievementsService(
     @Volatile var prepareGameResult: Boolean = true,
     @Volatile var prepareGameException: Throwable? = null,
-    /**
-     * Synthetic game summary to return from [gameSummary]. Null means the
-     * fake has not produced a summary yet (the coordinator's "unrecognized"
-     * branch). Tests set this after `prepareGame` to drive the placard
-     * state machine through recognized / recognized-no-core / unrecognized.
-     */
     @Volatile var gameSummaryResult: RaGameSummary? = null,
-    /**
-     * Synthetic achievement list snapshot to return from
-     * [achievementListSnapshot]. Null means the fake has no current list
-     * (the view model treats this as "service unavailable / loading").
-     * Tests set this after `prepareGame` to drive the achievements
-     * controller's view-model state machine.
-     */
     @Volatile var achievementListResult: RaAchievementListSnapshot? = null,
 ) : RetroAchievementsService {
 
-    /** Ordered log of every method call. Read this in test assertions. */
     val calls: MutableList<Call> = mutableListOf()
 
-    /** Last [GameSessionInfo] passed to [prepareGame], or null if never called. */
     var lastPreparedInfo: GameSessionInfo? = null
         private set
 
-    /** Most recent progress bytes handed to [restoreProgress]. */
     var lastRestoredProgress: ByteArray? = null
         private set
 
-    /** Most recent timeout (ms) passed to [prepareGame]. */
     var lastPrepareTimeoutMs: Long = 0L
         private set
 
@@ -77,7 +35,7 @@ class FakeRetroAchievementsService(
         object AchievementListSnapshot : Call
     }
 
-    override fun isSignedIn(): Boolean = true  // sign-in is meaningful in tests; the no-op returns false.
+    override fun isSignedIn(): Boolean = true
 
     override fun prepareGame(sessionInfo: GameSessionInfo, timeoutMillis: Long): Boolean {
         lastPreparedInfo = sessionInfo
@@ -105,14 +63,14 @@ class FakeRetroAchievementsService(
     }
 
     override fun serializeProgress(): ByteArray? {
-        val token = calls.size  // monotonically increases per call → test can detect a missing call
+        val token = calls.size
         calls += Call.SerializeProgress(token)
-        return byteArrayOf(0x52, 0x41, token.toByte())  // "RA" + a fresh byte so two saves differ
+        return byteArrayOf(0x52, 0x41, token.toByte())
     }
 
     override fun restoreProgress(progress: ByteArray?) {
         lastRestoredProgress = progress
-        calls += Call.RestoreProgress(progress?.copyOf())  // defensive copy — tests can mutate freely
+        calls += Call.RestoreProgress(progress?.copyOf())
     }
 
     override fun unloadGame() {
@@ -133,15 +91,6 @@ class FakeRetroAchievementsService(
         return achievementListResult
     }
 
-    /**
-     * Assert that the call log contains [expected] in order, allowing extra
-     * entries (e.g. additional `ResetRuntime` between two `PrepareGame`).
-     * Returns the index of the last matched entry so a follow-up assertion
-     * can pin the next event to a position relative to it.
-     *
-     * Throws via [failTest] so the failure mode matches the project's
-     * exception-assertion style (issue #28's `kotlin.test` ban).
-     */
     fun assertCallsInOrder(vararg expected: Call): Int {
         var idx = 0
         for (needle in expected) {
@@ -157,7 +106,6 @@ class FakeRetroAchievementsService(
         return idx - 1
     }
 
-    /** Assert that the call log contains [needle] at the exact position [index]. */
     fun assertCallAt(index: Int, needle: Call) {
         if (index < 0 || index >= calls.size) {
             failTest(
@@ -181,7 +129,7 @@ class FakeRetroAchievementsService(
         is Call.EvaluateFrame -> other is Call.EvaluateFrame && frameIndex == other.frameIndex
         Call.InstallMemoryReader -> other is Call.InstallMemoryReader
         Call.ResetRuntime -> other is Call.ResetRuntime
-        is Call.SerializeProgress -> other is Call.SerializeProgress  // token is auto-monotonic
+        is Call.SerializeProgress -> other is Call.SerializeProgress
         is Call.RestoreProgress -> other is Call.RestoreProgress &&
             (progress?.contentEquals(other.progress) ?: (other.progress == null))
         Call.UnloadGame -> other is Call.UnloadGame
@@ -190,7 +138,7 @@ class FakeRetroAchievementsService(
         Call.AchievementListSnapshot -> other is Call.AchievementListSnapshot
     }
 
-    @Suppress("unused")  // referenced by callers building a literal GameSessionInfo
+    @Suppress("unused")
     private fun demoInfo(): GameSessionInfo = GameSessionInfo(
         displayName = "demo",
         virtualFilename = "demo.nes",

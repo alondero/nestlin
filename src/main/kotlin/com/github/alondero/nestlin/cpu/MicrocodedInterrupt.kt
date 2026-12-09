@@ -6,7 +6,6 @@ import com.github.alondero.nestlin.toUnsignedInt
 import java.io.DataInput
 import java.io.DataOutput
 
-/** Reusable seven-cycle IRQ/NMI entry sequencer. */
 internal class MicrocodedInterrupt(private val cpu: Cpu) {
     private var kind = InterruptKind.NMI
     private var startPc = 0

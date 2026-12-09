@@ -8,14 +8,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Diagnostic test: run the game for a few hundred instructions, log every CPU
- * write to $6000-$FFFF, and verify the game is *actually* writing to the
- * register window we expect. The output (under build/reports/...) is the input
- * to diagnosing the boot failure.
- *
- * Skipped (not failed) when the ROM is missing.
- */
 class Mapper16RegisterTraceTest {
 
     private fun crayonShinChanRom(): Path = Paths.get(
@@ -47,9 +39,6 @@ class Mapper16RegisterTraceTest {
             load(rom)
         }
         val gamePak = nestlin.cpu.currentGame!!
-        // powerReset() calls readCartridge() which re-creates the mapper from
-        // the GamePak. Run powerReset first, then wrap the now-live mapper in
-        // our tracing decorator.
         nestlin.powerReset()
         val realMapper = nestlin.memory.mapper as Mapper16
         val decorator = TracingMapper(realMapper)
@@ -101,7 +90,6 @@ class Mapper16RegisterTraceTest {
         , "$label wrote $total register writes — that's suspicious. See $outPath")
     }
 
-    /** Decorator: forwards everything to the wrapped Mapper and logs cpuWrite. */
     private class TracingMapper(private val wrapped: Mapper16) : Mapper by wrapped {
         data class Write(val window: String, val address: Int, val value: Int, val instruction: Int)
         val writes = mutableListOf<Write>()

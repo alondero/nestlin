@@ -5,11 +5,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * [Mapper.cpuPeek] default behaviour (issue #168). The default delegates to
- * [Mapper.cpuRead], which is pure for every mapper currently implemented, so peek
- * and read must agree byte-for-byte across the cartridge window.
- */
 class MapperCpuPeekTest {
 
     @Test

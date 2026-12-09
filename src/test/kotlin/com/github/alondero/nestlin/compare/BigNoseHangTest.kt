@@ -14,20 +14,6 @@ import java.nio.file.Paths
 import javax.imageio.ImageIO
 import kotlin.streams.toList
 
-/**
- * Regression for the Big Nose the Caveman (mapper 71) early boot hang (issue #88).
- *
- * Big Nose enables NMI *and* waits for vblank by polling $2002 (`LDA $2002 / BPL`),
- * while its NMI handler does `BIT $2002` (which clears the vblank flag). This relies on
- * the 6502's ~1-instruction NMI latency: the in-flight poll reads the just-set flag
- * (and that read suppresses the NMI) before the NMI is serviced. Without that latency,
- * Nestlin dispatched the NMI immediately, its handler cleared the flag first, and the
- * poll spun forever — rendering was never re-enabled, leaving a permanent black screen
- * after the Codemasters logo (~frame 266). Same root cause as the Micro Machines
- * race-start hang.
- *
- * After the fix the game progresses past the wait and re-enables rendering.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class BigNoseHangTest {
 
@@ -48,8 +34,6 @@ class BigNoseHangTest {
                 frame++
                 lastFrameRef = f
                 val mask = nestlin.memory.ppuAddressedMemory.mask.register.toUnsignedInt()
-                // Bits 3/4 = show background / show sprites. The transition off the logo
-                // happens ~frame 266; the title must turn rendering back on afterwards.
                 if (frame > 300 && (mask and 0x18) != 0) renderOnAfterTransition = true
             }
         })

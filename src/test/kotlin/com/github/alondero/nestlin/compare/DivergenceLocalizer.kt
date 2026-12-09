@@ -3,39 +3,18 @@ package com.github.alondero.nestlin.compare
 import java.nio.file.Files
 import java.nio.file.Path
 
-/**
- * Localizes WHERE Nestlin diverges from the Mesen2 oracle for a given ROM + frame,
- * and classifies the LIKELY CAUSE using a decision tree distilled from nine past
- * debugging sessions (Gimmick NMI latch, Akira OAM DMA, RAMBO-1 double-fire,
- * Mind Blower Pak open-bus, Don Doko Don OAM phase, Micro Machines forced blank,
- * Big Nose NMI latency, Mapper 66 CHR decode, OAM DMA halt cycles).
- *
- * Output: a side-by-side table over the *render-output* state (the fields that are
- * stable across the Mesen2-scanline-240 / Nestlin-scanline-261 capture offset) plus
- * per-frame NMI/IRQ dispatch counts, with zero or more "LIKELY CAUSE" lines ordered
- * most -> least specific. PC and PPUSTATUS are shown but informational only — the
- * capture offset makes them inherently non-comparable.
- */
 object DivergenceLocalizer {
 
     data class DivergenceReport(
         val nestlin: EmulatorStateSnapshot,
-        val mesen2: EmulatorStateSnapshot?,   // null when Mesen2 is unavailable
-        val table: String,                    // the full divergence-report.txt contents
-        val classifications: List<String>,    // the LIKELY CAUSE lines (empty when Mesen2 absent)
+        val mesen2: EmulatorStateSnapshot?,
+        val table: String,
+        val classifications: List<String>,
         val reportDir: Path
     ) {
         val mesen2Available: Boolean get() = mesen2 != null
     }
 
-    /**
-     * Captures both emulators at [frame] for [romPath], writes
-     * nestlin-state.json / mesen2-state.json / divergence-report.txt into
-     * [reportDir], and returns the parsed report.
-     *
-     * When Mesen2 is not available the Nestlin-side table is still produced,
-     * with a note that classification needs Mesen2.
-     */
     fun localize(romPath: Path, frame: Int, reportDir: Path): DivergenceReport {
         val nestlin = NestlinStateCapturer.captureState(romPath, frame)
         val mesen2 = if (Mesen2StateCapturer.isMesen2Available()) {
@@ -44,11 +23,6 @@ object DivergenceLocalizer {
         return report(nestlin, mesen2, reportDir)
     }
 
-    /**
-     * Builds + writes the report from snapshots captured elsewhere (so callers that
-     * already paid for the captures — e.g. MapperRegressionTestBase — don't re-run
-     * both emulators).
-     */
     fun report(nestlin: EmulatorStateSnapshot, mesen2: EmulatorStateSnapshot?, reportDir: Path): DivergenceReport {
         Files.createDirectories(reportDir)
         Files.writeString(reportDir.resolve("nestlin-state.json"), nestlin.toJson())
@@ -63,7 +37,6 @@ object DivergenceLocalizer {
         return DivergenceReport(nestlin, mesen2, table, classifications, reportDir)
     }
 
-    // ------------------------------------------------------------------ table
 
     private fun buildTable(
         nestlin: EmulatorStateSnapshot,
@@ -91,7 +64,6 @@ object DivergenceLocalizer {
         row("PC (informational)", "0x%04X".format(nestlin.cpu.pc), mesen2?.let { "0x%04X".format(it.cpu.pc) } ?: "-")
         row("PPUCTRL", "0x%02X".format(nestlin.ppuRegisters.controller), mesen2?.let { "0x%02X".format(it.ppuRegisters.controller) } ?: "-")
         row("PPUMASK", "0x%02X".format(nestlin.ppuRegisters.mask), mesen2?.let { "0x%02X".format(it.ppuRegisters.mask) } ?: "-")
-        // PPUSTATUS vblank bit is phase-dependent across the capture offset — informational.
         sb.appendLine("%-22s %-18s %-18s".format(
             "PPUSTATUS (info)",
             "0x%02X".format(nestlin.ppuRegisters.status),
@@ -100,7 +72,6 @@ object DivergenceLocalizer {
         row("IRQ/frame", fmtCount(nestlin.irqCountLastFrame), mesen2?.let { fmtCount(it.irqCountLastFrame) } ?: "-")
         sb.appendLine()
 
-        // Mapper banks (Nestlin side only — Mesen2 captures don't decompose the mapper).
         sb.appendLine("Mapper banks (Nestlin):")
         val mapper = nestlin.mapper
         if (mapper != null) {
@@ -121,7 +92,6 @@ object DivergenceLocalizer {
             return sb.toString()
         }
 
-        // Memory diffs.
         sb.appendLine("Memory diffs (Nestlin vs Mesen2):")
         appendArrayDiff(sb, "OAM", nestlin.oam, mesen2.oam, sampleCount = 8)
         appendArrayDiff(sb, "paletteRam", nestlin.paletteRam, mesen2.paletteRam, sampleCount = 8)
@@ -155,13 +125,7 @@ object DivergenceLocalizer {
         }
     }
 
-    // --------------------------------------------------------------- classify
 
-    /**
-     * The decision tree. Multiple rules can fire; output is ordered most -> least
-     * specific. Distilled from past sessions — each rule names the historical bug
-     * that taught it.
-     */
     internal fun classify(n: EmulatorStateSnapshot, m: EmulatorStateSnapshot): List<String> {
         val causes = mutableListOf<String>()
 
@@ -176,7 +140,6 @@ object DivergenceLocalizer {
         val nmiDiffers = nmiKnown && n.nmiCountLastFrame != m.nmiCountLastFrame
         val irqDiffers = irqKnown && n.irqCountLastFrame != m.irqCountLastFrame
 
-        // 1. Boot stall.
         if (n.ppuRegisters.mask == 0 && m.ppuRegisters.mask != 0) {
             causes += "Boot stall: Nestlin never enabled rendering — game is stuck pre-init. " +
                 "Compare PC: if Nestlin PC sits in a small loop, find what flag/interrupt it is " +
@@ -184,14 +147,12 @@ object DivergenceLocalizer {
                 "open-bus reads decoding as BRK (Mind Blower Pak)."
         }
 
-        // 2. NMI/frame differs.
         if (nmiDiffers) {
             causes += "NMI dispatch divergence (Nestlin=${n.nmiCountLastFrame}/frame, " +
                 "Mesen2=${m.nmiCountLastFrame}/frame) — check vblank latch, \$2002 read " +
                 "suppression, NMI 1-instruction latency."
         }
 
-        // 3. IRQ/frame differs.
         if (irqDiffers) {
             causes += "Mapper IRQ timing divergence (Nestlin=${n.irqCountLastFrame}/frame, " +
                 "Mesen2=${m.irqCountLastFrame}/frame) — check fire condition placement " +
@@ -199,7 +160,6 @@ object DivergenceLocalizer {
                 "CPU-cycle counting."
         }
 
-        // 4/5. OAM rules.
         if (oamDiffers) {
             val shift = detectOamShift(n.oam, m.oam)
             if (shift != null) {
@@ -213,18 +173,15 @@ object DivergenceLocalizer {
             }
         }
 
-        // 6. OAM matches but CHR differs.
         if (!oamDiffers && chrDiffers) {
             causes += "Mapper CHR banking/fetch bug — wrong bank mapped at capture. Check " +
                 "register decode and bank-window arithmetic."
         }
 
-        // 7. Palette differs while OAM + CHR match.
         if (paletteDiffers && !oamDiffers && !chrDiffers) {
             causes += "Palette write path or VRAM address increment bug."
         }
 
-        // 8. Only cpuRam differs.
         val anyRenderDiff = oamDiffers || chrDiffers || paletteDiffers || maskDiffers ||
             ctrlDiffers || nmiDiffers || irqDiffers
         if (cpuRamDiffers && !anyRenderDiff) {
@@ -232,7 +189,6 @@ object DivergenceLocalizer {
                 "find first divergent frame."
         }
 
-        // 9. Everything compared matches.
         if (!anyRenderDiff && !cpuRamDiffers) {
             causes += "No divergence at frame ${n.frameNumber} — diverges later; re-run at a " +
                 "later frame, or the bug is timing-only (use replay CLI fingerprints to bisect)."
@@ -244,22 +200,11 @@ object DivergenceLocalizer {
     private fun sameArray(a: IntArray, b: IntArray): Boolean =
         a.size == b.size && a.indices.all { a[it] == b[it] }
 
-    /**
-     * Detects whether [nestlin] is the same OAM byte stream as [mesen2] but
-     * uniformly rotated by k positions (k in 1..8, either direction) — the
-     * signature of an OAM DMA writing to the wrong starting oamAddress
-     * (Akira #141: 4 manual writes before the DMA shifted every byte by 4).
-     * Returns the shift k, or null if no uniform shift matches. All-equal
-     * arrays return null (that is a match, not a shift); degenerate constant
-     * arrays would match trivially, so a shift is only reported when the
-     * arrays actually differ unrotated.
-     */
     internal fun detectOamShift(nestlin: IntArray, mesen2: IntArray): Int? {
         if (nestlin.size != mesen2.size || nestlin.size == 0) return null
         if (sameArray(nestlin, mesen2)) return null
         val size = nestlin.size
         for (k in 1..8) {
-            // Nestlin's byte i landed where mesen2 has i+k (or i-k) — check both directions.
             if (nestlin.indices.all { nestlin[(it + k) % size] == mesen2[it] }) return k
             if (nestlin.indices.all { nestlin[it] == mesen2[(it + k) % size] }) return k
         }

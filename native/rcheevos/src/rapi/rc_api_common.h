@@ -14,7 +14,6 @@ typedef struct rc_api_url_builder_t {
   char* write;
   char* start;
   char* end;
-  /* pointer to a preallocated rc_buffer_t */
   rc_buffer_t* buffer;
   int result;
 }
@@ -91,4 +90,4 @@ const char* rc_api_build_avatar_url(rc_buffer_t* buffer, uint32_t image_type, co
 
 RC_END_C_DECLS
 
-#endif /* RC_API_COMMON_H */
+#endif

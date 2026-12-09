@@ -35,9 +35,44 @@ Local modifications:
     `ra_facade_destroy` → `rc_client_destroy_internal` →
     `rc_client_unload_game`).
 
+  - Stripped source comments under Nestlin ADR-0013. License and
+    attribution text required by bundled third-party components is
+    preserved in the "Additional bundled components" section below
+    rather than in per-file comment headers.
+
 The trimmed + patched sources compile unchanged under CMake + GCC / Clang / MSVC.
 To refresh from upstream: drop a fresh rcheevos v12.4.0 checkout in place and
 re-apply the removals + patch above. To upgrade to a newer rcheevos release,
 re-vendor under a new directory name (e.g. native/rcheevos-v12.5.0/) and
 update native/CMakeLists.txt + the SHA recorded above; do not mutate the
 upstream sources in place.
+
+Additional bundled components within rcheevos:
+
+  - src/rhash/aes.c and src/rhash/aes.h are sourced from
+    https://github.com/kokke/tiny-AES-c, with unused code excised.
+    That code is licensed under the Unlicense, effectively public domain:
+    https://github.com/kokke/tiny-AES-c/blob/f06ac37/unlicense.txt
+
+  - src/rhash/md5.c and src/rhash/md5.h carry the following notice:
+
+    Copyright (C) 1999, 2000, 2002 Aladdin Enterprises.  All rights reserved.
+
+    This software is provided 'as-is', without any express or implied
+    warranty.  In no event will the authors be held liable for any damages
+    arising from the use of this software.
+
+    Permission is granted to anyone to use this software for any purpose,
+    including commercial applications, and to alter it and redistribute it
+    freely, subject to the following restrictions:
+
+    1. The origin of this software must not be misrepresented; you must not
+       claim that you wrote the original software. If you use this software
+       in a product, an acknowledgment in the product documentation would be
+       appreciated but is not required.
+    2. Altered source versions must be plainly marked as such, and must not be
+       misrepresented as being the original software.
+    3. This notice may not be removed or altered from any source distribution.
+
+    L. Peter Deutsch
+    ghost@aladdin.com

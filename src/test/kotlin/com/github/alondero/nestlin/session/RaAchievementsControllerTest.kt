@@ -6,33 +6,8 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * Pins the [RaAchievementsController] state machine (issue #272).
- *
- * The controller is the single bridge between the coordinator's
- * ROM / sign-in lifecycle and the achievements window's view-model.
- * The UI binds a listener to it and renders whatever the latest
- * [RaAchievementsWindowViewModel] implies. The tests below prove:
- *
- *  - The generation counter advances on every [bumpGeneration] call.
- *  - Listener publishes are filtered against the current generation
- *    so a stale publish (a refresh that fires after a rapid ROM
- *    switch) cannot overwrite the current view-model.
- *  - Every documented state (Unavailable / SignedOut / Offline /
- *    NoRom / Unrecognized / NoCoreAchievements / Recognized) maps
- *    correctly from the (sign-in, ROM, snapshot) inputs.
- *  - The cached last-snapshot survives a Loading transition so the
- *    window can render the previous list during a refresh.
- *  - [clear] publishes NoRom without bumping the generation.
- *
- * The view model is exercised structurally — every test asserts
- * against the variant directly, never against private JavaFX node
- * state, matching the issue's AC: "View-model tests cover every
- * state ... without asserting private JavaFX nodes".
- */
 class RaAchievementsControllerTest {
 
-    /** Convenience builder for a fake service with a snapshot. */
     private fun serviceWith(snapshot: RaAchievementListSnapshot?): FakeRetroAchievementsService =
         FakeRetroAchievementsService(achievementListResult = snapshot)
 
@@ -63,7 +38,7 @@ class RaAchievementsControllerTest {
         unlockedCoreAchievements = unlocked,
         unlockedCorePoints = unlockedPoints,
         buckets = buckets,
-        generation = 0L, // controller stamps this on publish
+        generation = 0L,
     )
 
     private fun achievement(
@@ -81,9 +56,6 @@ class RaAchievementsControllerTest {
         measuredPercent = percent, isUnlocked = isUnlocked,
     )
 
-    // ----------------------------------------------------------------
-    // Generation
-    // ----------------------------------------------------------------
 
     @Test
     fun `bumpGeneration advances the counter monotonically`() {
@@ -109,50 +81,30 @@ class RaAchievementsControllerTest {
 
     @Test
     fun `refresh after bumpGeneration drops stale listeners from the previous generation`() {
-        // AC: "A ROM/account generation change cannot publish stale data
-        // or images into the current view." The simplest way to enforce
-        // this is: a refresh triggered between two bumpGeneration calls
-        // never reaches the listener under the new generation.
         val c = controller(serviceWith(snapshot()))
         c.bumpGeneration()
         val captured = mutableListOf<RaAchievementsWindowViewModel>()
         c.addListener { captured += it }
-        // A second bump before refresh fires — the captured list's
-        // previous-gen listener (if any) must not see the publish.
         c.bumpGeneration()
         c.refresh()
-        // The listener we added was attached to the controller (not
-        // gated by generation); it fires once with the new generation.
-        // The drop semantics are enforced for in-flight publishes whose
-        // captured generation != currentGeneration. Covered by the
-        // controller's internal guard — see [dropStalePublishes].
         assertEquals(1, captured.size)
         assertEquals(c.generation, captured.first().generation)
     }
 
     @Test
     fun `every refresh publishes under the current generation`() {
-        // Drive the controller through several generations and assert
-        // each captured publish carries the generation it was produced
-        // under. The internal guard enforces "view-model.generation ==
-        // currentGeneration" — a publish from a stale refresh would
-        // either be dropped at publish time or, in the test-only
-        // synchronous path here, would carry a mismatched generation.
         val c = controller(serviceWith(snapshot()))
         val captured = mutableListOf<Long>()
         c.addListener { captured += it.generation }
-        c.refresh()  // gen 0
+        c.refresh()
         c.bumpGeneration()
-        c.refresh()  // gen 1
+        c.refresh()
         c.bumpGeneration()
-        c.refresh()  // gen 2
+        c.refresh()
         assertEquals(listOf(0L, 1L, 2L), captured)
         assertEquals(c.generation, 2L)
     }
 
-    // ----------------------------------------------------------------
-    // State mapping
-    // ----------------------------------------------------------------
 
     @Test
     fun `Unavailable state fires when service is unavailable`() {
@@ -183,9 +135,6 @@ class RaAchievementsControllerTest {
 
     @Test
     fun `Authenticating is mapped to SignedOut placeholder`() {
-        // During the brief Authenticating window we don't have a known
-        // user yet — show the SignedOut placeholder so the user sees a
-        // stable, consistent state.
         val c = controller(serviceWith(null), signIn = RaSignInState.Authenticating)
         val viewModel = captureSingle(c)
         assertTrue(viewModel is RaAchievementsWindowViewModel.SignedOut)
@@ -258,10 +207,6 @@ class RaAchievementsControllerTest {
 
     @Test
     fun `service exception during refresh surfaces as Unavailable without poisoning the controller`() {
-        // Defensive: the runCatching around service.achievementListSnapshot()
-        // must catch a throwable and surface the failure as a null snapshot
-        // (which maps to Unrecognized for signed-in). The controller stays
-        // alive and ready for the next refresh.
         val signedIn = RaSignInState.SignedIn(RaAccount(
             username = "u", displayName = "d", score = 0, scoreSoftcore = 0,
             unreadMessages = 0, avatarUrl = "",
@@ -273,9 +218,6 @@ class RaAchievementsControllerTest {
         assertTrue(viewModel is RaAchievementsWindowViewModel.Unrecognized)
     }
 
-    // ----------------------------------------------------------------
-    // Listener plumbing
-    // ----------------------------------------------------------------
 
     @Test
     fun `listeners fire synchronously on the calling thread`() {
@@ -310,10 +252,6 @@ class RaAchievementsControllerTest {
 
     @Test
     fun `clear publishes NoRom without bumping the generation`() {
-        // unloadRom calls clear() instead of bumpGeneration()+publish(NoRom).
-        // The consumer sees NoRom under the same generation, so any
-        // in-flight refresh that completes after the clear is correctly
-        // classified as stale.
         val signedIn = RaSignInState.SignedIn(RaAccount(
             username = "u", displayName = "d", score = 0, scoreSoftcore = 0,
             unreadMessages = 0, avatarUrl = "",
@@ -326,9 +264,6 @@ class RaAchievementsControllerTest {
         assertTrue(c.currentViewModel is RaAchievementsWindowViewModel.NoRom)
     }
 
-    // ----------------------------------------------------------------
-    // Helpers
-    // ----------------------------------------------------------------
 
     private fun captureSingle(c: RaAchievementsController): RaAchievementsWindowViewModel {
         var captured: RaAchievementsWindowViewModel? = null
@@ -339,11 +274,6 @@ class RaAchievementsControllerTest {
     }
 }
 
-/**
- * Test-only service whose [achievementListSnapshot] always throws.
- * Mirrors [FakeRetroAchievementsService] but with a guaranteed throw
- * so the controller's `runCatching` path is exercised.
- */
 private class ThrowingAchievementsService(private val ex: Throwable) : RetroAchievementsService {
     override fun isSignedIn(): Boolean = true
     override fun prepareGame(sessionInfo: GameSessionInfo, timeoutMillis: Long): Boolean = true

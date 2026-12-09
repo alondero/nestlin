@@ -1,6 +1,4 @@
 #!/bin/bash
-# Build and run Nestlin NES emulator
-# Usage: ./buildAndRun.sh [path-to-rom]
 
 set -e
 

@@ -107,18 +107,20 @@ RA integration is degraded.
 
 ## Vendored upstream
 
-`rcheevos/` is an unmodified snapshot of rcheevos v12.4.0 (commit
+`rcheevos/` is a trimmed and locally patched snapshot of rcheevos v12.4.0 (commit
 `2ad0b8672f68a48148620164510b963039e49eb1`), MIT-licensed. See
-`rcheevos/NOTICE` for the upstream SHA, the four files removed before
-vendoring (libretro / RAIntegration / .natvis / module.modulemap), and
-the rationale for each removal.
+`rcheevos/NOTICE` for the upstream SHA, the files removed before
+vendoring (libretro / RAIntegration / .natvis / module.modulemap), the
+bare-client unload patch, and the third-party attribution preserved after
+source comments were stripped under [ADR-0013](../docs/adr/0013-comment-free-codebase-policy.md).
 
 To upgrade to a newer rcheevos release: drop a fresh checkout in
-`native/rcheevos-<version>/`, re-apply the same four removals, update
+`native/rcheevos-<version>/`, re-apply the same removals and local patch,
+strip or baseline comments so `CommentBanLintTest` remains green, update
 `native/CMakeLists.txt` + the `RC_FACADE_VERSION_STRING` in
 `ra_facade.c`, and update the SHA recorded in `rcheevos/NOTICE`. Do
-**not** edit the upstream sources in place — every diff against
-upstream should be visible in `NOTICE`.
+**not** make undocumented upstream edits — every diff against upstream
+should be visible in `NOTICE`.
 
 ## License
 

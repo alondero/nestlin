@@ -12,11 +12,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.streams.toList
 
-/**
- * Traces the CPU PC and mapper prgBank on every frame from 250 to 300 to
- * pin down the *moment* of divergence. Each step takes ~1 sec, so the test
- * is slow but the trajectory is the diagnostic.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class MicroMachinesPcDivergenceTest {
 

@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test
 
 class ApuMixingTest {
 
-    // Replicate the mixing logic from Apu.mixAndBuffer() for testing
     private fun mixSample(pulse1Out: Int, pulse2Out: Int, triangleOut: Int, noiseOut: Int, dmcOut: Int): Short {
         val pulseSum = pulse1Out + pulse2Out
         val pulseScaled = if (pulseSum > 0) {
@@ -34,7 +33,6 @@ class ApuMixingTest {
 
     @Test
     fun pulseOutputInRange() {
-        // Single pulse channel at max
         val sample = mixSample(15, 0, 0, 0, 0)
         val value = sample.toInt()
         assertThat(value, greaterThan(0))
@@ -43,7 +41,6 @@ class ApuMixingTest {
 
     @Test
     fun triangleOutputInRange() {
-        // Triangle at max (15)
         val sample = mixSample(0, 0, 15, 0, 0)
         val value = sample.toInt()
         assertThat(value, greaterThan(0))
@@ -52,7 +49,6 @@ class ApuMixingTest {
 
     @Test
     fun dmcOutputInRange() {
-        // DMC at max (127)
         val sample = mixSample(0, 0, 0, 0, 127)
         val value = sample.toInt()
         assertThat(value, greaterThan(0))
@@ -61,10 +57,8 @@ class ApuMixingTest {
 
     @Test
     fun bothPulsesMaxScalesCorrectly() {
-        // Both pulses at max (15 each, sum = 30)
         val sample = mixSample(15, 15, 0, 0, 0)
         val value = sample.toInt()
-        // Should be louder than single pulse
         val singlePulse = mixSample(15, 0, 0, 0, 0).toInt()
         assertThat(value, greaterThan(singlePulse))
     }
@@ -73,25 +67,20 @@ class ApuMixingTest {
     fun allChannelsMaxDoesNotClip() {
         val sample = mixSample(15, 15, 15, 15, 127)
         val value = sample.toInt()
-        // Value should be less than 32767 due to 0.9 scale factor
         assertThat(value, lessThan(32767))
         assertThat(value, greaterThan(0))
     }
 
     @Test
     fun scaleFactorPreventsHardClipping() {
-        // The 0.9 scale factor should prevent hard clipping (values going beyond valid range)
-        // But actual NES mixing output can exceed "expected" values due to formula complexity
         val sample = mixSample(15, 15, 15, 15, 127)
         val value = sample.toInt()
-        // Value should be in valid 16-bit signed range (our actual test for clipping)
         assertThat(value, greaterThan(-32768))
         assertThat(value, lessThan(32767))
     }
 
     @Test
     fun mixedOutputIsSigned() {
-        // Even with silence, ensure no buffer overflow
         val sample = mixSample(0, 0, 0, 0, 0)
         assertThat(sample.toInt(), equalTo(0))
     }

@@ -1,92 +1,7 @@
 #requires -Version 5.0
-<#
-.SYNOPSIS
-    One-command checkout of the configured branch (default: master), up to date with
-    origin, with phantom-CRLF renormalize and a stale-worktree report.
-
-.DESCRIPTION
-    tools/sync-master.ps1 collapses a recurring "pull latest changes" workflow into
-    one idempotent command. It exists because three of the last four agent sessions
-    burned 5+ git commands each recovering from:
-      1. CRLF phantom modifications (issue #112) that `git checkout --` cannot fix
-      2. "fatal: 'master' is already checked out at .../worktrees/<name>" requiring
-         inspection of stale worktrees
-      3. Unscoped `**/` globs / searches timing out because of stale worktrees
-         accumulating in .claude/worktrees/
-
-    The script NEVER:
-      * runs `git reset --hard`
-      * runs `git stash` or `git stash drop`
-      * runs `git worktree remove` (unless -PruneWorktrees is set, and only for
-        clean, non-current worktrees)
-      * commits or pushes anything
-      * mutates global git config (only local, transient operations)
-
-    It DOES:
-      * `git fetch` from the configured remote
-      * detect CRLF phantom diffs and run `git add --renormalize .` to stage them
-      * `git checkout <branch>` (switching branches is non-destructive)
-      * `git merge --ff-only <remote>/<branch>`
-      * print a stale-worktree report with age, dirty state, and unpushed commits
-        (always, even on success -- the report is the point)
-
-.PARAMETER RepoPath
-    Path to the git working tree to sync. Defaults to current directory.
-    The path is treated as opaque; all git operations use `git -C`.
-
-.PARAMETER Remote
-    Remote to fetch from and fast-forward to. Default: origin.
-
-.PARAMETER Branch
-    Branch to sync. Default: master. The script switches to this branch if needed
-    (switching is non-destructive, but will fail if the tree is dirty).
-
-.PARAMETER PruneWorktrees
-    Explicit opt-in switch. When set, the script will run `git worktree remove`
-    on stale worktrees that are: (a) not the current one, (b) clean, (c) have no
-    unpushed commits. WITHOUT this switch, the script only PRINTS the commands
-    it would run.
-
-.PARAMETER WorktreeBase
-    Directory under which the script looks for stale worktrees. Default:
-    .claude/worktrees (relative to RepoPath).
-
-.PARAMETER DryRun
-    If set, the script prints what it would do but performs no mutating operations
-    (no fetch, no checkout, no merge, no renormalize, no prune).
-
-.OUTPUTS
-    PSCustomObject with properties:
-        Status            One of: Synced, Renormalized, DirtyTree, WorktreeHoldsBranch,
-                          FetchFailed, MergeFailed, CheckoutFailed, NothingToDo
-        Message           Human-readable explanation
-        ExitCode          0 on success/needs-no-action, 1 on needs-human-decision, 2 on git failure
-        FilesNormalized   Array of file paths that were renormalized
-        StaleWorktrees    Array of stale worktree info objects
-
-.EXAMPLE
-    PS> .	ools\sync-master.ps1
-    # Sync current checkout to master, renormalize phantom CRLF, report stale worktrees
-
-.EXAMPLE
-    PS> .	ools\sync-master.ps1 -PruneWorktrees
-    # Same as above, AND auto-remove clean, non-current stale worktrees
-
-.EXAMPLE
-    PS> .	ools\sync-master.ps1 -DryRun
-    # Show what would happen, do nothing
-
-.NOTES
-    Issue: https://github.com/alondero/nestlin/issues/153
-    Related: #112 (CRLF phantom), #62 (replay CLI, unrelated but same author pattern)
-#>
-
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# ---------------------------------------------------------------------------
-# Git helpers (all operate against an explicit -RepoPath; no global state)
-# ---------------------------------------------------------------------------
 
 function Get-GitRoot {
     param([string]$RepoPath = (Get-Location).Path)
@@ -99,15 +14,11 @@ function Get-GitRoot {
 }
 
 function Get-GitCommonDir {
-    # Returns the path to the main repo's .git dir.
-    # In a worktree: this is the parent's .git (a `gitdir:` file points back).
-    # In a non-worktree: this is the same as `git rev-parse --git-dir`.
     param([string]$RepoPath = (Get-Location).Path)
     Push-Location $RepoPath -ErrorAction Stop
     try {
         $commonDir = git rev-parse --git-common-dir 2>$null
         if ($LASTEXITCODE -ne 0 -or -not $commonDir) { return $null }
-        # git returns relative paths like ".git" -- resolve to absolute
         if (-not [System.IO.Path]::IsPathRooted($commonDir)) {
             $commonDir = Join-Path $RepoPath $commonDir
         }
@@ -137,32 +48,21 @@ function Get-CurrentBranch {
     try {
         $branch = git rev-parse --abbrev-ref HEAD 2>$null
         if ($LASTEXITCODE -ne 0) { return $null }
-        # "HEAD" indicates detached HEAD
         return $branch.Trim()
     } finally { Pop-Location }
 }
 
 
-# ---------------------------------------------------------------------------
-# Phantom-CRLF detection (issue #112)
-# ---------------------------------------------------------------------------
 
 function Test-IsPhantomDirty {
-    # Returns $true iff the working tree is dirty AND every change is line-ending only.
-    #   * `git diff --ignore-cr-at-eol` is empty (working tree vs index, ignoring CRLF)
-    #   * `git diff --cached --ignore-cr-at-eol` is empty (HEAD vs index, ignoring CRLF)
-    #   * No untracked files (those would survive a merge but indicate the user is
-    #     mid-work; treat as real dirty)
     param([string]$RepoPath = (Get-Location).Path)
     Push-Location $RepoPath -ErrorAction Stop
     try {
         $status = git status --porcelain 2>$null
         if ($LASTEXITCODE -ne 0) { throw "git status failed: $status" }
         if (-not $status) { return $false }
-        # Untracked files are not phantom -- they have no index entry to renormalize
         $untracked = $status | Where-Object { $_ -match '^\?\? ' }
         if ($untracked) { return $false }
-        # Staged or unstaged changes exist. Are they all line-ending?
         $diffUnstaged = git diff --ignore-cr-at-eol 2>$null
         if ($LASTEXITCODE -ne 0) { throw "git diff failed: $diffUnstaged" }
         if ($diffUnstaged) { return $false }
@@ -174,8 +74,6 @@ function Test-IsPhantomDirty {
 }
 
 function Get-PhantomFiles {
-    # Returns array of objects: { Path, Status } for every phantom-dirty file.
-    # `Status` is the first column of `git status --porcelain` (M/A/D/R/C etc).
     param([string]$RepoPath = (Get-Location).Path)
     Push-Location $RepoPath -ErrorAction Stop
     try {
@@ -184,7 +82,7 @@ function Get-PhantomFiles {
         if (-not $status) { return @() }
         $result = @()
         foreach ($line in $status) {
-            if ($line -match '^\?\? ') { continue }   # untracked
+            if ($line -match '^\?\? ') { continue }
             $code = $line.Substring(0, 2).Trim()
             $path = $line.Substring(3).Trim()
             $result += [PSCustomObject]@{ Path = $path; Status = $code }
@@ -225,12 +123,8 @@ function Test-IsRealDirty {
 }
 
 
-# ---------------------------------------------------------------------------
-# Worktree helpers
-# ---------------------------------------------------------------------------
 
 function ConvertFrom-WorktreePorcelainBlock {
-    # Parses one `git worktree list --porcelain` block into a hashtable.
     param([string[]]$Lines)
     $info = [ordered]@{
         Path = $null
@@ -250,10 +144,6 @@ function ConvertFrom-WorktreePorcelainBlock {
 }
 
 function Get-AllWorktrees {
-    # Returns an array of worktree info hashtables (one per `git worktree list` row).
-    # `git worktree list` automatically walks the git common dir, so calling it from
-    # any worktree shows ALL worktrees -- we just need to point git at a working tree
-    # (NOT at the .git dir, which `git -C` would mis-interpret as a working tree).
     param([string]$RepoPath = (Get-Location).Path)
     if (-not (Test-Path $RepoPath)) { return @() }
     $listOutput = & git -C $RepoPath worktree list --porcelain 2>$null
@@ -272,8 +162,6 @@ function Get-AllWorktrees {
 }
 
 function Get-WorktreeHoldingBranch {
-    # Returns the worktree info hashtable for the worktree currently holding $Branch
-    # checked out, or $null if no worktree holds it.
     param(
         [string]$RepoPath = (Get-Location).Path,
         [string]$Branch
@@ -286,10 +174,6 @@ function Get-WorktreeHoldingBranch {
 }
 
 function Get-StaleWorktrees {
-    # Returns an array of objects describing worktrees under $Base (relative to
-    # RepoPath) that are not the current one. Each object has:
-    #   Path, Branch, Commit (short SHA), AgeDays, IsDirty, UnpushedCount, Prunable
-    # Prunable = IsClean AND UnpushedCount -eq 0 (only when -PruneWorktrees will consider it)
     param(
         [string]$RepoPath = (Get-Location).Path,
         [string]$Base = '.claude/worktrees',
@@ -329,22 +213,11 @@ function Get-StaleWorktrees {
             $local = & git -C $pathFull rev-parse $w.Branch 2>$null
             if ($LASTEXITCODE -eq 0 -and $local) {
                 $remoteRef = "origin/$($w.Branch -replace '^refs/heads/','')"
-                # `rev-parse --verify` understands the `origin/<branch>` shorthand
-                # and resolves it to `refs/remotes/origin/<branch>`. (`show-ref --verify`
-                # does NOT -- it only takes full ref paths.)
-                #
-                # CRITICAL: `git rev-parse --verify --quiet` still PRINTS the resolved
-                # SHA on stdout when the ref exists -- --quiet only suppresses stderr
-                # on failure. An uncaptured call's stdout leaks into the function's
-                # return value, so we must pipe to Out-Null explicitly.
                 $null = & git -C $pathFull rev-parse --verify --quiet $remoteRef 2>$null
                 if ($LASTEXITCODE -eq 0) {
                     $count = & git -C $pathFull rev-list --count "$remoteRef..$($w.Branch)" 2>$null
                     if ($LASTEXITCODE -eq 0 -and $count) { $unpushed = [int]$count }
                 } else {
-                    # Remote ref doesn't exist (never pushed). Fall back to counting
-                    # commits reachable from the local branch -- this is the
-                    # "unpushed" count in the all-local sense.
                     $count = & git -C $pathFull rev-list --count $w.Branch 2>$null
                     if ($LASTEXITCODE -eq 0 -and $count) { $unpushed = [int]$count }
                 }
@@ -389,9 +262,6 @@ function Format-StaleWorktreeReport {
 }
 
 
-# ---------------------------------------------------------------------------
-# Orchestrator
-# ---------------------------------------------------------------------------
 
 function Sync-MasterToOrigin {
     [CmdletBinding()]
@@ -418,7 +288,6 @@ function Sync-MasterToOrigin {
         if (-not $Quiet) { Write-Host $Msg }
     }
 
-    # 0. Validate we're in a git repo
     $root = Get-GitRoot -RepoPath $RepoPath
     if (-not $root) {
         $result.Status = 'NotARepo'
@@ -428,7 +297,6 @@ function Sync-MasterToOrigin {
     }
     $RepoPath = $root
 
-    # 1. Phantom-CRLF detection and renormalize
     $isPhantom = Test-IsPhantomDirty -RepoPath $RepoPath
     if ($isPhantom) {
         $phantomFiles = Get-PhantomFiles -RepoPath $RepoPath
@@ -448,7 +316,6 @@ function Sync-MasterToOrigin {
         return $result
     }
 
-    # 2. Real-dirty check
     if (Test-IsRealDirty -RepoPath $RepoPath) {
         $result.Status = 'DirtyTree'
         $result.Message = "Working tree has uncommitted changes that are not phantom CRLF. Commit or stash them, then re-run. (No destructive action taken.)"
@@ -458,14 +325,9 @@ function Sync-MasterToOrigin {
         return $result
     }
 
-    # 3. Branch state
     $currentBranch = Get-CurrentBranch -RepoPath $RepoPath
     $onTargetBranch = ($currentBranch -eq $Branch)
 
-    # 3a. Detached HEAD: `git rev-parse --abbrev-ref HEAD` returns the literal
-    # string "HEAD" when detached. Don't pretend the user is on a different
-    # branch and try to `git checkout $Branch` -- that fails with a confusing
-    # message. Tell them explicitly to switch to a branch first.
     if ($currentBranch -eq 'HEAD') {
         $result.Status = 'DetachedHead'
         $result.Message = "Repository is in detached HEAD state at $RepoPath. `git checkout $Branch` (or any named branch) first, then re-run."
@@ -475,7 +337,6 @@ function Sync-MasterToOrigin {
         return $result
     }
 
-    # 4. Worktree-held branch detection
     if (-not $onTargetBranch) {
         $holding = Get-WorktreeHoldingBranch -RepoPath $RepoPath -Branch $Branch
         if ($holding) {
@@ -489,7 +350,6 @@ function Sync-MasterToOrigin {
         }
     }
 
-    # 5. Switch to target branch
     if (-not $onTargetBranch) {
         if ($DryRun) {
             Write-Log "[dry-run] Would git checkout $Branch"
@@ -507,7 +367,6 @@ function Sync-MasterToOrigin {
         }
     }
 
-    # 6. Fetch
     if ($DryRun) {
         Write-Log "[dry-run] Would git fetch $Remote"
     } else {
@@ -523,7 +382,6 @@ function Sync-MasterToOrigin {
         } finally { Pop-Location }
     }
 
-    # 7. Fast-forward merge
     if ($DryRun) {
         Write-Log "[dry-run] Would git merge --ff-only $Remote/$Branch"
     } else {
@@ -539,12 +397,10 @@ function Sync-MasterToOrigin {
         } finally { Pop-Location }
     }
 
-    # 8. Stale-worktree report (always)
     $stale = Get-StaleWorktrees -RepoPath $RepoPath -Base $WorktreeBase -ExcludePath $RepoPath
     $result.StaleWorktrees = $stale
     if (-not $Quiet) { Write-Log (Format-StaleWorktreeReport $stale) }
 
-    # 9. Optional prune
     if ($PruneWorktrees -and $stale) {
         $prunable = @($stale | Where-Object { $_.Prunable })
         foreach ($t in $prunable) {
@@ -570,9 +426,6 @@ function Sync-MasterToOrigin {
     return $result
 }
 
-# ---------------------------------------------------------------------------
-# Entry point (only runs when invoked as a script, NOT when dot-sourced for tests)
-# ---------------------------------------------------------------------------
 
 if ($MyInvocation.MyCommand.Path -ne $null -and $MyInvocation.InvocationName -ne '.') {
     $params = @{}

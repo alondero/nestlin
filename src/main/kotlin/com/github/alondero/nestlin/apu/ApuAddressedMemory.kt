@@ -7,36 +7,30 @@ import java.io.DataInput
 import java.io.DataOutput
 
 class ApuAddressedMemory {
-    // Pulse 1 ($4000-$4003)
     var pulse1Duty: Byte = 0
     var pulse1Sweep: Byte = 0
     var pulse1TimerLow: Byte = 0
     var pulse1Length: Byte = 0
 
-    // Pulse 2 ($4004-$4007)
     var pulse2Duty: Byte = 0
     var pulse2Sweep: Byte = 0
     var pulse2TimerLow: Byte = 0
     var pulse2Length: Byte = 0
 
-    // Triangle ($4008-$400B)
     var triangleLinear: Byte = 0
     var triangleTimerLow: Byte = 0
     var triangleTimerHigh: Byte = 0
     var triangleLength: Byte = 0
 
-    // Noise ($400C-$400F)
     var noiseEnvelope: Byte = 0
     var noisePeriod: Byte = 0
     var noiseLength: Byte = 0
 
-    // DMC ($4010-$4013)
     var dmcFlags: Byte = 0
     var dmcDirectLoad: Byte = 0
     var dmcSampleAddress: Byte = 0
     var dmcSampleLength: Byte = 0
 
-    // Control/Status ($4015, $4017)
     var status: Byte = 0
     var frameCounter: Byte = 0
 
@@ -54,15 +48,15 @@ class ApuAddressedMemory {
         0x0A -> triangleTimerHigh
         0x0B -> triangleLength
         0x0C -> noiseEnvelope
-        0x0D -> 0  // Unused
+        0x0D -> 0
         0x0E -> noisePeriod
         0x0F -> noiseLength
         0x10 -> dmcFlags
         0x11 -> dmcDirectLoad
         0x12 -> dmcSampleAddress
         0x13 -> dmcSampleLength
-        0x14 -> 0  // Unused
-        0x15 -> status  // $4015 - Status register
+        0x14 -> 0
+        0x15 -> status
         else -> 0
     }
 
@@ -87,12 +81,11 @@ class ApuAddressedMemory {
             0x11 -> dmcDirectLoad = value
             0x12 -> dmcSampleAddress = value
             0x13 -> dmcSampleLength = value
-            0x15 -> status = value  // $4015 - Enable/disable channels
-            0x17 -> frameCounter = value  // $4017 - Frame counter control
+            0x15 -> status = value
+            0x17 -> frameCounter = value
         }
     }
 
-    // Helper methods for channel enable/disable
     fun isPulse1Enabled(): Boolean = status.isBitSet(0)
     fun setPulse1Enabled(enabled: Boolean) { status = status.letBit(0, enabled) }
 

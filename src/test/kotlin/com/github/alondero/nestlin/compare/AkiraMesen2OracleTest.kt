@@ -6,22 +6,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Drives Mesen2 in --testRunner (headless) mode against the Akira ROM to
- * capture a structured PPU/CPU state snapshot at frame 175 — the moment
- * Nestlin's spin loop on $2002 bit 6 (sprite-0 hit) begins. Diffing the
- * Nestlin snapshot at the same frame against this oracle should reveal the
- * first divergence that explains the freeze (issue #141).
- *
- * The ROM is NO-INTRO and not in git; skipped when absent. Mesen2 is
- * resolved via MESEN2_PATH / `tools/Mesen2/Mesen.exe` — also skipped when
- * neither is present, since CI runners won't have either.
- *
- * NOTE: this test does NOT drive the FM2 inputs. It is intentionally a
- * "title-screen baseline" — if Mesen2 with no input diverges from Nestlin
- * at frame 60 or earlier, that points to a mapper/CHR/PRG-timimg bug.
- * Driving the FM2 inputs is a follow-up that requires Mesen2's movie API.
- */
 class AkiraMesen2OracleTest {
 
     private val rom: Path = Paths.get("S:/Media/Nintendo NES/Games/Akira (Japan) (Translated En).nes")

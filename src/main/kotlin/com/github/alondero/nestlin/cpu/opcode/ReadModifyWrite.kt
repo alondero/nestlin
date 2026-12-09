@@ -6,17 +6,6 @@ import com.github.alondero.nestlin.shiftRight
 import com.github.alondero.nestlin.toSignedByte
 import com.github.alondero.nestlin.toUnsignedInt
 
-/**
- * Memory shift/rotate — ASL, LSR, ROL, ROR (16 opcodes on memory).
- *
- * Read-Modify-Write: read byte at addressing-mode location, transform,
- * write back, set C and Z/N flags. The accumulator variants (0x0A/0x2A/
- * 0x4A/0x6A) are in Opcode.kt as [AccShiftRotate].
- * Original Opcodes.kt:650-705, 151-166.
- *
- * [kind] selects shift vs rotate; [direction] is meaningless for ASL/ROL
- * (always leftward) but encoded anyway for symmetry.
- */
 class MemoryShiftRotate(
     override val addressing: Addressing,
     val kind: Kind,
@@ -48,19 +37,10 @@ class MemoryShiftRotate(
         val result = transformedValue(cpu, original)
         cpu.memory[addr] = result
         commitResult(cpu, original, result)
-        // Issue #17 / #172: +1 cycle on page cross for abs,X (only indexed
-        // RMW variant — zp,X is zero-page, so no page can be crossed).
         cpu.workCyclesLeft = cycles + (if (cpu.pageBoundaryFlag) 1 else 0)
     }
 }
 
-/**
- * Memory INC/DEC — increment or decrement a memory byte (8 opcodes).
- *
- * Read-Modify-Write: read byte at addressing-mode location, add/subtract 1
- * with 8-bit wrap, write back, set Z/N flags.
- * Original Opcodes.kt:707-717, 169-176.
- */
 class MemoryIncDec(
     override val addressing: Addressing,
     val delta: Int,
@@ -80,8 +60,6 @@ class MemoryIncDec(
         val result = transformedValue(cpu, original.toSignedByte())
         cpu.memory[addr] = result
         commitResult(cpu, original.toSignedByte(), result)
-        // INC/DEC abs,X is the only indexed variant — zp,X is zero-page,
-        // so the page-cross flag only fires for abs,X.
         cpu.workCyclesLeft = cycles + (if (cpu.pageBoundaryFlag) 1 else 0)
     }
 }

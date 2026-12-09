@@ -9,11 +9,6 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 
-/**
- * Fixed correctness stimulus for PCM goldens and reusable drains, including deterministic DMC DMA.
- * Register values, expansion period and capture script are part of the fixture contract;
- * benchmark tuning belongs in perf/ and must not change these goldens' stimulus.
- */
 internal object AudioTestFixture {
     fun create(region: Region, expansion: Float = 0.0f): Apu {
         val apu = Apu(object : DmaPort {
@@ -47,7 +42,6 @@ internal object AudioTestFixture {
             if (frame == 15) saved = state(apu)
             if (frame == 20) apu.loadState(DataInputStream(ByteArrayInputStream(saved)))
             repeat((region.cpuFrequencyHz / 60).toInt()) { apu.tick() }
-            // A deliberate backlog beyond capacity exercises drop-oldest and ring wrap.
             if (frame !in 25..38) {
                 val count = apu.getAudioSamples(output)
                 for (i in 0 until count) {

@@ -13,26 +13,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.streams.toList
 
-/**
- * End-to-end smoke test for Mapper 71 (Camerica / Codemasters, BF909x) on
- * Micro Machines (USA) (Unl). The ROM is on the NO-INTRO library at
- * `S:/Media/Nintendo NES/Games` and advertises mapper 71 in iNES byte 6/7.
- *
- * What we're verifying:
- *  1. The mapper dispatch correctly recognises the header and instantiates
- *     `Mapper71` (not a fallback / throw).
- *  2. The game's PRG-bank switching doesn't deadlock Nestlin — the CPU
- *     executes many millions of instructions across the boot.
- *  3. The PPU reaches a state where the game has enabled rendering
- *     (PPUMASK has background/sprite-enable bits set).
- *  4. The framebuffer has more than a handful of distinct colours, i.e. the
- *     game has actually drawn something (not a black or single-colour screen).
- *  5. The mapper's `prgBank` snapshot stays within the 16-bank PRG ROM
- *     (`[0, prgBankCount)`) — catches an out-of-bounds read from a wrong
- *     modulo or mask.
- *
- * Skips loudly if the ROM is not on this machine, like the other smoke tests.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class MicroMachinesMapper71SmokeTest {
 
@@ -60,8 +40,6 @@ class MicroMachinesMapper71SmokeTest {
                 if (m > maxMask) maxMask = m
                 if (firstRenderFrame < 0 && (m and 0x18) != 0) firstRenderFrame = frame
 
-                // Snapshot the mapper state on every frame so we can verify the
-                // bank stays in range across the whole boot.
                 val mapper = nestlin.memory.mapper
                 if (mapper is Mapper71) {
                     mapperRef.compareAndSet(null, mapper)
@@ -75,16 +53,11 @@ class MicroMachinesMapper71SmokeTest {
         nestlin.load(rom!!)
         nestlin.powerReset()
 
-        // Sanity: the right mapper got selected for this header.
         val mapper = nestlin.memory.mapper
         assertTrue(mapper is Mapper71
         , "Expected Mapper71, got ${mapper?.javaClass?.simpleName ?: "null"} " +
             "(mapper id in header = ${mapper?.let { mapper.javaClass.simpleName }})")
 
-        // Tick ~240 frames with a guard ceiling. The actual loop terminates
-        // when `frame` hits 240; the guard is a safety net so a runaway mapper
-        // (e.g. PC stuck in a tight loop with no PPU progress) can't hang the
-        // test forever — we'll catch it in the assertions instead.
         var guard = 240L * 80_000
         while (frame < 240 && guard-- > 0) {
             nestlin.stepCpuCycle()
@@ -96,8 +69,6 @@ class MicroMachinesMapper71SmokeTest {
         val colors = last?.let { f -> f.scanlines.flatMap { it.asList() }.toHashSet().size } ?: 0
         val prgBankFinal = mapperRef.get()?.snapshot()?.banks?.get("prgBank") ?: 0
         val prgBankCount = mapperRef.get()?.let {
-            // 16 KB banks, 256 KB ROM -> 16 banks. Pull from the snapshot's
-            // type description; this is informational, not a hard assert.
             16
         } ?: 16
 

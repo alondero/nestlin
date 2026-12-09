@@ -7,9 +7,6 @@ import com.github.alondero.nestlin.ppu.Frame
 import org.junit.jupiter.api.Test
 import java.nio.file.Paths
 
-/**
- * Targeted test to find exactly where VBlank gets set vs when NMI fires.
- */
 @org.junit.jupiter.api.Tag("externalRom")
 class VBlankTimingTest {
 
@@ -56,7 +53,6 @@ class VBlankTimingTest {
             load(romPath)
         }
 
-        // Get PPU private fields for monitoring
         val ppuClass = nestlin.ppu.javaClass
         val cycleField = ppuClass.getDeclaredField("cycle")
         cycleField.isAccessible = true
@@ -65,7 +61,6 @@ class VBlankTimingTest {
 
         nestlin.powerReset()
 
-        // Set running = true via reflection so we can manually tick
         val runningField = nestlin.javaClass.getDeclaredField("running")
         runningField.isAccessible = true
         runningField.setBoolean(nestlin, true)
@@ -87,7 +82,6 @@ class VBlankTimingTest {
             val cycle = cycleField.getInt(nestlin.ppu)
             val status = nestlin.memory.ppuAddressedMemory.status.register.toUnsignedInt()
 
-            // Track status changes
             if (status != lastStatus) {
                 if (statusChanges < 30) {
                     System.err.println("Status change at scanline=$scanline cycle=$cycle: \$${String.format("%02X", lastStatus)} -> \$${String.format("%02X", status)}")
@@ -96,24 +90,20 @@ class VBlankTimingTest {
                 lastStatus = status
             }
 
-            // Check if VBlank bit 7 just got set
             if ((status and 0x80) != 0 && vBlankSetAt == null) {
                 vBlankSetAt = Pair(scanline, cycle)
                 System.err.println("VBlank bit 7 FIRST SET at scanline=$scanline cycle=$cycle")
             }
 
-            // Check if nmiOccurred just went true
             if (nestlin.memory.ppuAddressedMemory.nmiOccurred && nmiFiredAt == null) {
                 nmiFiredAt = Pair(scanline, cycle)
                 System.err.println("nmiOccurred FIRST TRUE at scanline=$scanline cycle=$cycle")
             }
 
-            // Every 20000 cycles show progress
             if (cycles % 20000 == 0) {
                 System.err.println("Cycles=$cycles: scanline=$scanline cycle=$cycle status=\$${String.format("%02X", status)} nmiOcc=${nestlin.memory.ppuAddressedMemory.nmiOccurred}")
             }
 
-            // Stop after we find both events
             if (vBlankSetAt != null && nmiFiredAt != null) {
                 break
             }
@@ -144,7 +134,6 @@ class VBlankTimingTest {
             load(romPath)
         }
 
-        // Get PPU private fields for monitoring
         val ppuClass = nestlin.ppu.javaClass
         val cycleField = ppuClass.getDeclaredField("cycle")
         cycleField.isAccessible = true
@@ -153,7 +142,6 @@ class VBlankTimingTest {
 
         nestlin.powerReset()
 
-        // Set running = true via reflection
         val runningField = nestlin.javaClass.getDeclaredField("running")
         runningField.isAccessible = true
         runningField.setBoolean(nestlin, true)
@@ -170,7 +158,6 @@ class VBlankTimingTest {
             val scanline = scanlineField.getInt(nestlin.ppu)
             val cycle = cycleField.getInt(nestlin.ppu)
 
-            // At scanline 241, cycle 1 - check VBlank
             if (scanline == 241 && cycle == 1) {
                 val status = nestlin.memory.ppuAddressedMemory.status.register.toUnsignedInt()
                 val mask = nestlin.memory.ppuAddressedMemory.mask.register.toUnsignedInt()
@@ -196,7 +183,6 @@ class VBlankTimingTest {
             load(romPath)
         }
 
-        // Trace first 3000 instructions
         nestlin.cpu.enableInstructionTrace(3000)
 
         var frameCount = 0
@@ -218,14 +204,12 @@ class VBlankTimingTest {
         nestlin.powerReset()
         nestlin.start()
 
-        // Get the trace list via reflection
         val cpu = nestlin.cpu
         val traceField = cpu.javaClass.getDeclaredField("instructionTrace")
         traceField.isAccessible = true
         @Suppress("UNCHECKED_CAST")
         val trace = traceField.get(cpu) as? MutableList<Pair<Int, Int>>
 
-        // Print first 100 instructions and last 50 instructions
         System.err.println("\n=== First 100 Instructions ===")
         trace?.take(100)?.forEachIndexed { idx, (pc, opcode) ->
             System.err.println("${idx.toString().padStart(4)}: PC=\$${String.format("%04X", pc)} op=\$${String.format("%02X", opcode)}")

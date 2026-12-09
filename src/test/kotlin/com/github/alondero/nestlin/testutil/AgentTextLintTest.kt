@@ -9,14 +9,6 @@ import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.readBytes
 import kotlin.io.path.readText
 
-/**
- * Lint-as-test for text that is injected into coding-agent sessions.
- *
- * Always-loaded instructions have a real context cost, and duplicated copies
- * drift. AGENTS.md is therefore the canonical root; CLAUDE.md is only a
- * compatibility pointer. Skill bodies are loaded on demand, but their
- * front-matter descriptions are discovery text and stay concise.
- */
 class AgentTextLintTest {
 
     @Test

@@ -9,10 +9,6 @@ import java.nio.file.Paths
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 
-/**
- * Collapsed test from KirbyPpuCtrlTrackingTest and KirbyPpuCtrlWriteTrackerTest.
- * Asserts that PPUCTRL reaches $A8 (NMI enabled) by frame 10 of Kirby boot.
- */
 @org.junit.jupiter.api.Tag("externalRom")
 class KirbyPpuCtrlTrackingTest {
 
@@ -41,7 +37,6 @@ class KirbyPpuCtrlTrackingTest {
         nestlin.powerReset()
         nestlin.start()
 
-        // Print summary
         System.err.println("=== PPUCTRL ($2000) Tracking Across Frames ===")
         System.err.println("Frame | PPUCTRL | PPUMASK | CPU PC   | CycleCount")
         System.err.println("------|---------|---------|----------|------------")
@@ -52,8 +47,6 @@ class KirbyPpuCtrlTrackingTest {
             System.err.println("${info.frameNumber.toString().padStart(5)} | ${ctrlHex}      | ${maskHex}      | ${pcHex}    | ${info.cycleCount}")
         }
 
-        // === ASSERTION ===
-        // Assert that $A8 was observed by frame 10
         val a8Written = frameData.any { it.ppuCtrl == 0xA8 }
         assertThat("PPUCTRL should reach \$A8 by frame 10 of Kirby boot", a8Written, equalTo(true))
     }

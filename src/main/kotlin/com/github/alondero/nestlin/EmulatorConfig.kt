@@ -5,48 +5,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Configuration settings for the emulator.
- *
- * This class holds runtime configuration options that can be modified during emulation.
- */
 data class EmulatorConfig(
-    /**
-     * Enable/disable speed throttling to match original NES timing.
-     * When enabled, emulator runs at ~60 FPS (NTSC).
-     * When disabled, emulator runs as fast as possible.
-     * Default: true (throttling enabled)
-     */
     var speedThrottlingEnabled: Boolean = true,
 
-    /**
-     * Pause emulation. When true, the emulation loop short-circuits each
-     * iteration without ticking CPU/PPU/APU. Toggled from the UI's Emulation menu.
-     */
     var paused: Boolean = false,
 
-    /**
-     * Manual region override. When null (the default), the region auto-detected
-     * from the ROM header/filename is used. Set to force NTSC or PAL regardless of
-     * detection — surfaced via the UI's Emulation menu and the `--region` CLI flag.
-     *
-     * Note: this is the user-input knob; the EFFECTIVE region for a loaded session
-     * lives on `Nestlin.regionConfig` (see issue #189).
-     */
     var regionOverride: Region? = null,
 
-    /**
-     * Enable the rewind ring buffer (issue #52). When true, one savestate is captured
-     * per frame into a bounded buffer so the user can hold Backspace to scrub backward.
-     * Disable to remove the ~1 ms/frame capture cost entirely. Default: true.
-     */
     var rewindEnabled: Boolean = true,
 
-    /**
-     * Rewind buffer depth in frames. 600 frames is ~10 seconds at 60 fps and, at roughly
-     * 10 KB per savestate, ~6 MB of retained history. Read once when the buffer is
-     * constructed (at Nestlin init), so changing it later has no effect this session.
-     */
     var rewindCapacityFrames: Int = 600
 ) {
     companion object {
@@ -56,12 +23,6 @@ data class EmulatorConfig(
 
         private val gson = com.google.gson.GsonBuilder().create()
 
-        /**
-         * Add a ROM path to the recent ROMs list.
-         * If the path already exists, it's moved to the front.
-         * Maintains a maximum of 10 entries.
-         * Returns the updated list (avoids a redundant file read on the caller's side).
-         */
         fun addRecentRom(path: Path): List<Path> {
             val recentRoms = getRecentRoms().toMutableList()
             recentRoms.remove(path)
@@ -71,9 +32,6 @@ data class EmulatorConfig(
             return trimmed
         }
 
-        /**
-         * Get the list of recent ROMs, filtering out paths that no longer exist.
-         */
         fun getRecentRoms(): List<Path> {
             return try {
                 val json = recentRomsFile.readText()

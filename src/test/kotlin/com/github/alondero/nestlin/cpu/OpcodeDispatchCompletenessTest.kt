@@ -8,20 +8,6 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import java.util.Locale
 
-/**
- * Regression bar for issue #192 (Opcodes sealed-class refactor).
- *
- * Locks down the byte set currently in [Opcodes.map] so that a
- * refactor that drops or adds entries fails loudly at build/test time. The
- * current set covers 252 of 256 possible opcodes; the 4 unmapped bytes are
- * validated explicitly so any "is this byte really unmapped?" question has
- * a documented answer.
- *
- * **Why this test exists.** The Opcodes map is 250 lines of
- * `put(0xXX, ...)`. One missed entry during the refactor would compile
- * cleanly and pass GoldenLogTest (which only checks the opcodes its trace
- * exercises). This test fails the build if the byte set drifts.
- */
 class OpcodeDispatchCompletenessTest {
 
     @Test
@@ -51,13 +37,6 @@ class OpcodeDispatchCompletenessTest {
     fun `the 4 unmapped opcodes match the expected set`() {
         val mapped = Opcodes.map.keys.toSet()
         val unmapped = (0..0xFF).filter { it !in mapped }.toSet()
-        // The 4 unmapped opcodes after issue #207's TAS/SHX/SHY registration
-        // (previously 250 mapped / 6 unmapped; SHY 0x9C and SHX 0x9E were
-        // unregistered but their classes existed). If a refactor changes
-        // this set, decide explicitly whether to update the test or the
-        // dispatcher.
-        //   0x0B = AAC (unofficial); 0x2B = AAC; 0x8B = unknown/very unstable
-        //   0xCB = very unstable SBC+DEC combo
         val expectedUnmapped = setOf(0x0B, 0x2B, 0x8B, 0xCB)
         assertThat(unmapped, equalTo(expectedUnmapped))
     }

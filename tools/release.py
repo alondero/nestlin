@@ -50,7 +50,6 @@ def validate_notes(tag, text, save_version, minimum_version):
 
 
 def validate(tag):
-    # Reject malformed tags before using them in paths.
     if not re.fullmatch(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag):
         raise ValueError("Use a stable semantic version tag: vX.Y.Z")
     notes = (ROOT / "docs/releases" / f"{tag}.md").read_text(encoding="utf-8")
@@ -102,9 +101,7 @@ def copy_player_materials(root, destination, revision):
         source = root / source_path
         target = destination / target_path
         target.parent.mkdir(parents=True, exist_ok=True)
-        # Every listed file is required; missing legal material must fail packaging.
         shutil.copy2(source, target)
-    # Resolve offline links only after every bundled document is present.
     for source_path, target_path in sources.items():
         source = root / source_path
         target = destination / target_path
@@ -115,7 +112,6 @@ def copy_player_materials(root, destination, revision):
 
 def mac_bundle_version(tag):
     major, minor, patch = map(int, tag[1:].split("."))
-    # CFBundleVersion requires a positive major; keep the mapping monotonic.
     return f"{major + 1}.{minor}.{patch}"
 
 
@@ -159,16 +155,12 @@ def package(tag, target):
         set_mac_release_version(image, tag)
     launcher = image / {"Windows": "Nestlin.exe", "Linux": "bin/Nestlin",
                         "Darwin": "Contents/MacOS/Nestlin"}[system]
-    # Test the actual native launcher and bundled runtime, with no host Java dependency.
     run(launcher, "nra-smoke")
-    # Reuse the tracked NROM header/layout; replace its CPU-test entry with a tiny
-    # rendering program. This generated fixture is only a packaging smoke, not a game.
     fixture = bytearray((ROOT / "src/test/resources/nestest.nes").read_bytes())
     program = bytes.fromhex("78 A9 3F 8D 06 20 A9 00 8D 06 20 A9 0F 8D 07 20 A9 30 8D 07 20 A9 00 8D 05 20 8D 05 20 A9 0A 8D 01 20 4C 22 80")
     fixture[16:16 + len(program)] = program
     prg_size = fixture[4] * 16384
     fixture[16 + prg_size - 4:16 + prg_size - 2] = bytes.fromhex("00 80")
-    # Identical 0xAA rows in tile zero create one-pixel vertical stripes.
     fixture[16 + prg_size:16 + prg_size + 16] = bytes([0xAA] * 8 + [0] * 8)
     smoke_rom = work / "render-smoke.nes"
     smoke_rom.write_bytes(fixture)
@@ -195,10 +187,8 @@ def package(tag, target):
         with tarfile.open(assets / f"{basename}.tar.gz", "w:gz") as archive:
             archive.add(image, arcname=image.name)
     shutil.copy2(inputs / "nestlin-all.jar", assets / f"{basename}.jar")
-    # Preserve the stable native asset names used by Gradle fetchNativeRa.
     native = ROOT / "build/native-ra" / host
     native_id = "macos-universal" if host == "macos" else target
-    # Only one macOS runner emits the compatibility asset (the fragment records host bytes).
     if target != "macos-aarch64":
         libs = list(native.glob("*.dll")) + list(native.glob("*.so")) + list(native.glob("*.dylib"))
         if len(libs) != 1:

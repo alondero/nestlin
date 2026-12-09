@@ -11,20 +11,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import javax.imageio.ImageIO
 
-/**
- * Visual diagnostic for Klax (mapper 64 / RAMBO-1). Captures screenshots at
- * several frames of the attract sequence. After the RAMBO-1 banking fix
- * (4-bit register select, R15 third PRG bank, 1 KB CHR mode) Klax renders
- * its attract screens correctly — frame 240 shows the "TENGEN PRESENTS"
- * logo, frame 600 the credits — where it previously showed a blank screen.
- *
- * Note: frames are written as ARGB with zero alpha, so a plain viewer
- * composites them over white; convert to RGB to see the (mostly black)
- * background. The authoritative check is the byte-level CHR/palette match
- * in `Mapper64KlaxRegressionTest`.
- *
- * Output to `build/reports/klax-screenshots/klax-frame<N>.png`.
- */
 class Mapper64KlaxScreenshotTest {
 
     @Test

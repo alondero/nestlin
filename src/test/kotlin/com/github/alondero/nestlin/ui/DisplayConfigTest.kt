@@ -7,8 +7,6 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 class DisplayConfigTest {
-    // JUnit 5's @TempDir replaces JUnit 4's @Rule TemporaryFolder. The field
-    // is a File, matching the JUnit 4 `tempFolder.root` accessor pattern.
     @TempDir
     lateinit var tempFolder: File
 

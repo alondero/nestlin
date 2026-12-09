@@ -5,4 +5,4 @@
 #include "rc_runtime_types.h"
 #include "rc_consoles.h"
 
-#endif /* RCHEEVOS_H */
+#endif

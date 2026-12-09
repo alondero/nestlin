@@ -94,18 +94,17 @@ class Mapper1IntegrationTest {
     fun `tetris renders non-black frames at 3 second intervals`() {
         val nonBlackFrameCount = java.util.concurrent.atomic.AtomicInteger(0)
         val nestlin = Nestlin().apply {
-            config.speedThrottlingEnabled = true  // Enable real-time throttling
+            config.speedThrottlingEnabled = true
             load(Paths.get("testroms/tetris.nes"))
             var frameCount = 0
             addFrameListener(object : FrameListener {
                 override fun frameUpdated(frame: Frame) {
-                    // Capture at 3s, 6s, 9s, 12s, 15s (every 180 frames at 60fps)
                     if (frameCount > 0 && frameCount % 180 == 0) {
                         val nonBlackPixels = frame.scanlines
                             .sumOf { scanline -> scanline.count { it != 0x000000 } }
                         if (nonBlackPixels > 0) nonBlackFrameCount.incrementAndGet()
                     }
-                    if (++frameCount > 900) stop()  // 15 seconds at 60fps
+                    if (++frameCount > 900) stop()
                 }
             })
         }

@@ -4,30 +4,6 @@ import com.github.alondero.nestlin.gamepak.Mapper24
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-/**
- * Structured-state regression test for issue #58 (Mapper 24 / Konami VRC6a) using
- * Akumajou Densetsu (Castlevania III: Dracula's Curse, Japan) — the canonical
- * VRC6a boot oracle. CRCs:
- *   - Akumajou Densetsu (Japan).nes          0x2E93CE72  iNES 1.0
- *
- * Two-pronged verification (the Mapper10RegressionTest pattern, plus a CHR-only
- * Mesen2 oracle for the NMI/OAM-offset case):
- *  1. The boot code actually moves the PRG bank register (`prg16Bank` for
- *     $8000-$BFFF) during boot — proves the $8000 register-decode is wired and
- *     the chip isn't stuck at its reset state.
- *  2. Nestlin's CHR banks are byte-identical to Mesen2's at frame N — proves
- *     the full PRG-bank + CHR-bank + mirroring interaction is correct.
- *
- * Why CHR-only rather than the full render-output assert: Akumajou Densetsu's
- * NMI handler rewrites OAM between Mesen2's pre-NMI capture and Nestlin's
- * post-NMI capture, exactly like Don Doko Don (Mapper33RegressionTest). This
- * is a game-property, not a mapper bug — the CHR compare is the proof that
- * the banking itself is right.
- *
- * The ROM lives only in the NO-INTRO library (not in git). Override with
- * `NESTLIN_AKUMAJOU_DENSETSU_ROM`. Skipped when neither the ROM nor Mesen2 is
- * present, since CI runners won't have either.
- */
 class Mapper24RegressionTest : MapperRegressionTestBase() {
 
     private val frameNumber = 60
@@ -55,9 +31,6 @@ class Mapper24RegressionTest : MapperRegressionTestBase() {
         val fullDiff = StateComparator.compare(nestlinState, mesen2State)
         StateComparator.writeReport(fullDiff, nestlinState, mesen2State, reportsDir.resolve("diff-report.txt"))
 
-        // The mapper's job is CHR banking. OAM is reported alongside for human
-        // inspection but is NOT asserted here — see the kdoc for the
-        // cross-emulator NMI/OAM offset rationale.
         val chrDiffs = (nestlinState.chr.indices).filter {
             nestlinState.chr[it] != mesen2State.chr[it]
         }

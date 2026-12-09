@@ -7,20 +7,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
 
-/**
- * Pins the [RaBootPlacardController] state machine (issue #269).
- *
- * The controller is the single bridge between the coordinator's
- * ROM-load lifecycle and the JavaFX boot-placard. The UI binds a
- * listener to it and renders whatever the latest event implies. The
- * tests below prove:
- *
- *  - The generation counter advances on every [bumpGeneration] call.
- *  - Events published against a stale generation are silently dropped.
- *  - Listeners are invoked synchronously on the calling thread.
- *  - The "latest" reference always reflects the most recent event.
- *  - [clear] publishes Idle without bumping the generation.
- */
 class RaBootPlacardControllerTest {
 
     @Test
@@ -44,21 +30,13 @@ class RaBootPlacardControllerTest {
 
     @Test
     fun `events published against a stale generation are dropped`() {
-        // AC #10: rapid ROM/account changes discard all stale identify,
-        // load, placard, and image completions. The controller's
-        // generation guard is the single enforcement point.
         val controller = RaBootPlacardController()
         controller.bumpGeneration()
-        // A stray event for generation 0 — would happen if an image
-        // fetch completion fires after a rapid ROM switch.
         controller.publish(BootPlacardEvent.Idle(0))
         assertEquals(0, controller.recordedEvents.size)
-        // Bumping to gen2 must NOT make the gen0 event retroactively
-        // valid — drop is final.
         controller.bumpGeneration()
         controller.publish(BootPlacardEvent.Idle(0))
         assertEquals(0, controller.recordedEvents.size)
-        // Sanity: a current-generation event is still accepted.
         controller.publish(BootPlacardEvent.Idle(controller.generation))
         assertEquals(1, controller.recordedEvents.size)
     }
@@ -88,9 +66,6 @@ class RaBootPlacardControllerTest {
 
     @Test
     fun `listeners fire synchronously on the publishing thread`() {
-        // The UI's listener is responsible for re-posting to the JavaFX
-        // thread if it mutates scene-graph nodes. The controller
-        // guarantees synchronous invocation on the calling thread.
         val controller = RaBootPlacardController()
         controller.bumpGeneration()
         val capturedThread = CopyOnWriteArrayList<Thread>()
@@ -115,25 +90,17 @@ class RaBootPlacardControllerTest {
 
     @Test
     fun `listener that throws does not stop other listeners`() {
-        // A misbehaving observer must not poison the state machine.
         val controller = RaBootPlacardController()
         controller.bumpGeneration()
         var goodCount = 0
         controller.addListener { throw RuntimeException("listener explosion") }
         controller.addListener { goodCount++ }
-        // The throw is caught internally; the second listener still fires.
         controller.publish(BootPlacardEvent.Idle(controller.generation))
         assertEquals(1, goodCount)
     }
 
     @Test
     fun `clear publishes Idle without bumping the generation`() {
-        // unloadRom calls clear() instead of bumpGeneration()+publish(Idle).
-        // The UI consumer sees the Idle event under the same generation,
-        // so any in-flight image-fetch completion for the cleared game
-        // is still correctly classified as stale (it was published under
-        // a previous generation that was already bumped by the
-        // preceding loadRom).
         val controller = RaBootPlacardController()
         controller.bumpGeneration()
         val genBefore = controller.generation

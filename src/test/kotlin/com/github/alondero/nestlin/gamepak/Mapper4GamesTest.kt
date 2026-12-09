@@ -6,10 +6,6 @@ import com.github.alondero.nestlin.ui.FrameListener
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-/**
- * Test Mapper 4 games using official NES ROMs.
- * Tests: Kirby's Adventure, Simpsons Bart vs World, Super Mario Bros 3, Yoshi's Cookie
- */
 @org.junit.jupiter.api.Tag("externalRom")
 class Mapper4GamesTest {
 

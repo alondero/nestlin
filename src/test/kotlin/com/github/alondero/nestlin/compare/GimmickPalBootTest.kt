@@ -11,27 +11,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Issue #82 acceptance: Mr. Gimmick (Europe) boots to a real rendered image.
- *
- * The earlier diagnosis ("disables NMI, drives its frame loop entirely from the
- * FME-7 IRQ, hangs under the wrong region") was WRONG. Verified against a Mesen2
- * --testRunner capture: Gimmick's boot is driven by its NMI handler (it ENABLES
- * NMI via $2000=$B0 and runs the handler at $E9C6 every frame); zero FME-7 IRQs
- * fire during boot. The real bug was in the PPU: the CPU-visible `nmiOccurred`
- * latch was not cleared at the pre-render scanline (only PPUSTATUS bit 7 was), so
- * after a vblank the game didn't acknowledge via $2002, the stale latch fired a
- * spurious immediate NMI the moment the game enabled NMI mid-frame — and that
- * mistimed NMI disabled NMI for good. Fixed in PpuAddressedMemory.clearVBlankAtPreRender.
- *
- * Boot is therefore region-independent (it happens under forced NTSC too); region
- * only affects whether the rendered content is correct. PAL-vs-NTSC timing is
- * covered by KickOffPalSmokeTest / RegionTimingTest, not here.
- *
- * This is a behavioural assertion (rendering turns on and the frame becomes a real
- * multi-colour image) rather than a pixel diff. It skips loudly if the ROM isn't
- * on this machine.
- */
 class GimmickPalBootTest {
 
     private data class BootResult(
@@ -50,8 +29,6 @@ class GimmickPalBootTest {
         val pal = run(rom!!, Region.PAL, frames = 900)
         println("[GimmickPalBoot] PAL  -> $pal")
 
-        // Booting means the game left its spin loop, enabled rendering, and drew a
-        // real (multi-colour) frame rather than a flat backdrop.
         assertTrue(pal.maxMaskSeen and 0x18 != 0, "PAL: rendering never enabled (PPUMASK=${pal.ppuMask}, maxSeen=${pal.maxMaskSeen}) — still stuck at boot")
         assertTrue(pal.distinctColors > 4, "PAL: frame is essentially blank (${pal.distinctColors} colours) — game did not boot")
     }
@@ -76,7 +53,6 @@ class GimmickPalBootTest {
         nestlin.load(rom)
         nestlin.powerReset()
 
-        // Safety cap on CPU cycles so a genuinely-stuck run can't loop forever.
         var guard = frames.toLong() * 40_000
         while (frameCount < frames && guard-- > 0) nestlin.stepCpuCycle()
 

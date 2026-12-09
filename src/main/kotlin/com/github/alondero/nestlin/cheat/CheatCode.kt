@@ -13,7 +13,6 @@ enum class CheatFormat(private val label: String) {
     override fun toString(): String = label
 }
 
-/** A decoded CPU-bus read substitution; values and optional comparisons are unsigned bytes. */
 data class CheatCode(
     val text: String,
     val format: CheatFormat,
@@ -38,13 +37,11 @@ data class CheatCode(
             "[$GENIE_ALPHABET]{6}|[$GENIE_ALPHABET]{8}|" +
                 "[$GENIE_ALPHABET]{3}-[$GENIE_ALPHABET]{3}|[$GENIE_ALPHABET]{4}-[$GENIE_ALPHABET]{4}"
         )
-        // Bit positions in the decoded DDCCAAAA Pro Action Rocky payload.
         private val rockyBits = intArrayOf(
             15, 3, 13, 14, 1, 6, 9, 5, 0, 12, 7, 2, 8, 10, 11, 4,
             19, 21, 23, 22, 20, 17, 16, 18, 29, 31, 24, 26, 25, 30, 27, 28,
         )
 
-        /** Strict, case-insensitive parsing. Ungrouped eight-character hex codes require a format. */
         fun parse(input: String, format: CheatFormat = CheatFormat.AUTO): CheatCode {
             val text = input.trim().uppercase(Locale.ROOT)
             require(text.isNotEmpty()) { "Enter a cheat code." }
@@ -68,7 +65,6 @@ data class CheatCode(
             }
         }
 
-        /** Validate a pasted batch completely before its caller changes the active list. */
         fun parseLines(input: String, format: CheatFormat = CheatFormat.AUTO): List<CheatCode> =
             input.lineSequence().mapIndexedNotNull { index, line ->
                 if (line.isBlank()) null else try {
@@ -106,9 +102,6 @@ data class CheatCode(
 
         private fun decodeReplay(text: String): CheatCode {
             require(hexPattern.matches(text)) { "NES Pro Action Replay codes contain eight hexadecimal digits." }
-            // Compatibility with FCEUX's legacy NES PAR decoder: its implemented
-            // encoding substitutes zero; the first two bytes are not payload.
-            // See docs/CHEATS.md for the source and the distinction from Rocky.
             val address = (text.substring(6, 8).toInt(16) shl 8) or (text.substring(4, 6).toInt(16) + 0x7F)
             return CheatCode(text, CheatFormat.PRO_ACTION_REPLAY, address, 0)
         }

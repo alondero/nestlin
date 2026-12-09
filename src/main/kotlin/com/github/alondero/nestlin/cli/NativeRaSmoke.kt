@@ -13,39 +13,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Native RetroAchievements smoke runner (issue #273 AC: "Each release
- * platform runs a native smoke test covering client lifetime, version,
- * NES hashing, mock login/game load, memory/events, progress
- * serialization, and callback teardown").
- *
- * The runner is a single CLI that produces a structured PASS/FAIL
- * block per step. CI invokes it on each release platform via the
- * multi-OS matrix (see `.github/workflows/native-ra-smoke.yml`):
- *
- *     java -jar nestlin-all.jar nra-smoke [--rom <path>]
- *
- * Exit codes:
- *   0 — every step PASS
- *   1 — one or more steps FAIL
- *   2 — usage / bad args
- *   3 — native library missing / corrupt (JNA failed to load)
- *
- * The smoke runner deliberately uses ONLY the native façade
- * ([RaFacadeBindings]). It does NOT touch the network, the UI, the
- * Kotlin-side [com.github.alondero.nestlin.session.NativeRetroAchievementsService]
- * wrapper, or the emulator core. The "mock login / game load" steps
- * verify the documented contract (forced softcore + no-network shim)
- * rather than exercising a real auth flow — a CI smoke runner that
- * talked to retroachievements.org would violate the "CI never
- * contacts production RetroAchievements" AC.
- *
- * Each step prints one `STEP <n> <name>: PASS|FAIL — <reason>` line.
- * The runner is non-interactive; stdout is the only channel.
- *
- * On a machine without the build chain, [RaFacadeBindings.load]
- * returns null and the runner exits 3 with a one-line diagnostic.
- */
 object NativeRaSmoke {
 
     enum class Verdict(val exitCode: Int) {
@@ -61,21 +28,9 @@ object NativeRaSmoke {
         val message: String,
     )
 
-    /**
-     * Run the smoke test. Returns the worst verdict (FAIL beats PASS;
-     * SKIPPED_LIB_MISSING is a special signal that the native library
-     * wasn't loaded and no step was run).
-     *
-     * @param out where to write step results. Defaults to System.out;
-     *   the CLI wrapper passes a StringBuilder for testability.
-     * @param romPath optional ROM file to feed the hasher. When null
-     *   a synthetic 16-byte iNES fixture is used so the smoke runner
-     *   works on a fresh checkout without a ROM.
-     */
     fun run(out: Appendable = System.out, romPath: Path? = null): Verdict {
         val results = mutableListOf<StepResult>()
 
-        // Step 1: manifest presence + checksum.
         results += runStep(1, "manifest") {
             when (val pre = RaManifest.loadForCurrentPlatform()) {
                 is RaManifest.LoadResult.Failure -> StepResult(
@@ -91,7 +46,6 @@ object NativeRaSmoke {
             }
         }
 
-        // Step 2: load + version. If load fails, return SKIPPED_LIB_MISSING.
         val lib: RaFacadeBindings = RaFacadeBindings.load() ?: run {
             results += StepResult(2, "load", Verdict.FAIL,
                 "Native library unavailable — see prior diagnostic. (Smoke cannot continue.)")
@@ -110,17 +64,6 @@ object NativeRaSmoke {
                 "rcheevos='$rcheevos' facade='$facade' (expected 12.4.0 / 1.1.0)")
         }
 
-        // Step 4: client lifetime. Create a handle, destroy it once,
-        // and verify destroy returned RA_OK. We deliberately do NOT
-        // call destroy twice — rcheevos's internal pthread_mutex_destroy
-        // asserts on the second destroy (the mutex is already in the
-        // destroyed state). The destroy-idempotency contract is
-        // covered by the JUnit suite (RaFacadeBindingsTest) using
-        // JNA's MockCallback rather than the live library.
-        //
-        // The vendored rcheevos patch (see native/rcheevos/NOTICE)
-        // makes rc_client_unload_game safe on a bare client, so this
-        // single destroy does not SIGABRT.
         val handle: Pointer = lib.ra_facade_create(null, null) ?: run {
             results += StepResult(4, "client-lifetime", Verdict.FAIL,
                 "ra_facade_create returned null")
@@ -150,8 +93,6 @@ object NativeRaSmoke {
                 StepResult(0, "nes-hashing", Verdict.FAIL,
                     "ra_facade_hash_nes_rom returned $rc")
             } else {
-                // rcheevos's hash output is 32 lowercase hex chars NUL-terminated;
-                // trim the trailing NUL before pattern-matching.
                 val nulIdx = out1.indexOfFirst { it == 0.toByte() }
                 val digest = if (nulIdx >= 0) out1.copyOf(nulIdx).toString(Charsets.US_ASCII)
                              else out1.toString(Charsets.US_ASCII).trim()
@@ -167,9 +108,6 @@ object NativeRaSmoke {
         }
 
         results += runStep(6, "mock-login") {
-            // Each step creates + destroys its own handle (see note
-            // above on why we don't share). Forced softcore: isSignedIn()
-            // must be false right after create.
             val hStep6: Pointer? = lib.ra_facade_create(null, null)
             if (hStep6 == null) {
                 return@runStep StepResult(0, "mock-login", Verdict.FAIL,
@@ -180,9 +118,6 @@ object NativeRaSmoke {
                     return@runStep StepResult(0, "mock-login", Verdict.FAIL,
                         "isSignedIn=true after create (softcore should be forced off)")
                 }
-                // Full offline login round trip through the HTTP queue: the
-                // request rcheevos builds must reach us intact, and a canned
-                // login2 response must sign the user in. No network.
                 lib.ra_facade_begin_login_with_password(hStep6, "smoke", "smoke-password")
                 val slot = RaHttpRequestSlot().also { it.write() }
                 val dequeued = lib.ra_facade_dequeue_http_request(hStep6, slot)
@@ -205,18 +140,6 @@ object NativeRaSmoke {
         }
 
         results += runStep(7, "memory-events") {
-            // Confirm poll_event reports no events on the bare client.
-            // We deliberately do NOT call set_memory_reader or
-            // evaluate_frame / idle here — JNA's automatic type
-            // conversion for the `byte[]` callback parameter requires
-            // a length annotation that the SAM interface doesn't
-            // express (issue #273 review: the production code uses a
-            // hand-written JNA-side callback that wraps the reader
-            // call in a length-checked memmove). The callback path
-            // is covered by the JUnit MemoryPeekRaReaderTest using a
-            // MockCallback, not the live library.
-            //
-            // Own handle: step 4 destroyed its handle, and destroy frees it.
             val hStep7 = lib.ra_facade_create(null, null)
                 ?: return@runStep StepResult(0, "memory-events", Verdict.FAIL,
                     "ra_facade_create returned null")
@@ -233,7 +156,6 @@ object NativeRaSmoke {
         }
 
         results += runStep(8, "progress-serialization") {
-            // No game loaded → progress_size returns 0, serialize_progress writes 0 bytes.
             val hStep8: Pointer? = lib.ra_facade_create(null, null)
             if (hStep8 == null) {
                 return@runStep StepResult(0, "progress-serialization", Verdict.FAIL,
@@ -252,16 +174,6 @@ object NativeRaSmoke {
         }
 
         results += runStep(9, "callback-teardown") {
-            // Drain any pending events on a fresh handle, then destroy it.
-            // The event queue is per-handle and starts empty for a
-            // freshly-created client. Destroy runs exactly once per handle
-            // (see step 4's note about rcheevos's pthread_mutex_destroy
-            // asserting on a second destroy of the same handle).
-            //
-            // The "callback" half of this step is covered by step 7
-            // (set_memory_reader + no spurious poll_event calls). The
-            // "teardown" half is covered by JUnit RaFacadeBindingsTest
-            // using JNA MockCallback rather than the live library.
             val hStep9 = lib.ra_facade_create(null, null)
                 ?: return@runStep StepResult(0, "callback-teardown", Verdict.FAIL,
                     "ra_facade_create returned null")
@@ -273,8 +185,6 @@ object NativeRaSmoke {
             } finally {
                 destroyRc = lib.ra_facade_destroy(hStep9)
             }
-            // The handle is gone now, so check the library without one: the
-            // version call is side-effect-free and must still succeed.
             val version = try {
                 lib.ra_facade_rcheevos_version()
             } catch (t: Throwable) {
@@ -286,7 +196,6 @@ object NativeRaSmoke {
                     "${version ?: "(call failed)"}")
         }
 
-        // Print + summarise.
         results.forEach { printStep(it, out) }
         val overall = if (results.all { it.verdict == Verdict.PASS }) Verdict.PASS else Verdict.FAIL
         out.appendLine("OVERALL: $overall " +
@@ -307,15 +216,10 @@ object NativeRaSmoke {
         out.appendLine("STEP ${step.index} ${step.name}: ${step.verdict} — ${step.message}")
     }
 
-    /**
-     * Synthetic 16-byte iNES fixture for the hashing step. The hash
-     * itself isn't checked against a known value (the rcheevos hash
-     * algorithm is version-sensitive); we just assert determinism.
-     */
     private val SYNTHETIC_INES_FIXTURE: ByteArray = byteArrayOf(
-        0x4E, 0x45, 0x53, 0x1A,  // iNES magic
-        0x01, 0x01,              // 1 × 16KB PRG, 1 × 8KB CHR
-        0x00, 0x00,              // flags 6/7
+        0x4E, 0x45, 0x53, 0x1A,
+        0x01, 0x01,
+        0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     )
 
@@ -359,15 +263,10 @@ object NativeRaSmokeCli {
     }
 }
 
-/*
- * Entry point for the `nra-smoke` JavaExec task
- * (or `java -jar nestlin-all.jar nra-smoke`).
- */
 fun main(args: Array<String>) {
     kotlin.system.exitProcess(NativeRaSmokeCli.main(args.toList()))
 }
 
-/** A NUL-terminated C string from a fixed-size struct array. */
 private fun cString(bytes: ByteArray): String {
     val end = bytes.indexOf(0)
     return String(if (end >= 0) bytes.copyOf(end) else bytes, Charsets.UTF_8)

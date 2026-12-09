@@ -10,58 +10,19 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
-/**
- * Regression bar for issue #192 (Opcodes sealed-class refactor).
- *
- * **Why this test exists.** `GoldenLogTest` line-by-line compares Nestlin's
- * trace output against `src/test/resources/nestest.log`, but [GoldenLogTest]
- * has `// Ignore cycles for now` — the per-instruction cycle column is NOT
- * part of the byte-exact comparison. So cycle-count drift during the refactor
- * would slip past the only byte-exact regression test we have.
- *
- * `WorkCyclesLeftConsistencyTest` covers ~16 representative opcodes. The
- * refactor touches all 151 official + ~99 unofficial = 250 mapped opcodes;
- * one wrong helper argument is a single-character mistake that's invisible
- * to both tests above.
- *
- * **What this test does.** For every opcode byte mapped in
- * [Opcodes.map], runs a synthetic tick on a minimal Cpu and asserts the
- * post-tick `workCyclesLeft`. The expected value pins down the CURRENT
- * behaviour — including known quirks like LAX hardcoding `2`, JMP indirect
- * using `3` instead of real 6502 `5`, and `0xE3`/`0xF3` mapping to ISC
- * (not DCP). Each quirk gets an inline comment so the refactor preserves
- * it deliberately, not by accident.
- *
- * **Why expected = cycles - 1.** `Cpu.tick()` decrements `workCyclesLeft`
- * after the opcode runs (`Cpu.kt:217`). So a 2-cycle instruction leaves
- * `workCyclesLeft == 1` after one tick. The expected values below are the
- * post-decrement values, not the real-6502 base cycles.
- */
 class OpcodeCycleTableTest {
 
-    /** A single opcode row in the cycle table. */
     data class OpcodeRow(
         val byte: Int,
         val cyclesAfterTick: Int,
-        /** Bytes laid out at PC+1, PC+2, ... in memory before the tick.
-         *  Length must match the addressing mode's operand width. */
         val operandBytes: List<Byte> = emptyList(),
-        /** Optional CPU state setup (register init, status flags, stack,
-         *  reset vector, etc.) before the tick. */
         val setup: (Cpu) -> Unit = {},
-        /** Human-readable mnemonic, used in the parameterized test name. */
         val mnemonic: String = "",
     )
 
     companion object {
-        /** PC where every row's opcode is laid out. Chosen in the zero-page
-         *  mirror range so indirect addressing (which wraps the zero page)
-         *  doesn't blow up. */
         private const val PC = 0x0400
 
-        /** Address where indirect-X / indirect-Y pointers are stored when
-         *  a row needs them. Lives in the same page as [PC] so the
-         *  6502's zero-page wrap for `($zp,X)` works naturally. */
         private const val POINTER_BASE = 0x0040
 
         @JvmStatic
@@ -69,41 +30,26 @@ class OpcodeCycleTableTest {
 
         private fun b(value: Int): Byte = value.toSignedByte()
 
-        /** Build the full 250-row cycle table by reading the dispatch map. */
         private fun buildTable(): List<Arguments> {
-            // Build the table from the current dispatch — but override rows
-            // where current behaviour is known to be quirky so the table is
-            // self-documenting.
             val rows = mutableListOf<OpcodeRow>()
 
-            // ===== BRANCH (8) — not-taken path, 2 cycles ====================
-            // For all 8 branches we set the condition so the branch is NOT
-            // taken, locking the 2-cycle not-taken count. The taken path is
-            // already covered by WorkCyclesLeftConsistencyTest.
-            //
-            // Each branch's condition reads a flag (sometimes negated); the
-            // setup lambda sets that flag so the condition is FALSE, locking
-            // the not-taken path.
             rows += OpcodeRow(0x10, 1, listOf(b(0x00)),
-                { it.processorStatus.negative = true }, "BPL")   // cond: !negative
+                { it.processorStatus.negative = true }, "BPL")
             rows += OpcodeRow(0x30, 1, listOf(b(0x00)),
-                { it.processorStatus.negative = false }, "BMI")  // cond: negative
+                { it.processorStatus.negative = false }, "BMI")
             rows += OpcodeRow(0x50, 1, listOf(b(0x00)),
-                { it.processorStatus.overflow = true }, "BVC")   // cond: !overflow
+                { it.processorStatus.overflow = true }, "BVC")
             rows += OpcodeRow(0x70, 1, listOf(b(0x00)),
-                { it.processorStatus.overflow = false }, "BVS")  // cond: overflow
+                { it.processorStatus.overflow = false }, "BVS")
             rows += OpcodeRow(0x90, 1, listOf(b(0x00)),
-                { it.processorStatus.carry = true }, "BCC")      // cond: !carry
+                { it.processorStatus.carry = true }, "BCC")
             rows += OpcodeRow(0xB0, 1, listOf(b(0x00)),
-                { it.processorStatus.carry = false }, "BCS")      // cond: carry
+                { it.processorStatus.carry = false }, "BCS")
             rows += OpcodeRow(0xD0, 1, listOf(b(0x00)),
-                { it.processorStatus.zero = true }, "BNE")       // cond: !zero
+                { it.processorStatus.zero = true }, "BNE")
             rows += OpcodeRow(0xF0, 1, listOf(b(0x00)),
-                { it.processorStatus.zero = false }, "BEQ")       // cond: zero
+                { it.processorStatus.zero = false }, "BEQ")
 
-            // ===== STA/STX/STY (13) =========================================
-            // Cycles table from Opcodes.kt:11-16:
-            //   zp=3, abs=4, (ind,X)=6, (ind),Y=6, zp,X/Y=4, abs,X/Y=5
             rows += OpcodeRow(0x81, 5, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "STA (ind,X)")
             rows += OpcodeRow(0x84, 2, listOf(b(0x42)), mnemonic = "STY zp")
@@ -125,7 +71,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x9D, 4, listOf(b(0x00), b(0x05)),
                 { it.registers.indexX = 0x00 }, "STA abs,X")
 
-            // ===== Flag set / clear (7) =====================================
             rows += OpcodeRow(0x18, 1, mnemonic = "CLC")
             rows += OpcodeRow(0x38, 1, mnemonic = "SEC")
             rows += OpcodeRow(0x58, 1, mnemonic = "CLI")
@@ -134,9 +79,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xF8, 1, mnemonic = "SED")
             rows += OpcodeRow(0xB8, 1, mnemonic = "CLV")
 
-            // ===== ADC (8) ==================================================
-            // Cycles: imm=2, zp=3, abs=4, (ind,X)=6, (ind),Y=5, zp,X=4,
-            // abs,X=4, abs,Y=4
             rows += OpcodeRow(0x61, 5, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "ADC (ind,X)")
             rows += OpcodeRow(0x65, 2, listOf(b(0x42)), mnemonic = "ADC zp")
@@ -151,13 +93,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x7D, 3, listOf(b(0x00), b(0x05)),
                 { it.registers.indexX = 0x00 }, "ADC abs,X")
 
-            // ===== SBC (8) ==================================================
-            // Issue #10 (SBC cycle count hardcoded to 6 for all addressing
-            // modes) closed by the #192 sealed-class refactor + #207 per-mode
-            // cycle counts + #17/#172 cycle accounting. These rows pin the
-            // real-6502 counts in place: imm=2, zp=3, abs=4, zp,X/abs,X/abs,Y=4
-            // (+1 on page cross, exercised by GoldenLogTest), (ind),Y=5,
-            // (ind,X)=6. Post-tick = real - 1.
             rows += OpcodeRow(0xE1, 5, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "SBC (ind,X)")
             rows += OpcodeRow(0xE5, 2, listOf(b(0x42)), mnemonic = "SBC zp")
@@ -172,13 +107,9 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xFD, 3, listOf(b(0x00), b(0x05)),
                 { it.registers.indexX = 0x00 }, "SBC abs,X")
 
-            // ===== Push (2) =================================================
             rows += OpcodeRow(0x08, 2, mnemonic = "PHP")
             rows += OpcodeRow(0x48, 2, mnemonic = "PHA")
 
-            // ===== ORA / AND / EOR (24) =====================================
-            // Same cycle table as ADC: imm=2, zp=3, abs=4, (ind,X)=6,
-            // (ind),Y=5, zp,X=4, abs,X=4, abs,Y=4
             addLogicFamily(rows, "ORA", 0x01,
                 opcodeX = 0x01, opcodeImm = 0x09, opcodeZp = 0x05, opcodeAbs = 0x0D,
                 opcodeIndX = 0x01, opcodeIndY = 0x11, opcodeZpX = 0x15,
@@ -195,9 +126,6 @@ class OpcodeCycleTableTest {
                 opcodeAbsX = 0x5D, opcodeAbsY = 0x59,
             )
 
-            // ===== Loads (18) ===============================================
-            // Same cycle table as ADC: imm=2, zp=3, abs=4, (ind,X)=6,
-            // (ind),Y=5, zp,X=4, abs,X=4, abs,Y=4
             rows += OpcodeRow(0xA0, 1, listOf(b(0x55)), mnemonic = "LDY #imm")
             rows += OpcodeRow(0xA1, 5, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "LDA (ind,X)")
@@ -226,12 +154,9 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xBE, 3, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "LDX abs,Y")
 
-            // ===== BIT (2) ==================================================
             rows += OpcodeRow(0x24, 2, listOf(b(0x42)), mnemonic = "BIT zp")
             rows += OpcodeRow(0x2C, 3, listOf(b(0x00), b(0x05)), mnemonic = "BIT abs")
 
-            // ===== CMP / CPY / CPX (14) =====================================
-            // Same cycle table as ADC.
             rows += OpcodeRow(0xC0, 1, listOf(b(0x00)), mnemonic = "CPY #imm")
             rows += OpcodeRow(0xC1, 5, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "CMP (ind,X)")
@@ -252,8 +177,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xE4, 2, listOf(b(0x42)), mnemonic = "CPX zp")
             rows += OpcodeRow(0xEC, 3, listOf(b(0x00), b(0x05)), mnemonic = "CPX abs")
 
-            // ===== Shift/Rotate memory variants (16) ========================
-            // Cycles: zp=5, abs=6, zp,X=6, abs,X=7
             rows += OpcodeRow(0x06, 4, listOf(b(0x42)), mnemonic = "ASL zp")
             rows += OpcodeRow(0x0E, 5, listOf(b(0x00), b(0x05)), mnemonic = "ASL abs")
             rows += OpcodeRow(0x16, 5, listOf(b(0x42)),
@@ -279,8 +202,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x7E, 6, listOf(b(0x00), b(0x05)),
                 { it.registers.indexX = 0x00 }, "ROR abs,X")
 
-            // ===== INC/DEC memory (8) =======================================
-            // Cycles: zp=5, abs=6, zp,X=6, abs,X=7
             rows += OpcodeRow(0xC6, 4, listOf(b(0x42)), mnemonic = "DEC zp")
             rows += OpcodeRow(0xCE, 5, listOf(b(0x00), b(0x05)), mnemonic = "DEC abs")
             rows += OpcodeRow(0xD6, 5, listOf(b(0x42)),
@@ -294,23 +215,16 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xFE, 6, listOf(b(0x00), b(0x05)),
                 { it.registers.indexX = 0x00 }, "INC abs,X")
 
-            // ===== Transfers (5 with flags + TXS without flags) =============
             rows += OpcodeRow(0x8A, 1, mnemonic = "TXA")
             rows += OpcodeRow(0x98, 1, mnemonic = "TYA")
-            // 0x9A TXS — does NOT set flags. Inline Opcode at Opcodes.kt:181.
             rows += OpcodeRow(0x9A, 1, mnemonic = "TXS")
             rows += OpcodeRow(0xA8, 1, mnemonic = "TAY")
             rows += OpcodeRow(0xAA, 1, mnemonic = "TAX")
             rows += OpcodeRow(0xBA, 1, mnemonic = "TSX")
 
-            // ===== Inline-implied opcodes (17) ==============================
-            // BRK (7), JSR (6), JMP abs (3), JMP ind (5), NOP implied (2),
-            // Accumulator shift/rotate (2 each), RTS (6), PLA (4),
-            // INY/INY/DEX/DEY (2), PLP (4), RTI (6).
             rows += OpcodeRow(0x00, 6, mnemonic = "BRK")
             rows += OpcodeRow(0x20, 5, listOf(b(0x00), b(0x05)), mnemonic = "JSR")
             rows += OpcodeRow(0x4C, 2, listOf(b(0x00), b(0x05)), mnemonic = "JMP abs")
-            // JMP indirect — real 6502 = 5 cycles (issue #207 fixed).
             rows += OpcodeRow(0x6C, 4, listOf(b(0x00), b(0x05)),
                 jmpIndirectPointer(), "JMP (ind)")
             rows += OpcodeRow(0xEA, 1, mnemonic = "NOP implied")
@@ -327,10 +241,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x28, 3, mnemonic = "PLP")
             rows += OpcodeRow(0x40, 5, mnemonic = "RTI")
 
-            // ===== Unofficial NOP variants (28) ==============================
-            // All advance PC but do nothing else.
-            // Cycles: zp=3, abs=4, zp,X=4, abs,X=4, imm=2, implied=2
-            // Post-tick: zp=2, abs=3, zp,X=3, abs,X=3, imm=1, implied=1
             rows += OpcodeRow(0x04, 2, listOf(b(0x42)), mnemonic = "NOP zp")
             rows += OpcodeRow(0x44, 2, listOf(b(0x42)), mnemonic = "NOP zp")
             rows += OpcodeRow(0x64, 2, listOf(b(0x42)), mnemonic = "NOP zp")
@@ -372,14 +282,12 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xDA, 1, mnemonic = "NOP implied")
             rows += OpcodeRow(0xFA, 1, mnemonic = "NOP implied")
 
-            // ===== LAX (6) — real-6502 cycle counts (issue #207) ===========
-            // (ind,X)=6, zp=3, abs=4, (ind),Y=5, zp,Y=4, abs,Y=4.
             rows += OpcodeRow(0xA3, 5, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "LAX (ind,X)")
             rows += OpcodeRow(0xA7, 2, listOf(b(0x42)),
-                { /* zp */ }, "LAX zp")
+                {  }, "LAX zp")
             rows += OpcodeRow(0xAF, 3, listOf(b(0x00), b(0x05)),
-                { /* abs */ }, "LAX abs")
+                {  }, "LAX abs")
             rows += OpcodeRow(0xB3, 4, listOf(b(POINTER_BASE and 0xFF)),
                 indirectYPointer(), "LAX (ind),Y")
             rows += OpcodeRow(0xB7, 3, listOf(b(0x42)),
@@ -387,44 +295,32 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xBF, 3, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "LAX abs,Y")
 
-            // ===== SAX (4) — real-6502 cycle counts (issue #207) ===========
-            // (ind,X)=6, zp=3, abs=4, zp,Y=4.
             rows += OpcodeRow(0x83, 5, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "SAX (ind,X)")
             rows += OpcodeRow(0x87, 2, listOf(b(0x42)),
-                { /* zp */ }, "SAX zp")
+                {  }, "SAX zp")
             rows += OpcodeRow(0x8F, 3, listOf(b(0x00), b(0x05)),
-                { /* abs */ }, "SAX abs")
+                {  }, "SAX abs")
             rows += OpcodeRow(0x97, 3, listOf(b(0x42)),
                 { it.registers.indexY = 0x00 }, "SAX zp,Y")
 
-            // ===== AHX (2) — mask fixed in issue #207 =======================
-            // 0x07 mask was a typo; now stores A AND X with no spurious mask.
             rows += OpcodeRow(0x93, 5, listOf(b(POINTER_BASE and 0xFF)),
                 indirectYPointer(), "AHX (ind),Y")
             rows += OpcodeRow(0x9F, 4, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "AHX abs,Y")
 
-            // ===== SHX / SHY (issue #207 quirk fix) ========================
-            // 0x9C = SHY abs,X (newly registered); 0x9E = SHX abs,Y (newly
-            // registered). 5 cycles each. Operand is the absolute address.
             rows += OpcodeRow(0x9C, 4, listOf(b(0x00), b(0x05)),
                 { it.registers.indexX = 0x00 }, "SHY abs,X [issue #207: registered]")
             rows += OpcodeRow(0x9E, 4, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "SHX abs,Y [issue #207: registered]")
 
-            // ===== XAA / TAS (issue #207 quirk fix) ========================
-            // 0x9B is now TAS abs,Y (5 cycles); 0xAB remains XAA (2 cycles).
-            // 0x9B's operand bytes are the absolute-Y target address.
             rows += OpcodeRow(0x9B, 4, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "TAS abs,Y")
             rows += OpcodeRow(0xAB, 1, mnemonic = "XAA")
 
-            // ===== LAS (1) ==================================================
             rows += OpcodeRow(0xBB, 3, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "LAS abs,Y")
 
-            // ===== DCP (7) — issue #207 quirk fix: 0xE3 is DCP, not ISC ==
             rows += OpcodeRow(0xC7, 4, listOf(b(0x42)), mnemonic = "DCP zp")
             rows += OpcodeRow(0xD7, 5, listOf(b(0x42)),
                 { it.registers.indexX = 0x00 }, "DCP zp,X")
@@ -438,7 +334,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xE3, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "DCP (ind,X) [issue #207: 0xE3 is DCP]")
 
-            // ===== ISC (6) — 0xF3 stays ISC; 0xE3 moved to DCP =============
             rows += OpcodeRow(0xE7, 4, listOf(b(0x42)), mnemonic = "ISC zp")
             rows += OpcodeRow(0xF7, 5, listOf(b(0x42)),
                 { it.registers.indexX = 0x00 }, "ISC zp,X")
@@ -450,7 +345,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xF3, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectYPointer(), "ISC (ind),Y")
 
-            // ===== RLA (7) ==================================================
             rows += OpcodeRow(0x27, 4, listOf(b(0x42)), mnemonic = "RLA zp")
             rows += OpcodeRow(0x37, 5, listOf(b(0x42)),
                 { it.registers.indexX = 0x00 }, "RLA zp,X")
@@ -464,7 +358,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x33, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectYPointer(), "RLA (ind),Y")
 
-            // ===== RRA (7) ==================================================
             rows += OpcodeRow(0x67, 4, listOf(b(0x42)), mnemonic = "RRA zp")
             rows += OpcodeRow(0x77, 5, listOf(b(0x42)),
                 { it.registers.indexX = 0x00 }, "RRA zp,X")
@@ -478,7 +371,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x73, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectYPointer(), "RRA (ind),Y")
 
-            // ===== SLO (7) ==================================================
             rows += OpcodeRow(0x07, 4, listOf(b(0x42)), mnemonic = "SLO zp")
             rows += OpcodeRow(0x17, 5, listOf(b(0x42)),
                 { it.registers.indexX = 0x00 }, "SLO zp,X")
@@ -492,7 +384,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x13, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectYPointer(), "SLO (ind),Y")
 
-            // ===== SRE (7) ==================================================
             rows += OpcodeRow(0x47, 4, listOf(b(0x42)), mnemonic = "SRE zp")
             rows += OpcodeRow(0x57, 5, listOf(b(0x42)),
                 { it.registers.indexX = 0x00 }, "SRE zp,X")
@@ -506,14 +397,9 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x53, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectYPointer(), "SRE (ind),Y")
 
-            // ===== ALR / ARR (2) ============================================
             rows += OpcodeRow(0x4B, 1, listOf(b(0x00)), mnemonic = "ALR #imm")
             rows += OpcodeRow(0x6B, 1, listOf(b(0x00)), mnemonic = "ARR #imm")
 
-            // ===== KIL (13) — issue #207 quirk fix: now actually halts ====
-            // KIL sets cpu.idle = true; Cpu.tick() then skips opcode dispatch
-            // and PPU/APU keep advancing. The post-tick `workCyclesLeft` is
-            // 0 because we never set it (the tick decrements 0→0, no-op).
             rows += OpcodeRow(0x02, 0, mnemonic = "KIL [issue #207: now halts CPU]")
             rows += OpcodeRow(0x12, 0, mnemonic = "KIL")
             rows += OpcodeRow(0x22, 0, mnemonic = "KIL")
@@ -528,9 +414,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xD2, 0, mnemonic = "KIL")
             rows += OpcodeRow(0xF2, 0, mnemonic = "KIL")
 
-            // ===== Sanity: every row's opcode must actually be mapped =======
-            // This catches typos in the table — if a row's byte isn't in the
-            // dispatch table, fail the table build loudly.
             val mappedBytes = Opcodes.map.keys.toSet()
             val unmapped = rows.map { it.byte }.distinct().filter { it !in mappedBytes }
             require(unmapped.isEmpty()) {
@@ -543,9 +426,6 @@ class OpcodeCycleTableTest {
                 it.mnemonic, it) }
         }
 
-        /** Add 8 rows for an AND/ORA/EOR family — all share the same cycle
-         *  table: imm=2, zp=3, abs=4, (ind,X)=6, (ind),Y=5, zp,X=4,
-         *  abs,X=4, abs,Y=4. Post-tick: 1/2/3/5/4/3/3/3. */
         private fun addLogicFamily(
             rows: MutableList<OpcodeRow>,
             family: String,
@@ -569,23 +449,16 @@ class OpcodeCycleTableTest {
                 { it.registers.indexX = 0x00 }, "$family abs,X")
         }
 
-        /** Lay down a (zp,X) pointer at POINTER_BASE pointing at PC.
-         *  The operand byte is (POINTER_BASE and 0xFF); with X=0 the
-         *  pointer read is at POINTER_BASE itself. */
         private fun indirectXPointer(): (Cpu) -> Unit = { cpu ->
             cpu.memory[POINTER_BASE] = b(PC and 0xFF)
             cpu.memory[POINTER_BASE + 1] = b((PC shr 8) and 0xFF)
         }
 
-        /** Lay down a (zp),Y pointer at POINTER_BASE pointing at PC. */
         private fun indirectYPointer(): (Cpu) -> Unit = { cpu ->
             cpu.memory[POINTER_BASE] = b(PC and 0xFF)
             cpu.memory[POINTER_BASE + 1] = b((PC shr 8) and 0xFF)
         }
 
-        /** Lay down a 16-bit pointer at the operand address (PC+1) for JMP
-         *  indirect. The pointer points back at PC so the dispatch reads a
-         *  valid 16-bit address. */
         private fun jmpIndirectPointer(): (Cpu) -> Unit = { cpu ->
             cpu.memory[PC + 1] = b(PC and 0xFF)
             cpu.memory[PC + 2] = b((PC shr 8) and 0xFF)

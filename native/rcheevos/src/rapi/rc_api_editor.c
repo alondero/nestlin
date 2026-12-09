@@ -8,7 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* --- Fetch Code Notes --- */
 
 int rc_api_init_fetch_code_notes_request(rc_api_request_t* request, const rc_api_fetch_code_notes_request_t* api_params) {
   return rc_api_init_fetch_code_notes_request_hosted(request, api_params, &g_host);
@@ -87,9 +86,6 @@ int rc_api_process_fetch_code_notes_server_response(rc_api_fetch_code_notes_resp
 
     note = response->notes;
     while (rc_json_get_array_entry_object(note_fields, sizeof(note_fields) / sizeof(note_fields[0]), &iterator)) {
-      /* an empty note represents a record that was deleted on the server */
-      /* a note set to '' also represents a deleted note (remnant of a bug) */
-      /* NOTE: len will include the quotes */
       if (note_fields[2].value_start) {
         len = note_fields[2].value_end - note_fields[2].value_start;
         if (len == 2 || (len == 4 && note_fields[2].value_start[1] == '\'' && note_fields[2].value_start[2] == '\'')) {
@@ -113,7 +109,6 @@ int rc_api_process_fetch_code_notes_server_response(rc_api_fetch_code_notes_resp
           return RC_MISSING_VALUE;
 
         if (note->author == NULL) {
-          /* ensure we don't pass NULL out to client */
           last_author = note->author = "";
           last_author_len = 0;
         } else {
@@ -133,7 +128,6 @@ void rc_api_destroy_fetch_code_notes_response(rc_api_fetch_code_notes_response_t
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Update Code Note --- */
 
 int rc_api_init_update_code_note_request(rc_api_request_t* request, const rc_api_update_code_note_request_t* api_params) {
   return rc_api_init_update_code_note_request_hosted(request, api_params, &g_host);
@@ -197,7 +191,6 @@ void rc_api_destroy_update_code_note_response(rc_api_update_code_note_response_t
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Update Code Notes --- */
 
 int rc_api_init_update_code_notes_request_hosted(rc_api_request_t* request,
   const rc_api_update_code_notes_request_t* api_params,
@@ -233,17 +226,17 @@ int rc_api_init_update_code_notes_request_hosted(rc_api_request_t* request,
       do {
         while (*src && dst < dst_stop) {
           switch (*src) {
-            case '\n': /* escape newline as newlines separate notes. normalize to windows style line endings */
+            case '\n':
               *dst++ = '\\';
               *dst++ = 'r';
               *dst++ = '\\';
               *dst++ = 'n';
               ++src;
               break;
-            case '\r': /* swallow line feed - one will be explicitly generated with the \n */
+            case '\r':
               ++src;
               break;
-            case '\\': /* escape backslashes so raw backslashes don't grab the next character */
+            case '\\':
               *dst++ = '\\';
               *dst++ = '\\';
               ++src;
@@ -254,11 +247,9 @@ int rc_api_init_update_code_notes_request_hosted(rc_api_request_t* request,
           }
         }
 
-        /* terminate and reset output pointer to front of buffer */
         *dst = '\0';
         dst = buffer;
 
-        /* url encode the normalized/escaped note */
         rc_url_builder_append_encoded_str(&builder, buffer);
       } while (*src);
     }
@@ -302,7 +293,6 @@ void rc_api_destroy_update_code_notes_response(rc_api_update_code_notes_response
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Update Achievement --- */
 
 static const char* rc_type_string(uint32_t type) {
   switch (type) {
@@ -352,7 +342,6 @@ int rc_api_init_update_achievement_request_hosted(rc_api_request_t* request,
     rc_url_builder_append_str_param(&builder, "b", api_params->badge);
   rc_url_builder_append_str_param(&builder, "x", rc_type_string(api_params->type));
 
-  /* Evaluate the signature. */
   md5_init(&md5);
   md5_append(&md5, (md5_byte_t*)api_params->username, (int)strlen(api_params->username));
   md5_append(&md5, (md5_byte_t*)"SECRET", 6);
@@ -411,7 +400,6 @@ void rc_api_destroy_update_achievement_response(rc_api_update_achievement_respon
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Update Leaderboard --- */
 
 int rc_api_init_update_leaderboard_request(rc_api_request_t* request, const rc_api_update_leaderboard_request_t* api_params) {
   return rc_api_init_update_leaderboard_request_hosted(request, api_params, &g_host);
@@ -460,7 +448,6 @@ int rc_api_init_update_leaderboard_request_hosted(rc_api_request_t* request,
     rc_url_builder_append_num_param(&builder, "w", api_params->lower_is_better);
     rc_url_builder_append_str_param(&builder, "f", api_params->format);
 
-    /* Evaluate the signature. */
     md5_init(&md5);
     md5_append(&md5, (md5_byte_t*)api_params->username, (int)strlen(api_params->username));
     md5_append(&md5, (md5_byte_t*)"SECRET", 6);
@@ -519,7 +506,6 @@ void rc_api_destroy_update_leaderboard_response(rc_api_update_leaderboard_respon
     rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Update Rich Presence --- */
 
 int rc_api_init_update_rich_presence_request(rc_api_request_t* request, const rc_api_update_rich_presence_request_t* api_params) {
   return rc_api_init_update_rich_presence_request_hosted(request, api_params, &g_host);
@@ -573,7 +559,6 @@ void rc_api_destroy_update_rich_presence_response(rc_api_update_rich_presence_re
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Fetch Badge Range --- */
 
 int rc_api_init_fetch_badge_range_request(rc_api_request_t* request, const rc_api_fetch_badge_range_request_t* api_params) {
   return rc_api_init_fetch_badge_range_request_hosted(request, api_params, &g_host);
@@ -636,7 +621,6 @@ void rc_api_destroy_fetch_badge_range_response(rc_api_fetch_badge_range_response
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Add Game Hash --- */
 
 int rc_api_init_add_game_hash_request(rc_api_request_t* request, const rc_api_add_game_hash_request_t* api_params) {
   return rc_api_init_add_game_hash_request_hosted(request, api_params, &g_host);
@@ -696,12 +680,6 @@ int rc_api_process_add_game_hash_server_response(rc_api_add_game_hash_response_t
 
   rc_json_field_t response_fields[] = {
     RC_JSON_NEW_FIELD("GameID")
-    /* unused fields
-    RC_JSON_NEW_FIELD("MD5"),
-    RC_JSON_NEW_FIELD("ConsoleID"),
-    RC_JSON_NEW_FIELD("GameTitle"),
-    RC_JSON_NEW_FIELD("Success")
-    */
   };
 
   memset(response, 0, sizeof(*response));

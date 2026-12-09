@@ -32,8 +32,6 @@ class SpriteScratchAllocationTest {
         val before = bean.getThreadAllocatedBytes(threadId)
         repeat(30) { runFrame() }
         val bytesPerFrame = (bean.getThreadAllocatedBytes(threadId) - before) / 30
-        // Includes frame-listener housekeeping. One per-sprite object or scanline
-        // copy exceeds this budget for the fixture's 512 (8x8) / 1024 (8x16) selections.
         assertTrue(bytesPerFrame < 1024, "$region control=$control allocated $bytesPerFrame PPU bytes/frame")
     }
 }

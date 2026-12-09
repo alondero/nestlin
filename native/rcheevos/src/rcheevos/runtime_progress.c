@@ -8,17 +8,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RC_RUNTIME_MARKER             0x0A504152 /* RAP\n */
+#define RC_RUNTIME_MARKER             0x0A504152
 
-#define RC_RUNTIME_CHUNK_MEMREFS      0x4645524D /* MREF */
-#define RC_RUNTIME_CHUNK_VARIABLES    0x53524156 /* VARS */
-#define RC_RUNTIME_CHUNK_ACHIEVEMENT  0x56484341 /* ACHV */
-#define RC_RUNTIME_CHUNK_LEADERBOARD  0x4452424C /* LBRD */
-#define RC_RUNTIME_CHUNK_RICHPRESENCE 0x48434952 /* RICH */
+#define RC_RUNTIME_CHUNK_MEMREFS      0x4645524D
+#define RC_RUNTIME_CHUNK_VARIABLES    0x53524156
+#define RC_RUNTIME_CHUNK_ACHIEVEMENT  0x56484341
+#define RC_RUNTIME_CHUNK_LEADERBOARD  0x4452424C
+#define RC_RUNTIME_CHUNK_RICHPRESENCE 0x48434952
 
-#define RC_RUNTIME_CHUNK_DONE         0x454E4F44 /* DONE */
+#define RC_RUNTIME_CHUNK_DONE         0x454E4F44
 
-#define RC_RUNTIME_MIN_BUFFER_SIZE    4 + 8 + 16 /* RUNTIME_MARKER, CHUNK_DONE, MD5 */
+#define RC_RUNTIME_MIN_BUFFER_SIZE    4 + 8 + 16
 
 typedef struct rc_runtime_progress_t {
   const rc_runtime_t* runtime;
@@ -100,13 +100,11 @@ static void rc_runtime_progress_end_chunk(rc_runtime_progress_t* progress)
   uint32_t length;
   uint32_t offset;
 
-  progress->offset = (progress->offset + 3) & ~0x03; /* align to 4 byte boundary */
+  progress->offset = (progress->offset + 3) & ~0x03;
 
   if (progress->buffer) {
-    /* ignore chunk size field when calculating chunk size */
     length = (uint32_t)(progress->offset - progress->chunk_size_offset - 4);
 
-    /* temporarily update the write pointer to write the chunk size field */
     offset = progress->offset;
     progress->offset = progress->chunk_size_offset;
     rc_runtime_progress_write_uint(progress, length);
@@ -120,7 +118,7 @@ static void rc_runtime_progress_init(rc_runtime_progress_t* progress, const rc_r
   progress->runtime = runtime;
 }
 
-#define RC_RUNTIME_SERIALIZED_MEMREF_SIZE 16 /* 4x uint: address, flags, value, prior */
+#define RC_RUNTIME_SERIALIZED_MEMREF_SIZE 16
 
 static int rc_runtime_progress_write_memrefs(rc_runtime_progress_t* progress)
 {
@@ -180,11 +178,9 @@ static void rc_runtime_progress_update_modified_memrefs(rc_runtime_progress_t* p
     for (; modified_memref < modified_memref_end; ++modified_memref) {
       modified_memref->memref.value.changed = 0;
 
-      /* indirect memref values are stored in conditions */
       if (modified_memref->modifier_type == RC_OPERATOR_INDIRECT_READ)
         continue;
 
-      /* non-indirect memref values can be reconstructed from the parents */
       memcpy(&prior_parent_operand, &modified_memref->parent, sizeof(prior_parent_operand));
       if (rc_operand_is_memref(&prior_parent_operand)) {
         memcpy(&prior_parent_memref, modified_memref->parent.value.memref, sizeof(prior_parent_memref));
@@ -236,7 +232,6 @@ static int rc_runtime_progress_read_memrefs(rc_runtime_progress_t* progress)
   rc_memref_t* first_unmatched_memref = unmatched_memref_list->items;
   rc_memref_t* memref;
 
-  /* re-read the chunk size to determine how many memrefs are present */
   progress->offset -= 4;
   entries = rc_runtime_progress_read_uint(progress) / RC_RUNTIME_SERIALIZED_MEMREF_SIZE;
 
@@ -379,7 +374,7 @@ static int rc_runtime_progress_read_condset(rc_runtime_progress_t* progress, rc_
     cond->is_true = (flags & RC_COND_FLAG_IS_TRUE_MASK);
 
     if (flags & RC_COND_FLAG_OPERAND1_IS_INDIRECT_MEMREF) {
-      if (!rc_operand_is_memref(&cond->operand1)) /* this should never happen, but better safe than sorry */
+      if (!rc_operand_is_memref(&cond->operand1))
         return RC_INVALID_STATE;
 
       cond->operand1.value.memref->value.value = rc_runtime_progress_read_uint(progress);
@@ -388,7 +383,7 @@ static int rc_runtime_progress_read_condset(rc_runtime_progress_t* progress, rc_
     }
 
     if (flags & RC_COND_FLAG_OPERAND2_IS_INDIRECT_MEMREF) {
-      if (!rc_operand_is_memref(&cond->operand2)) /* this should never happen, but better safe than sorry */
+      if (!rc_operand_is_memref(&cond->operand2))
         return RC_INVALID_STATE;
 
       cond->operand2.value.memref->value.value = rc_runtime_progress_read_uint(progress);
@@ -406,18 +401,14 @@ static uint32_t rc_runtime_progress_should_serialize_variable_condset(const rc_c
 {
   const rc_condition_t* condition;
 
-  /* predetermined presence of pause flag - must serialize */
   if (conditions->has_pause)
     return RC_VAR_FLAG_HAS_COND_DATA;
 
-  /* if any conditions has required hits, must serialize */
-  /* ASSERT: Measured with comparison and no explicit target will set hit target to 0xFFFFFFFF */
   for (condition = conditions->conditions; condition; condition = condition->next) {
     if (condition->required_hits > 0)
       return RC_VAR_FLAG_HAS_COND_DATA;
   }
 
-  /* can safely be reset without affecting behavior */
   return 0;
 }
 
@@ -459,7 +450,6 @@ static int rc_runtime_progress_write_variables(rc_runtime_progress_t* progress)
   if (count == 0)
     return RC_OK;
 
-  /* header + count + count(djb2,flags,value,prior,?cond) */
   if (progress->offset + 8 + 4 + count * 16 > progress->buffer_size)
     return RC_INSUFFICIENT_BUFFER;
 
@@ -560,8 +550,6 @@ static int rc_runtime_progress_read_variables(rc_runtime_progress_t* progress)
     }
   }
 
-  /* VS raises a C6385 warning here because it thinks count can exceed the size of the local_pending_variables array.
-   * When count is larger, pending_variables points to allocated memory, so the warning is wrong. */
 #if defined (_MSC_VER)
  #pragma warning(push)
  #pragma warning(disable:6385)
@@ -641,7 +629,6 @@ static int rc_runtime_progress_write_achievements(rc_runtime_progress_t* progres
     if (!runtime_trigger->trigger)
       continue;
 
-    /* don't store state for inactive or triggered achievements */
     if (!rc_trigger_state_active(runtime_trigger->trigger->state))
       continue;
 
@@ -666,7 +653,6 @@ static int rc_runtime_progress_write_achievements(rc_runtime_progress_t* progres
       return result;
 
     if (runtime_trigger->serialized_size) {
-      /* runtime_trigger->serialized_size includes the header */
       assert_chunk_size(runtime_trigger->serialized_size - 8);
     }
 
@@ -687,9 +673,7 @@ static int rc_runtime_progress_read_achievement(rc_runtime_progress_t* progress)
   for (i = 0; i < progress->runtime->trigger_count; ++i) {
     rc_runtime_trigger_t* runtime_trigger = &progress->runtime->triggers[i];
     if (runtime_trigger->id == id && runtime_trigger->trigger != NULL) {
-      /* ignore triggered and waiting achievements */
       if (runtime_trigger->trigger->state == RC_TRIGGER_STATE_UNUPDATED) {
-        /* only update state if definition hasn't changed (md5 matches) */
         if (rc_runtime_progress_match_md5(progress, runtime_trigger->md5))
           return rc_runtime_progress_read_trigger(progress, runtime_trigger->trigger);
         break;
@@ -712,7 +696,6 @@ static int rc_runtime_progress_write_leaderboards(rc_runtime_progress_t* progres
     if (!runtime_lboard->lboard)
       continue;
 
-    /* don't store state for inactive leaderboards */
     if (!rc_lboard_state_active(runtime_lboard->lboard->state))
       continue;
 
@@ -752,7 +735,6 @@ static int rc_runtime_progress_write_leaderboards(rc_runtime_progress_t* progres
       return result;
 
     if (runtime_lboard->serialized_size) {
-      /* runtime_lboard->serialized_size includes the header */
       assert_chunk_size(runtime_lboard->serialized_size - 8);
     }
 
@@ -774,9 +756,7 @@ static int rc_runtime_progress_read_leaderboard(rc_runtime_progress_t* progress)
   for (i = 0; i < progress->runtime->lboard_count; ++i) {
     rc_runtime_lboard_t* runtime_lboard = &progress->runtime->lboards[i];
     if (runtime_lboard->id == id && runtime_lboard->lboard != NULL) {
-      /* ignore triggered and waiting achievements */
       if (runtime_lboard->lboard->state == RC_TRIGGER_STATE_UNUPDATED) {
-        /* only update state if definition hasn't changed (md5 matches) */
         if (rc_runtime_progress_match_md5(progress, runtime_lboard->md5)) {
           uint32_t flags = rc_runtime_progress_read_uint(progress);
 
@@ -814,7 +794,6 @@ static int rc_runtime_progress_write_rich_presence(rc_runtime_progress_t* progre
   if (!progress->runtime->richpresence || !progress->runtime->richpresence->richpresence)
     return RC_OK;
 
-  /* if there are no conditional display strings, there's nothing to capture */
   display = progress->runtime->richpresence->richpresence->first_display;
   if (!display->next)
     return RC_OK;
@@ -974,10 +953,7 @@ int rc_runtime_deserialize_progress_sized(rc_runtime_t* runtime, const uint8_t* 
   for (i = 0; i < runtime->trigger_count; ++i) {
     rc_runtime_trigger_t* runtime_trigger = &runtime->triggers[i];
     if (runtime_trigger->trigger) {
-      /* don't update state for inactive or triggered achievements */
       if (rc_trigger_state_active(runtime_trigger->trigger->state)) {
-        /* mark active achievements as unupdated. anything that's still unupdated
-         * after deserializing the progress will be reset to waiting */
         runtime_trigger->trigger->state = RC_TRIGGER_STATE_UNUPDATED;
       }
     }
@@ -986,10 +962,7 @@ int rc_runtime_deserialize_progress_sized(rc_runtime_t* runtime, const uint8_t* 
   for (i = 0; i < runtime->lboard_count; ++i) {
     rc_runtime_lboard_t* runtime_lboard = &runtime->lboards[i];
     if (runtime_lboard->lboard) {
-      /* don't update state for inactive or triggered achievements */
       if (rc_lboard_state_active(runtime_lboard->lboard->state)) {
-        /* mark active achievements as unupdated. anything that's still unupdated
-         * after deserializing the progress will be reset to waiting */
           runtime_lboard->lboard->state = RC_TRIGGER_STATE_UNUPDATED;
       }
     }
@@ -1042,7 +1015,7 @@ int rc_runtime_deserialize_progress_sized(rc_runtime_t* runtime, const uint8_t* 
 
       default:
         if (chunk_size & 0xFFFF0000)
-          result = RC_INVALID_STATE; /* assume unknown chunk > 64KB is invalid */
+          result = RC_INVALID_STATE;
         break;
     }
 

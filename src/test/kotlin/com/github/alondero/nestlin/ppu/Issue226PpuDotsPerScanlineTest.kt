@@ -6,7 +6,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/** Regression coverage for issues #226 and #291: observable PPU scheduler timing. */
 class Issue226PpuDotsPerScanlineTest {
 
     private val ntscFrameClocks = 262L * 341L
@@ -19,10 +18,6 @@ class Issue226PpuDotsPerScanlineTest {
         return Ppu(memory).apply { this.region = region }
     }
 
-    /**
-     * Count calls at the scheduler seam, independently of [Ppu.ticksElapsed].
-     * This catches boundary calls that update no diagnostic counter.
-     */
     private fun frameCallCounts(ppu: Ppu, frameCount: Int): List<Long> {
         val counts = mutableListOf<Long>()
         var calls = 0L

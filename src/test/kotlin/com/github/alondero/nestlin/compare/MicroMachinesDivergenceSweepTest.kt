@@ -4,14 +4,6 @@ import com.github.alondero.nestlin.gamepak.Mapper71
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 
-/**
- * Sweeps the Mesen2 state-diff across boot to find the exact frame where
- * Nestlin's render output first diverges from Mesen2's. The result of
- * `extended boot trace` shows the PRG bank changed at frames 267 and 270
- * — this sweep pinpoints whether the divergence coincides.
- *
- * Skipped if Mesen2 is not installed.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class MicroMachinesDivergenceSweepTest {
 
@@ -22,9 +14,6 @@ class MicroMachinesDivergenceSweepTest {
             assumeTrue(false, "Micro Machines ROM not found"); return
         }
 
-        // Sweep the suspect range. Frame 120 already matches (we verified that
-        // earlier). The extended trace shows PRG bank changes at frame 267 and
-        // 270. So we sweep 121..360 in 30-frame steps, plus the 240-280 hot zone.
         val framesToTest = listOf(121, 150, 180, 210, 240, 250, 260, 267, 270, 280, 300, 330, 360)
 
         for (f in framesToTest) {
@@ -40,11 +29,6 @@ class MicroMachinesDivergenceSweepTest {
             val prgBank = nestlin.mapper?.banks?.get("prgBank") ?: -1
             val status = if (paletteDiff == null && chrDiff == null && oamDiff == null) "MATCH" else "DIVERGE"
 
-            // CPU state at capture time — this is the smoking gun for "CPU took a
-            // different code path". Mesen2 captures at scanline 240 (pre-NMI), Nestlin
-            // at scanline 261 (post-NMI), so PC and instruction count are NOT expected
-            // to match — but the *delta* vs the previous sample should be in the same
-            // ballpark.
             val pcNest = nestlin.cpu.pc
             val pcMes = mesen2.cpu.pc
             val aNest = nestlin.cpu.a

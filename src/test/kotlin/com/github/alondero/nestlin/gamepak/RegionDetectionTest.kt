@@ -4,17 +4,8 @@ import com.github.alondero.nestlin.Region
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
 
-/**
- * Region auto-detection from the iNES / NES 2.0 header and the NO-INTRO ROM name.
- * Detection priority: NES 2.0 byte 12 > iNES byte 9 (PAL bit) > filename marker > NTSC.
- */
 class RegionDetectionTest {
 
-    /**
-     * @param byte7  raw value for header byte 7 (NES 2.0 marker lives in bits 2-3)
-     * @param byte9  raw value for header byte 9 (iNES PAL bit is bit 0)
-     * @param byte12 raw value for header byte 12 (NES 2.0 region is bits 0-1)
-     */
     private fun rom(
         mapper: Int = 0,
         byte7: Int = 0,
@@ -24,8 +15,8 @@ class RegionDetectionTest {
         val header = ByteArray(16)
         header[0] = 'N'.code.toByte(); header[1] = 'E'.code.toByte()
         header[2] = 'S'.code.toByte(); header[3] = 0x1A
-        header[4] = 1  // 1x16KB PRG
-        header[5] = 1  // 1x8KB CHR
+        header[4] = 1
+        header[5] = 1
         header[6] = ((mapper and 0x0F) shl 4).toByte()
         header[7] = (byte7 or (mapper and 0xF0)).toByte()
         header[9] = byte9.toByte()
@@ -45,17 +36,15 @@ class RegionDetectionTest {
 
     @Test
     fun `NES 2_0 byte 12 selects region`() {
-        // byte7 bits 2-3 == 10b marks NES 2.0
         val nes20 = 0x08
         assertEquals(Region.NTSC, GamePak(rom(byte7 = nes20, byte12 = 0)).region)
         assertEquals(Region.PAL, GamePak(rom(byte7 = nes20, byte12 = 1)).region)
-        assertEquals(Region.PAL, GamePak(rom(byte7 = nes20, byte12 = 3)).region)  // Dendy → PAL family
+        assertEquals(Region.PAL, GamePak(rom(byte7 = nes20, byte12 = 3)).region)
     }
 
     @Test
     fun `NES 2_0 region overrides a conflicting iNES PAL bit`() {
         val nes20 = 0x08
-        // byte 9 says PAL, but NES 2.0 byte 12 says NTSC → NES 2.0 wins.
         assertEquals(Region.NTSC, GamePak(rom(byte7 = nes20, byte9 = 0x01, byte12 = 0)).region)
     }
 
@@ -74,20 +63,6 @@ class RegionDetectionTest {
         assertEquals(Region.PAL, GamePak(rom(byte9 = 0x01), "Some Game (USA)").region)
     }
 
-    /**
-     * HES Australia multicarts (Mapper 113) are NTSC pirate carts sold in
-     * Australia. The "Australia" filename marker is a *where-sold* tag, not
-     * a *timing* tag — HES shipped NTSC silicon even into PAL regions, so
-     * forcing NTSC matches the real cartridge's frame rate, palette, and
-     * CPU:PPU ratio. (This is a hardware-accuracy override; the games boot
-     * correctly under either region once the mapper decode is right — the
-     * garbled-title bug in issue #163 was a register-decode bug, not a
-     * PAL-vs-NTSC timing one.)
-     *
-     * The iNES header for these dumps is silent on region (byte 9 = 0), so
-     * we override the filename-based fallback: when the mapper is 113, the
-     * timing must be NTSC.
-     */
     @Test
     fun `mapper 113 is NTSC even when filename has australia marker`() {
         assertEquals(

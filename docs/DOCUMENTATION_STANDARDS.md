@@ -24,6 +24,7 @@ Every change should answer the applicable questions below:
 - Give exact paths, flags, environment variables, and exit codes when a reader must act on them.
 - Never ask users to upload copyrighted ROMs, BIOS files, credentials, tokens, or private logs.
 - Prefer a source-of-truth page over copying the same table into several documents.
+- Do not put durable rationale in source comments. Use the audience-appropriate document or a grouped ADR; `CommentBanLintTest` enforces the comment-free source policy in [ADR-0013](adr/0013-comment-free-codebase-policy.md).
 - For hardware facts and compatibility claims, link the upstream specification, reference implementation, or local regression evidence.
 - Mark time-sensitive facts with a date or a clear “current as of” note.
 - Keep historical plans clearly labeled as historical; do not link them as current implementation status.

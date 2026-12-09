@@ -5,16 +5,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.system.exitProcess
 
-/**
- * CLI entry point for the DivergenceLocalizer.
- *
- * Usage: DivergeMainKt <rom> [--frame N] [--out DIR]
- *   --frame defaults to 120
- *   --out   defaults to build/reports/divergence/<romname>-frame-N
- *
- * Invoked via the `diverge` Gradle task:
- *   ./gradlew diverge -Prom=X:/src/nestlin/testroms/kirby.nes -Pframe=120
- */
 fun main(args: Array<String>) {
     if (args.isEmpty()) {
         System.err.println("Usage: diverge <rom> [--frame N] [--out DIR]")

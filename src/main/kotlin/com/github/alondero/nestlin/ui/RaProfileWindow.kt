@@ -20,30 +20,6 @@ import javafx.scene.text.FontWeight
 import javafx.stage.Modality
 import javafx.stage.Stage
 
-/**
- * Non-modal RetroAchievements profile window (issue #268).
- *
- * Shows the signed-in user's avatar, display name, softcore + hardcore
- * points, unread-message count, and a link to the web profile using data
- * already copied from the logged-in client. The window is non-modal so
- * the user can keep playing while it's open; clicking the "Refresh" button
- * pulls a fresh account snapshot from the façade without re-authenticating.
- *
- * ## Lifecycle
- *
- * - Construct via [RaProfileWindow], then call [show]. The window caches
- *   the account snapshot it was opened with and refreshes on every
- *   `state` listener fire.
- * - When the user signs out, the window stays open but the placeholder
- *   message appears; the caller should close it explicitly.
- *
- * ## Threading
- *
- * All UI updates hop to the JavaFX Application Thread via
- * [Platform.runLater]. The window's render path runs there; the listener
- * may fire from any thread (the sign-in manager's bridge completes on its
- * poll thread).
- */
 class RaProfileWindow(
     private val manager: RaSignInManager,
 ) {
@@ -61,8 +37,7 @@ class RaProfileWindow(
 
     init {
         stage.title = "RetroAchievements Profile"
-        stage.initModality(Modality.NONE)  // Non-modal — gameplay continues.
-        // A reasonable default size; the user can resize freely.
+        stage.initModality(Modality.NONE)
         stage.width = 360.0
         stage.height = 320.0
 
@@ -117,12 +92,7 @@ class RaProfileWindow(
                     style = "-fx-text-fill: #808080;"
                 },
                 webProfileLink.apply {
-                    // Style as a hyperlink without depending on Hyperlink
-                    // (we don't want a clickable browser-launch affordance
-                    // that could leak tokens via URL parameters).
                     style = "-fx-text-fill: #2050d0; -fx-underline: true;"
-                    // The text shows just the username's profile page — the
-                    // URL itself is built without any token-bearing query.
                     text = "https://retroachievements.org/user/${Redactor.redactMessage("")}"
                 },
             )
@@ -143,13 +113,9 @@ class RaProfileWindow(
         stage.scene = Scene(root)
     }
 
-    /** Show the window. Idempotent — a second call focuses the existing window. */
     fun show() {
         if (!stage.isShowing) {
             stage.show()
-            // Subscribe to state changes AFTER show so the window's initial
-            // render uses the current state (not a stale snapshot from a
-            // listener that fires before the scene graph is ready).
             token = manager.addListener { state -> render(state) }
             render(manager.state)
         } else {
@@ -158,8 +124,6 @@ class RaProfileWindow(
     }
 
     private fun render(state: RaSignInState) {
-        // Always hop to the JavaFX thread — the listener may fire from
-        // the bridge's poll thread.
         Platform.runLater {
             when (state) {
                 is RaSignInState.SignedIn -> renderSignedIn(state.account)
@@ -182,16 +146,10 @@ class RaProfileWindow(
         unreadLabel.text = account.unreadMessages.toString()
         webProfileLink.text = "https://retroachievements.org/user/${Redactor.redactMessage(account.username)}"
 
-        // Avatar load: Image(url) opens a background fetch on the JavaFX
-        // Application Thread. We redacted the URL's query parameters via
-        // the standard Image constructor — there's nothing sensitive to
-        // strip here (avatar URLs from RA don't carry auth params).
         if (account.avatarUrl.isNotEmpty()) {
             try {
                 avatarView.image = Image(account.avatarUrl, 64.0, 64.0, true, true, true)
             } catch (e: Exception) {
-                // Silent fallback — the placeholder icon is acceptable
-                // when the avatar fetch fails.
             }
         }
     }
@@ -209,10 +167,6 @@ class RaProfileWindow(
         placeholderLabel.isManaged = true
     }
 
-    /**
-     * Tear down the listener so a late state update doesn't reach a closed
-     * window. Idempotent — safe to call before show().
-     */
     fun dispose() {
         token?.let { manager.removeListener(it) }
         token = null

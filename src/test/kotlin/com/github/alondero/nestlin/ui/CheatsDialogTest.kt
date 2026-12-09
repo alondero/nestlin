@@ -6,7 +6,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/** Decoded labels can be checked without starting the JavaFX toolkit. */
 class CheatsDialogTest {
     @Test
     fun `raw labels pad addresses and unsigned bytes`() {

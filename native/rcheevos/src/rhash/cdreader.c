@@ -12,19 +12,11 @@ static int cdreader_get_sector(uint8_t header[16])
   int seconds = (header[13] >> 4) * 10 + (header[13] & 0x0F);
   int frames = (header[14] >> 4) * 10 + (header[14] & 0x0F);
 
-  /* convert the MSF value to a sector index, and subtract 150 (2 seconds) per:
-   *   For data and mixed mode media (those conforming to ISO/IEC 10149), logical block address
-   *   zero shall be assigned to the block at MSF address 00/02/00 */
   return ((minutes * 60) + seconds) * 75 + frames - 150;
 }
 
 static void cdreader_determine_sector_size(rc_hash_cdrom_track_t* cdrom)
 {
-  /* Attempt to determine the sector and header sizes. The CUE file may be lying.
-   * Look for the sync pattern using each of the supported sector sizes.
-   * Then check for the presence of "CD001", which is gauranteed to be in either the
-   * boot record or primary volume descriptor, one of which is always at sector 16.
-   */
   const uint8_t sync_pattern[] = {
     0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00
   };
@@ -115,19 +107,16 @@ static void* cdreader_open_bin_track(const char* path, uint32_t track, const rc_
 
     if ((size % 2352) == 0)
     {
-      /* raw tracks use all 2352 bytes and have a 24 byte header */
       cdrom->sector_size = 2352;
       cdrom->sector_header_size = 24;
     }
     else if ((size % 2048) == 0)
     {
-      /* cooked tracks eliminate all header/footer data */
       cdrom->sector_size = 2048;
       cdrom->sector_header_size = 0;
     }
     else if ((size % 2336) == 0)
     {
-      /* MODE 2 format without 16-byte sync data */
       cdrom->sector_size = 2336;
       cdrom->sector_header_size = 8;
     }
@@ -152,27 +141,10 @@ static int cdreader_open_bin(rc_hash_cdrom_track_t* cdrom, const char* path, con
   if (!cdrom->file_handle)
     return 0;
 
-  /* determine sector size */
   cdreader_determine_sector_size(cdrom);
 
-  /* could not determine, which means we'll probably have more issues later
-   * but use the CUE provided information anyway
-   */
   if (cdrom->sector_size == 0)
   {
-    /* All of these modes have 2048 byte payloads. In MODE1/2352 and MODE2/2352
-     * modes, the mode can actually be specified per sector to change the payload
-     * size, but that reduces the ability to recover from errors when the disc
-     * is damaged, so it's seldomly used, and when it is, it's mostly for audio
-     * or video data where a blip or two probably won't be noticed by the user.
-     * So, while we techincally support all of the following modes, we only do
-     * so with 2048 byte payloads.
-     * http://totalsonicmastering.com/cuesheetsyntax.htm
-     * MODE1/2048 ? CDROM Mode1 Data (cooked) [no header, no footer]
-     * MODE1/2352 ? CDROM Mode1 Data (raw)    [16 byte header, 288 byte footer]
-     * MODE2/2336 ? CDROM-XA Mode2 Data       [8 byte header, 280 byte footer]
-     * MODE2/2352 ? CDROM-XA Mode2 Data       [24 byte header, 280 byte footer]
-     */
     if (memcmp(mode, "MODE2/2352", 10) == 0)
     {
       cdrom->sector_size = 2352;
@@ -197,7 +169,7 @@ static int cdreader_open_bin(rc_hash_cdrom_track_t* cdrom, const char* path, con
     {
       cdrom->sector_size = 2352;
       cdrom->sector_header_size = 0;
-      cdrom->raw_data_size = 2352; /* no header or footer data on audio tracks */
+      cdrom->raw_data_size = 2352;
     }
   }
 
@@ -312,7 +284,6 @@ static void* cdreader_open_cue_track(const char* path, uint32_t track, const rc_
         while (*ptr == ' ')
           ++ptr;
 
-        /* convert mm:ss:ff to sector count */
         sscanf_s(ptr, "%d:%d:%d", &m, &s, &f);
         sector_offset = ((m * 60) + s) * 75 + f;
 
@@ -325,7 +296,6 @@ static void* cdreader_open_cue_track(const char* path, uint32_t track, const rc_
             current_track.file_track_offset += previous_track.sector_count * previous_track.sector_size;
           }
 
-          /* if looking for the largest data track, determine previous track size */
           if (track == RC_HASH_CDTRACK_LARGEST && previous_track.sector_count > largest_track.sector_count &&
               previous_track.is_data)
           {
@@ -343,7 +313,6 @@ static void* cdreader_open_cue_track(const char* path, uint32_t track, const rc_
               ++scan;
             *scan = '\0';
 
-            /* it's undesirable to truncate offset to 32-bits, but %lld isn't defined in c89. */
             rc_hash_iterator_verbose_formatted(iterator, "Found %s track %d (first sector %d, sector size %d, %d pregap sectors)",
                      current_track.mode, current_track.id, current_track.first_sector, current_track.sector_size, current_track.pregap_sectors);
           }
@@ -393,7 +362,6 @@ static void* cdreader_open_cue_track(const char* path, uint32_t track, const rc_
         }
         else
         {
-          /* assume AUDIO */
           current_track.sector_size = 2352;
         }
       }
@@ -410,7 +378,6 @@ static void* cdreader_open_cue_track(const char* path, uint32_t track, const rc_
             previous_track.sector_count = file_sector_count - previous_track.first_sector;
           }
 
-          /* if looking for the largest data track, check to see if this one is larger */
           if (track == RC_HASH_CDTRACK_LARGEST && previous_track.is_data &&
               previous_track.sector_count > largest_track.sector_count)
           {
@@ -514,7 +481,6 @@ static void* cdreader_open_cue_track(const char* path, uint32_t track, const rc_
     cdrom->track_id = current_track.id;
 #endif
 
-    /* verify existance of bin file */
     bin_filename = cdreader_get_bin_path(path, current_track.filename, iterator);
     if (bin_filename)
     {
@@ -593,22 +559,17 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
 
     ptr = buffer;
 
-    /* the first line contains the number of tracks, so we can get the last track index from it */
     if (track == RC_HASH_CDTRACK_LAST)
       track = atoi(ptr);
 
-    /* first line contains the number of tracks and will be skipped */
     while (ptr < end)
     {
-      /* skip until next newline */
       while (*ptr != '\n' && ptr < end)
         ++ptr;
 
-      /* skip newlines */
       while ((*ptr == '\n' || *ptr == '\r') && ptr < end)
         ++ptr;
 
-      /* line format: [trackid] [lba] [type] [sectorsize] [file] [?] */
       while (isspace((unsigned char)*ptr))
         ++ptr;
 
@@ -650,7 +611,7 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
 
       if (*ptr == '\"')
       {
-        ptr2 = ++ptr; /* ignore leading quote */
+        ptr2 = ++ptr;
         while (*ptr != '\"')
         {
           ++ptr;
@@ -666,7 +627,7 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
         }
 
         num_read = ptr - ptr2;
-        ++ptr; /* ignore trailing quote */
+        ++ptr;
       }
       else
       {
@@ -733,8 +694,6 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
 
   cdrom->file_reader = &iterator->callbacks.filereader;
 
-  /* if we were tracking the largest track, make it the current track.
-   * otherwise, current_track will be the requested track, or last track. */
   if (largest_track != 0 && largest_track != current_track)
   {
     current_track = largest_track;
@@ -743,7 +702,6 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
     lba = largest_track_lba;
   }
 
-  /* open the bin file for the track - construct mode parameter from sector_size */
   ptr = &mode[6];
   ptr2 = sector_size;
   while (*ptr2 && *ptr2 != '\"')
@@ -776,7 +734,6 @@ static void* cdreader_open_gdi_track(const char* path, uint32_t track, const rc_
 
 static void* cdreader_open_track_iterator(const char* path, uint32_t track, const rc_hash_iterator_t* iterator)
 {
-  /* backwards compatibility - 0 used to mean largest */
   if (track == 0)
     track = RC_HASH_CDTRACK_LARGEST;
 

@@ -9,11 +9,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
-/**
- * The whole sign-in stack — real native façade + rcheevos, real
- * [RaHttpBridge], real [RaSignInManager] — with only the network replaced
- * by [FakeRaHttpTransport]. Tagged `nativeRa`; run via `./gradlew testNativeRa`.
- */
 @Tag("nativeRa")
 class RaSignInEndToEndTest {
 

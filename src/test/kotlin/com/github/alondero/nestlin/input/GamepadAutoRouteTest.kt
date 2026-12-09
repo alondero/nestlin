@@ -9,20 +9,8 @@ import net.java.games.input.EventQueue
 import net.java.games.input.Rumbler
 import org.junit.jupiter.api.Test
 
-/**
- * Multi-gamepad auto-routing test (issue: 2-player support).
- *
- * Verifies that [MultiGamepadInput] assigns connected gamepads to Player slots
- * in enumeration order — first gamepad → [Player.ONE], second → [Player.TWO].
- *
- * Uses a [FakeController] that implements JInput's abstract [JInputController]
- * with no-op overrides — none of the polled methods are exercised by
- * `assignGamepads`, so the stub never reaches native code.
- */
 class GamepadAutoRouteTest {
 
-    /** Minimal JInput [JInputController] stub. Controller is an interface, so we
-     *  implement the abstract methods with no-ops. Only [name] and [type] are real. */
     private class FakeController(
         private val controllerName: String,
         private val controllerType: JInputController.Type,
@@ -92,8 +80,6 @@ class GamepadAutoRouteTest {
         assertThat(hub.bindings.getValue(Player.ONE).jinputController?.name, equalTo("pad-A"))
         assertThat(hub.bindings.getValue(Player.TWO).jinputController?.name, equalTo("pad-B"))
 
-        // Detach P1 and re-enumerate — pad-B is filtered (already attached),
-        // pad-A fills the free P1 slot. The route is stable across re-enumerations.
         hub.bindings.getValue(Player.ONE).detachController()
         hub.assignGamepads(listOf(padA, padB))
 

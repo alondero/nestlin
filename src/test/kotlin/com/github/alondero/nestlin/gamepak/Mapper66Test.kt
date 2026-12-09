@@ -6,11 +6,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * Tests for Mapper 66 (GxROM) - 32KB PRG and 8KB CHR bank switching.
- *
- * Games: Super Mario Bros. + Duck Hunt, Dragon Power, Gumshoe
- */
 class Mapper66Test {
 
     private fun buildIne(prg: ByteArray, chr: ByteArray, mapperId: Int = 66): ByteArray {
@@ -28,11 +23,6 @@ class Mapper66Test {
     }
 
     private fun makeStampedPrg(banks32k: Int): ByteArray {
-        // Fill with 0xFF so the GH #236 bus-conflict AND mask is a no-op
-        // (value AND 0xFF == value); only the first and last bytes of each
-        // 32KB bank are overwritten with the stamp so the read assertions
-        // still verify which bank was selected. The dedicated
-        // Mapper66BusConflictTest exercises the mask itself.
         val prg = ByteArray(banks32k * 0x8000) { 0xFF.toByte() }
         for (bank in 0 until banks32k) {
             prg[bank * 0x8000] = bank.toByte()
@@ -68,10 +58,6 @@ class Mapper66Test {
     @Test
     fun `write to $8000 selects PRG and CHR banks`() {
         val m = newMapper66()
-        // xxPP xxCC: PRG bank 1 (bits 4-5), CHR bank 1 (bits 0-1) => 0x11
-        // Write at 0x8010 (offset 0x10) so the bus-conflict AND mask
-        // (GH #236) reads from 0xFF-filled PRG (a no-op) instead of
-        // hitting the bank-0 stamp at 0x8000.
         m.cpuWrite(0x8010, 0x11.toSignedByte())
         assertThat(m.ppuRead(0x0000).toUnsignedInt(), equalTo(1))
         assertThat(m.cpuRead(0x8000).toUnsignedInt(), equalTo(1))
@@ -113,13 +99,11 @@ class Mapper66Test {
 
     @Test
     fun `PRG and CHR bank fields are independent`() {
-        // Writing PRG bits must not disturb the CHR bank and vice-versa —
-        // the original decode aliased them because the fields overlapped.
         val m = newMapper66(prgBanks = 4, chrBanks = 4)
-        m.cpuWrite(0x8010, 0x30.toSignedByte()) // PRG bank 3, CHR bank 0
+        m.cpuWrite(0x8010, 0x30.toSignedByte())
         assertThat(m.cpuRead(0x8000).toUnsignedInt(), equalTo(3))
         assertThat(m.ppuRead(0x0000).toUnsignedInt(), equalTo(0))
-        m.cpuWrite(0x8010, 0x03.toSignedByte()) // PRG bank 0, CHR bank 3
+        m.cpuWrite(0x8010, 0x03.toSignedByte())
         assertThat(m.cpuRead(0x8000).toUnsignedInt(), equalTo(0))
         assertThat(m.ppuRead(0x0000).toUnsignedInt(), equalTo(3))
     }
@@ -127,21 +111,20 @@ class Mapper66Test {
     @Test
     fun `write to $C000 selects bank (upper PRG window)`() {
         val m = newMapper66()
-        m.cpuWrite(0xC000, 0x10.toSignedByte()) // PRG bank 1
+        m.cpuWrite(0xC000, 0x10.toSignedByte())
         assertThat(m.cpuRead(0x8000).toUnsignedInt(), equalTo(1))
     }
 
     @Test
     fun `write to $FFFF selects bank (top of PRG window)`() {
         val m = newMapper66()
-        m.cpuWrite(0xFFFF, 0x10.toSignedByte()) // PRG bank 1
+        m.cpuWrite(0xFFFF, 0x10.toSignedByte())
         assertThat(m.cpuRead(0x8000).toUnsignedInt(), equalTo(1))
     }
 
     @Test
     fun `combined PRG and CHR bank selection`() {
         val m = newMapper66(prgBanks = 4, chrBanks = 4)
-        // PRG bank 1 (bits 4-5), CHR bank 1 (bits 0-1) => 0x11
         m.cpuWrite(0x8010, 0x11.toSignedByte())
         assertThat(m.cpuRead(0x8000).toUnsignedInt(), equalTo(1))
         assertThat(m.ppuRead(0x0000).toUnsignedInt(), equalTo(1))
@@ -150,7 +133,6 @@ class Mapper66Test {
     @Test
     fun `snapshot contains correct banks`() {
         val m = newMapper66()
-        // PRG bank 3 (bits 4-5 = 11), CHR bank 1 (bits 0-1 = 01) => 0x31
         m.cpuWrite(0x8010, 0x31.toSignedByte())
         val snap = m.snapshot()
         assertThat(snap.banks["prg"], equalTo(3))

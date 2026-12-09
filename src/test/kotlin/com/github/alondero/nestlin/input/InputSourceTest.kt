@@ -6,13 +6,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * [InputSource] unit tests (issue #191). The sealed interface is the single named
- * answer to "who feeds the controller", so its variants are individually tiny —
- * but their composition rules (Composite OR-aggregation, Live delegation,
- * FromPendingBuffer's read-through-the-buffer) are the contract the orchestrating
- * [com.github.alondero.nestlin.Controller.inputSource] depends on.
- */
 class InputSourceTest {
 
     @Test
@@ -28,10 +21,8 @@ class InputSourceTest {
         var backingValue = 0
         val source = InputSource.Live { backingValue }
 
-        // Initial snapshot reads the current value.
         assertThat(source.snapshot(), equalTo(0))
 
-        // Mutating the backing field is visible on the next snapshot — no caching.
         backingValue = Button.A.mask
         assertThat(source.snapshot(), equalTo(Button.A.mask))
 
@@ -78,7 +69,6 @@ class InputSourceTest {
             InputSource.FixedBitmap { Button.RIGHT.mask },
         ))
 
-        // A | B | RIGHT — every pressed bit set, no other bits.
         assertThat(source.snapshot(),
             equalTo(Button.A.mask or Button.B.mask or Button.RIGHT.mask))
     }
@@ -93,7 +83,6 @@ class InputSourceTest {
             InputSource.FixedBitmap { Button.A.mask or Button.START.mask },
             InputSource.FixedBitmap { Button.B.mask },
         ))
-        // Two identical composites must produce identical snapshots.
         assertThat(source1.snapshot(), equalTo(source2.snapshot()))
     }
 
@@ -129,8 +118,6 @@ class InputSourceTest {
 
     @Test
     fun `Live provider can capture mutable state via a lambda closure`() {
-        // Pattern used by the Controller's `InputSource.Live { liveButtons }`
-        // indirection. Asserts the lambda-capture pattern works.
         var backing = 0
         val source = InputSource.Live { backing }
 

@@ -13,11 +13,9 @@ class ControllerBindingsTest {
     fun `defaults match the shipped InputConfig defaults`() {
         val bindings = ControllerBindings.defaults()
 
-        // Default keyboard: Z->A, ENTER->START, etc. (inverted to button-keyed).
         assertThat(bindings.keyFor(Button.A), equalTo("Z"))
         assertThat(bindings.keyFor(Button.START), equalTo("ENTER"))
         assertThat(bindings.keyFor(Button.UP), equalTo("UP"))
-        // Default gamepad: index 0 -> A, 7 -> START.
         assertThat(bindings.padFor(Button.A), equalTo(GamepadBinding.ButtonIndex(0)))
         assertThat(bindings.padFor(Button.START), equalTo(GamepadBinding.ButtonIndex(7)))
     }
@@ -54,8 +52,6 @@ class ControllerBindingsTest {
 
     @Test
     fun `capture binds an analog stick axis to the listening button`() {
-        // GH #182: pressing the left stick up (Y-axis negative) while listening for NES UP
-        // must bind the axis and stop the listening state.
         val bindings = ControllerBindings.defaults()
         bindings.startListening(Button.UP)
 
@@ -68,7 +64,6 @@ class ControllerBindingsTest {
 
     @Test
     fun `capture binds a POV hat direction to the listening button`() {
-        // GH #182: pressing a D-pad hat north while listening for NES UP must bind the POV.
         val bindings = ControllerBindings.defaults()
         bindings.startListening(Button.UP)
 
@@ -87,7 +82,7 @@ class ControllerBindingsTest {
         val bound = bindings.captureKey("Q")
 
         assertThat(bound, absent())
-        assertThat(bindings.keyFor(Button.A), equalTo(before)) // unchanged
+        assertThat(bindings.keyFor(Button.A), equalTo(before))
     }
 
     @Test
@@ -98,25 +93,24 @@ class ControllerBindingsTest {
         bindings.cancel()
 
         assertThat(bindings.listeningFor, absent())
-        // A keeps its default; a subsequent press is ignored.
         assertThat(bindings.captureKey("M"), absent())
         assertThat(bindings.keyFor(Button.A), equalTo("Z"))
     }
 
     @Test
     fun `binding an already-used key steals it from the previous button`() {
-        val bindings = ControllerBindings.defaults() // Z -> A by default
+        val bindings = ControllerBindings.defaults()
         bindings.startListening(Button.B)
 
-        bindings.captureKey("Z") // steal Z from A and give it to B
+        bindings.captureKey("Z")
 
         assertThat(bindings.keyFor(Button.B), equalTo("Z"))
-        assertThat(bindings.keyFor(Button.A), absent()) // A no longer owns Z
+        assertThat(bindings.keyFor(Button.A), absent())
     }
 
     @Test
     fun `binding an already-used pad index steals it from the previous button`() {
-        val bindings = ControllerBindings.defaults() // index 0 -> A by default
+        val bindings = ControllerBindings.defaults()
         bindings.startListening(Button.B)
 
         bindings.capture(GamepadBinding.ButtonIndex(0))
@@ -127,8 +121,6 @@ class ControllerBindingsTest {
 
     @Test
     fun `binding an axis steals it from any other button that owned it`() {
-        // Mirror the steal semantics across gamepad input kinds: an axis is bound to one
-        // NES button, so handing it to B should clear any prior owner.
         val bindings = ControllerBindings.defaults()
         bindings.startListening(Button.UP)
         bindings.capture(GamepadBinding.Axis("y", AxisDirection.NEGATIVE))
@@ -157,16 +149,16 @@ class ControllerBindingsTest {
     fun `round-trips through InputConfig preserving keyboard and gamepad`() {
         val original = ControllerBindings.defaults()
         original.startListening(Button.A)
-        original.captureKey("K") // remap A to K
+        original.captureKey("K")
         original.startListening(Button.B)
-        original.capture(GamepadBinding.ButtonIndex(3)) // remap B's pad button to index 3
+        original.capture(GamepadBinding.ButtonIndex(3))
 
         val config = original.toInputConfig(InputConfig())
         val reloaded = ControllerBindings.fromInputConfig(config)
 
         assertThat(reloaded.keyFor(Button.A), equalTo("K"))
         assertThat(reloaded.padFor(Button.B), equalTo(GamepadBinding.ButtonIndex(3)))
-        assertThat(reloaded.keyFor(Button.START), equalTo("ENTER")) // untouched default survives
+        assertThat(reloaded.keyFor(Button.START), equalTo("ENTER"))
     }
 
     @Test
@@ -213,10 +205,8 @@ class ControllerBindingsTest {
 
         val result = original.toInputConfig(InputConfig())
 
-        // One unified bindings map: axis and POV share storageKey shape with button indices.
         assertThat(result.gamepad.bindings["axis:y:neg"], equalTo("UP"))
         assertThat(result.gamepad.bindings["pov:pov:w"], equalTo("LEFT"))
-        // Unrelated defaults survive (standard Xbox button 0 still maps to NES A).
         assertThat(result.gamepad.bindings["btn:0"], equalTo("A"))
     }
 
@@ -229,7 +219,6 @@ class ControllerBindingsTest {
         val bindings = ControllerBindings.fromInputConfig(config)
 
         assertThat(bindings.keyFor(Button.A), equalTo("Z"))
-        // "NONSENSE" is not a real Button, so no binding leaks in.
         assertThat(bindings.keyFor(Button.B), absent())
     }
 
@@ -244,7 +233,6 @@ class ControllerBindingsTest {
 
         val bindings = ControllerBindings.fromInputConfig(config, Player.TWO)
 
-        // Player 2's NUMPAD0 binding to B comes through; player 1's Z binding doesn't.
         assertThat(bindings.keyFor(Button.B), equalTo("NUMPAD0"))
         assertThat(bindings.keyFor(Button.A), absent())
     }
@@ -254,12 +242,10 @@ class ControllerBindingsTest {
         val config = InputConfig()
         val bindings = ControllerBindings.fromInputConfig(config, Player.TWO)
 
-        // Capture the binding for B (must call startListening first), then save.
         bindings.startListening(Button.B)
         bindings.captureKey("NUMPAD0")
         val result = bindings.toInputConfig(config, Player.TWO)
 
-        // P2's map has the new key for B; P1's map is untouched.
         assertThat(result.keyboard.player2["NUMPAD0"], equalTo("B"))
         assertThat(result.keyboard.player1, equalTo(config.keyboard.player1))
     }

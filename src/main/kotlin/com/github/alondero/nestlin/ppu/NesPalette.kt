@@ -1,11 +1,5 @@
 package com.github.alondero.nestlin.ppu
 
-/**
- * The NES has a fixed 64-color palette in hardware.
- * Each color is represented as a 24-bit RGB value.
- *
- * Reference: https://www.nesdev.org/wiki/PPU_palettes
- */
 object NesPalette {
     private val colors = intArrayOf(
         0x666666, 0x002A88, 0x1412A7, 0x3B00A4, 0x5C007E, 0x6E0040, 0x6C0600, 0x561D00,
@@ -18,19 +12,8 @@ object NesPalette {
         0xE4E594, 0xCFEF96, 0xBDF4AB, 0xB3F3CC, 0xB5EBF2, 0xB8B8B8, 0x000000, 0x000000
     )
 
-    /**
-     * Attenuation applied to the two NON-emphasized channels per set emphasis bit —
-     * the standard emulator approximation of the PPU's analog de-emphasis circuit
-     * (the emphasized channel itself is left at full level).
-     */
     private const val EMPHASIS_ATTENUATION = 0.746
 
-    /**
-     * Precomputed [emphasis 0-7][palette index 0-63] → RGB. Emphasis bit 0 = red,
-     * bit 1 = green, bit 2 = blue (NTSC layout — the PAL red/green swap is the
-     * caller's job, see `Ppu.emphasisBits`). Table lookup keeps the per-pixel cost
-     * at one array index instead of per-pixel floating point.
-     */
     private val emphasisTable = Array(8) { emphasis ->
         IntArray(64) { index ->
             val rgb = colors[index]
@@ -46,12 +29,7 @@ object NesPalette {
         }
     }
 
-    /**
-     * Get RGB color for a given NES palette index (0-63).
-     * Index is masked to 6 bits to handle mirroring.
-     */
     fun getRgb(index: Int): Int = colors[index and 0x3F]
 
-    /** RGB for [index] under the given 3-bit colour-emphasis field (PPUMASK bits 5-7). */
     fun getRgb(index: Int, emphasis: Int): Int = emphasisTable[emphasis and 0x7][index and 0x3F]
 }

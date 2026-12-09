@@ -60,4 +60,4 @@ The full policy and test-lane commands are in [`TESTING_STRATEGY.md`](TESTING_ST
 
 ## Durable decisions
 
-Use an ADR for an ownership or interface decision that affects multiple subsystems. Existing examples include memory-editor refresh, CHR memory ownership, and interrupt-controller boundaries in [`docs/adr/`](adr/).
+Use an ADR for an ownership or interface decision that affects multiple subsystems. Existing examples include memory-editor refresh, CHR memory ownership, interrupt-controller boundaries, grouped emulator hardware decisions, and the comment-free source policy in [`docs/adr/`](adr/).

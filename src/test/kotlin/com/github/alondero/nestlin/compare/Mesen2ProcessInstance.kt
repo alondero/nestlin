@@ -9,44 +9,6 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-/**
- * One long-running Mesen2 subprocess per ROM, used by [Mesen2Session].
- *
- * Wraps a `Mesen.exe --testRunner --doNotSaveSettings <server.lua> <rom>`
- * process whose Lua script polls a command file on every `endFrame`,
- * writes the requested capture (state JSON or PNG) to disk, and signals
- * completion via a `done` marker. The Kotlin side writes the command via
- * an atomic-rename mailbox and polls the marker.
- *
- * ## Why always RESET between captures
- *
- * The Lua frame counter keeps ticking across captures. A naive
- * "runToFrame(N)" semantics breaks if a previous capture already passed
- * frame N — the capture would never fire. The Plan agent (issue #61)
- * caught this: Klax's three sequential tests ask for frames 30, 60, 240
- * in test-method order, and the process is still running between them.
- * Sending `RESET` before each `RUNTO` gives identical semantics to
- * today's per-test-process model (a fresh boot). `emu.reset()` is
- * sub-millisecond — the cost is negligible compared to the avoided
- * process spawn.
- *
- * ## Sequence-numbered done markers
- *
- * `done.txt` is written by Lua and read by Kotlin. Without a sequence
- * number, a slow capture followed by a fast one could hand back stale
- * results (Kotlin reads the OLD done.txt before the new one lands). Every
- * command embeds a monotonic sequence number; Lua echoes it in the done
- * marker; Kotlin only accepts matches. The [nextSeq] counter is per
- * instance — different `Mesen2ProcessInstance`s have independent streams.
- *
- * ## Concurrency
- *
- * JUnit 5's default is sequential test execution, so the [lock] is mostly
- * defensive. But the API is `@ThreadSafe`-shaped — a parallel test runner
- * that calls [runToAndCaptureState] on the same instance must serialize
- * via [lock]. [ConcurrentHashMap.computeIfAbsent] in [Mesen2Session.forRom]
- * already handles the lookup race.
- */
 class Mesen2ProcessInstance internal constructor(
     private val rom: Path
 ) {
@@ -54,16 +16,8 @@ class Mesen2ProcessInstance internal constructor(
     private val cmdFile: Path = sessionDir.resolve("cmd.txt")
     private val cmdTmpFile: Path = sessionDir.resolve("cmd.txt.tmp")
     private val doneFile: Path = sessionDir.resolve("done.txt")
-    // Mesen2's stderr (Lua parse/runtime errors) is redirected here so a hung
-    // boot can surface the actual cause in the exception, not just a timeout
-    // message pointing nowhere (issue #214 fix 5).
     private val stderrFile: Path = sessionDir.resolve("mesen_stderr.log")
 
-    // Mesen2 names its per-script data folder <mesen_dir>/LuaScriptData/<script_basename>/,
-    // where <script_basename> is the Lua file's name without extension. Both the
-    // script filename and this dir are parameterised by ROM basename so two
-    // concurrent instances for different ROMs never clobber each other's
-    // state.json (issue #214 fix 2).
     private val scriptBaseName: String = scriptBaseName(rom)
     private val scriptFileName: String = "$scriptBaseName.lua"
     private val scriptDataDir: Path = Mesen2Session.mesen2Path().parent
@@ -88,22 +42,13 @@ class Mesen2ProcessInstance internal constructor(
             absoluteRom.toString()
         ).apply {
             directory(mesen.parent.toFile())
-            // Capture stderr to a file (not INHERIT) so waitForMarker can quote
-            // the last few lines — a Lua parse error would otherwise vanish into
-            // the console and leave only a bare timeout message (issue #214 fix 5).
             redirectError(ProcessBuilder.Redirect.to(stderrFile.toFile()))
             redirectOutput(ProcessBuilder.Redirect.INHERIT)
         }.start()
 
-        // Block until Lua signals READY (or 10s timeout).
         waitForMarker(expectedSeq = -1L, expectedPrefix = "READY", timeoutMs = 10_000)
     }
 
-    /**
-     * Run the ROM to [frame], capture CPU+PPU+memory state as JSON, parse
-     * to an [EmulatorStateSnapshot], and return it. Each call resets the
-     * NES state first (see class KDoc).
-     */
     fun runToAndCaptureState(frame: Int): EmulatorStateSnapshot = lock.withLock {
         ensureOpen()
         val seq = nextSeq.getAndIncrement()
@@ -113,20 +58,12 @@ class Mesen2ProcessInstance internal constructor(
         Mesen2StateJsonParser.parseMesen2State(json, rom.fileName.toString(), frame)
     }
 
-    /**
-     * Run the ROM to [frame], capture a PNG screenshot via
-     * `emu.takeScreenshot()`, copy it to [outPath]. Creates the parent
-     * directory tree as needed.
-     */
     fun runToAndCaptureScreenshot(frame: Int, outPath: Path) = lock.withLock {
         ensureOpen()
         val seq = nextSeq.getAndIncrement()
         val absoluteOut = outPath.toAbsolutePath()
         sendCommand("RUNTO $seq $frame SHOT $absoluteOut")
         waitForMarker(seq, expectedPrefix = "DONE", timeoutMs = 30_000)
-        // The Lua server writes the PNG directly to outPath (passed via the
-        // SHOT command), so the screenshot lives at outPath, not in the
-        // session's script-data folder.
         if (!Files.exists(absoluteOut)) {
             throw Mesen2ScreenshotException(
                 "Mesen2 screenshot not found at $absoluteOut. " +
@@ -135,24 +72,8 @@ class Mesen2ProcessInstance internal constructor(
         }
     }
 
-    /**
-     * True while the underlying process is still running and [close] has not
-     * been called. [Mesen2Session.forRom] uses this to evict a dead instance
-     * from the pool and boot a fresh one, restoring the self-healing behaviour
-     * of the old per-capture-boot model (issue #214 fix 1).
-     */
     fun isAlive(): Boolean = !closed && process.isAlive
 
-    /**
-     * Shut the instance down. Idempotent.
-     *
-     * When [force] is true (the JVM-shutdown-hook path) the process is killed
-     * immediately with no graceful QUIT — a dozen sessions each waiting on a
-     * QUIT round-trip would blow the shutdown-hook budget and Gradle would
-     * force-terminate the hook anyway (issue #214 fix 6). Explicit `@AfterAll`
-     * callers leave [force] false to give Lua a chance to `emu.stop` cleanly;
-     * the graceful wait is capped at 2s and falls back to a forcible kill.
-     */
     fun close(force: Boolean = false) {
         lock.withLock {
             if (closed) return
@@ -182,14 +103,6 @@ class Mesen2ProcessInstance internal constructor(
     }
 
     private fun sendCommand(cmd: String) {
-        // Atomic-rename mailbox: write tmp then move into place. On NTFS this
-        // is a single MoveFileEx with REPLACE_EXISTING + WRITE_THROUGH.
-        // Lua reads cmd.txt once per endFrame, removes it after consume.
-        //
-        // Fall back to non-atomic move if the tmp and cmd files are on
-        // different volumes (e.g. TMPDIR=/tmp tmpfs vs project on local disk
-        // in some CI runners). AtomicMoveNotSupportedException would otherwise
-        // leak cmdTmpFile for the rest of the session.
         Files.writeString(cmdTmpFile, cmd)
         try {
             Files.move(cmdTmpFile, cmdFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -232,13 +145,6 @@ class Mesen2ProcessInstance internal constructor(
         )
     }
 
-    /**
-     * The last few lines of Mesen2's stderr, formatted for appending to an
-     * exception message. Empty string when stderr is empty or unreadable — a
-     * Lua *parse* error lands here (Mesen2 prints it and exits), which is
-     * exactly the case a bare "timed out waiting for READY" hid before
-     * (issue #214 fix 5).
-     */
     private fun stderrTailSuffix(maxLines: Int = 8): String {
         val lines = runCatching { Files.readAllLines(stderrFile) }.getOrDefault(emptyList())
             .filter { it.isNotBlank() }
@@ -253,19 +159,6 @@ class Mesen2ProcessInstance internal constructor(
         return seen == "$expectedPrefix $expectedSeq OK" || seen.startsWith("$expectedPrefix $expectedSeq ERR ")
     }
 
-    /**
-     * The Lua server script. Long-running: polls cmd.txt every endFrame,
-     * writes results to emu.getScriptDataFolder() (= scriptDataDir).
-     *
-     * Mesen2 v2.1.1's Lua quirks (verified 2026-06-30 via bisect):
-     *  - Single-backslash escape sequences in strings (`\U`, `\A`, `\L`,
-     *    `\T`, `\s`) cause fatal parse errors. Use forward slashes.
-     *  - Single-line `local function name(params) body end` with `if/then/else`
-     *    on the same line is rejected. Use multi-line forms.
-     *  - The end-of-frame logic is inlined directly into the onEndFrame
-     *    callback — forward-declared globals that an earlier local function
-     *    tries to call appear to confuse the parser.
-     */
     private fun serverScript(): String {
         val absCmd = cmdFile.toAbsolutePath().toString().replace("\\", "/")
         val absDone = doneFile.toAbsolutePath().toString().replace("\\", "/")
@@ -471,13 +364,6 @@ writeMarker("READY")
     }
 
     companion object {
-        /**
-         * Derive the Lua script basename (and thus Mesen2's per-script
-         * `LuaScriptData/<basename>/` folder) from the ROM path. Two concurrent
-         * instances for different ROMs must land in different folders or they
-         * clobber each other's `state.json` (issue #214 fix 2). Non-alphanumeric
-         * characters are collapsed to `_` so the basename is filesystem-safe.
-         */
         internal fun scriptBaseName(rom: Path): String =
             "session_server_" + rom.fileName.toString().replace(Regex("[^a-zA-Z0-9]"), "_")
     }

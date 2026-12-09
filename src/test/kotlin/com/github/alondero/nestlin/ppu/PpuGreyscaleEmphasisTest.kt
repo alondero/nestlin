@@ -6,20 +6,9 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * PPUMASK bit 0 (greyscale) and bits 5-7 (colour emphasis) were decoded by [Mask]
- * but never applied to output pixels. Greyscale masks the palette index to the
- * grey column ($00/$10/$20/$30); each emphasis bit attenuates the OTHER two
- * colour channels (the standard emulator approximation of the PPU's analog
- * de-emphasis).
- *
- * Both tests drive the forced-blank backdrop path (rendering disabled) because it
- * is the simplest pixel-producing path and shares the same colour-resolution code
- * as the rendering path.
- */
 class PpuGreyscaleEmphasisTest {
 
-    private val backdropIndex = 0x21 // a saturated blue — distinct from its grey column ($20)
+    private val backdropIndex = 0x21
 
     private fun runOneFrame(ppu: Ppu): Frame {
         var captured: Frame? = null
@@ -36,11 +25,10 @@ class PpuGreyscaleEmphasisTest {
         val memory = Memory()
         val ppu = Ppu(memory)
         memory.ppuAddressedMemory.ppuInternalMemory[0x3F00] = backdropIndex.toByte()
-        memory.ppuAddressedMemory.mask.register = 0b0000_0001.toByte() // greyscale, rendering off
+        memory.ppuAddressedMemory.mask.register = 0b0000_0001.toByte()
 
         val frame = runOneFrame(ppu)
 
-        // $21 & $30 = $20 — the greyscale column entry for that row.
         assertThat(frame.scanlines[120][128], equalTo(NesPalette.getRgb(0x20)))
     }
 
@@ -49,7 +37,7 @@ class PpuGreyscaleEmphasisTest {
         val memory = Memory()
         val ppu = Ppu(memory)
         memory.ppuAddressedMemory.ppuInternalMemory[0x3F00] = backdropIndex.toByte()
-        memory.ppuAddressedMemory.mask.register = 0b0010_0000.toByte() // red emphasis, rendering off
+        memory.ppuAddressedMemory.mask.register = 0b0010_0000.toByte()
 
         val frame = runOneFrame(ppu)
         val pixel = frame.scanlines[120][128]
@@ -84,7 +72,7 @@ class PpuGreyscaleEmphasisTest {
         val memory = Memory()
         val ppu = Ppu(memory)
         memory.ppuAddressedMemory.ppuInternalMemory[0x3F00] = backdropIndex.toByte()
-        memory.ppuAddressedMemory.mask.register = 0b0100_0000.toByte() // green emphasis, rendering off
+        memory.ppuAddressedMemory.mask.register = 0b0100_0000.toByte()
 
         val frame = runOneFrame(ppu)
         val pixel = frame.scanlines[120][128]
@@ -107,7 +95,7 @@ class PpuGreyscaleEmphasisTest {
         val memory = Memory()
         val ppu = Ppu(memory)
         memory.ppuAddressedMemory.ppuInternalMemory[0x3F00] = backdropIndex.toByte()
-        memory.ppuAddressedMemory.mask.register = 0b1000_0000.toByte() // blue emphasis, rendering off
+        memory.ppuAddressedMemory.mask.register = 0b1000_0000.toByte()
 
         val frame = runOneFrame(ppu)
         val pixel = frame.scanlines[120][128]
@@ -130,7 +118,7 @@ class PpuGreyscaleEmphasisTest {
         val memory = Memory()
         val ppu = Ppu(memory)
         memory.ppuAddressedMemory.ppuInternalMemory[0x3F00] = backdropIndex.toByte()
-        memory.ppuAddressedMemory.mask.register = 0b1110_0000.toByte() // red+green+blue emphasis
+        memory.ppuAddressedMemory.mask.register = 0b1110_0000.toByte()
 
         val frame = runOneFrame(ppu)
         val pixel = frame.scanlines[120][128]

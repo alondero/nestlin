@@ -1,20 +1,5 @@
--- interrupt-counter.lua — count NMI and IRQ fires per frame.
--- The instrument that cracked the Gimmick boot hang (NMI fired once total vs once
--- per frame) and the Klax RAMBO-1 double-IRQ (2/frame vs Mesen's 1/frame).
--- Compare its output against Nestlin's Cpu.nmiCount/irqCount diagnostics or the
--- DivergenceLocalizer's per-frame counts.
---
--- Verified against installed Mesen2 v2.1.1: emu.eventType.irq fires for mapper IRQs
--- and is reliable for COUNTING. Do not call emu.getState() inside the nmi/irq
--- callbacks expecting .ppu/.cart — those fields are nil there; frame attribution
--- uses our own endFrame counter.
---
--- Output: <MesenDir>/LuaScriptData/interrupt-counter/interrupts.txt
--- one line per frame: "frame=N nmi=X irq=Y" (only frames with activity, plus a summary).
 
--- ==== CONFIG ====
 local TARGET_FRAME = 600
--- ================
 
 local frame = 0
 local nmiThisFrame, irqThisFrame = 0, 0

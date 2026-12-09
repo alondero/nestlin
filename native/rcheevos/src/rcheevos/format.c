@@ -110,7 +110,6 @@ static int rc_format_value_minutes(char* buffer, size_t size, uint32_t minutes) 
 static int rc_format_value_seconds(char* buffer, size_t size, uint32_t seconds) {
   uint32_t hours, minutes;
 
-  /* apply modulus math to split the seconds into hours/minutes/seconds */
   minutes = seconds / 60;
   seconds -= minutes * 60;
   if (minutes < 60) {
@@ -126,7 +125,6 @@ static int rc_format_value_centiseconds(char* buffer, size_t size, uint32_t cent
   uint32_t seconds;
   int chars, chars2;
 
-  /* modulus off the centiseconds */
   seconds = centiseconds / 100;
   centiseconds -= seconds * 100;
 
@@ -168,29 +166,23 @@ static int rc_format_insert_commas(int chars, char* buffer, size_t size)
   if (chars == 0)
     return 0;
 
-  /* ignore leading negative sign */
   if (*src == '-')
     src++;
 
-  /* determine how many digits are present in the leading number */
   ptr = src;
   while (ptr < dst && isdigit((int)*ptr))
     ++ptr;
 
-  /* determine how many commas are needed */
   to_insert = (int)((ptr - src - 1) / 3);
-  if (to_insert == 0) /* no commas needed */
+  if (to_insert == 0)
     return chars;
 
-  /* if there's not enough room to insert the commas, leave string as-is, but return wanted space */
   chars += to_insert;
   if (chars >= (int)size)
     return chars;
 
-  /* move the trailing part of the string */
   memmove(ptr + to_insert, ptr, dst - ptr + 1);
 
-  /* shift blocks of three digits at a time, inserting commas in front of them */
   src = ptr - 1;
   dst = src + to_insert;
   while (to_insert > 0) {
@@ -219,7 +211,6 @@ int rc_format_typed_value(char* buffer, size_t size, const rc_typed_value_t* val
       break;
 
     case RC_FORMAT_FRAMES:
-      /* 60 frames per second = 100 centiseconds / 60 frames; multiply frames by 100 / 60 */
       rc_typed_value_convert(&converted_value, RC_VALUE_TYPE_UNSIGNED);
       chars = rc_format_value_centiseconds(buffer, size, converted_value.value.u32 * 10 / 6);
       break;

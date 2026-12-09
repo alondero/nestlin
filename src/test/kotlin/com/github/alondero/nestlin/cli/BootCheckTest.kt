@@ -8,14 +8,8 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
 
-/**
- * Tests for the oracle-free `bootcheck` verdict. The grading branches are exercised purely
- * (no ROM needed) via [BootCheck.gradeSignals]; one end-to-end case boots the only in-git ROM
- * (nestest.nes) to prove the full load→run→report path works headlessly.
- */
 class BootCheckTest {
 
-    // --- pure grading: every PASS/WARN/FAIL branch, deterministic, no emulator ---
 
     @Test
     fun `FAIL when never rendered and screen is blank`() {
@@ -49,8 +43,6 @@ class BootCheckTest {
 
     @Test
     fun `WARN (not FAIL) when blank but rendering WAS enabled`() {
-        // A blank screen on its own is only a FAIL when rendering also never armed; if the game
-        // armed rendering we down-grade to WARN so a legitimately-dark early frame isn't a hard fail.
         val (grade, _) = BootCheck.gradeSignals(
             renderingEnabledByFrame = 3, maxNonBlankRatio = 0.0,
             distinctPrgStates = 2, distinctChrStates = 1, distinctFramePCs = 20,
@@ -68,7 +60,6 @@ class BootCheckTest {
         assertTrue(reasons.any { it.contains("wedged") })
     }
 
-    // --- CLI parsing ---
 
     @Test
     fun `usage error when no rom given`() {
@@ -83,7 +74,6 @@ class BootCheckTest {
         assertEquals(BootCheck.EXIT_USAGE, BootCheckCli.main(listOf("x.nes", "--frames", "lots"), out))
     }
 
-    // --- end-to-end on the only in-git ROM ---
 
     @Test
     fun `boots nestest end-to-end and reports a verdict`() {
@@ -93,9 +83,6 @@ class BootCheckTest {
         val out = StringBuilder()
         val verdict = BootCheck.run(BootCheck.Options(rom, frames = 30), out)
 
-        // We don't assert PASS — nestest runs in CPU-automation mode and never enables rendering,
-        // so it legitimately grades FAIL/WARN. What we prove is the headless path itself works:
-        // a mapper loaded, nothing threw, frames ran, and the greppable verdict block is emitted.
         assertTrue(verdict.loaded, "expected a mapper to load for nestest")
         assertFalse(verdict.threw, "nestest should not throw: ${verdict.threwMessage}")
         assertEquals("Mapper0", verdict.mapperName)

@@ -8,14 +8,12 @@
 
 #undef DEBUG_BUFFERS
 
-/* --- rc_buffer --- */
 
 void rc_buffer_init(rc_buffer_t* buffer)
 {
   buffer->chunk.write = buffer->chunk.start = &buffer->data[0];
   buffer->chunk.end = &buffer->data[sizeof(buffer->data)];
   buffer->chunk.next = NULL;
-  /* leave buffer->data uninitialized */
 }
 
 void rc_buffer_destroy(rc_buffer_t* buffer)
@@ -27,10 +25,8 @@ void rc_buffer_destroy(rc_buffer_t* buffer)
   int total = 0;
 #endif
 
-  /* first chunk is not allocated. skip it. */
   chunk = buffer->chunk.next;
 
-  /* deallocate any additional buffers */
   while (chunk)
   {
     rc_buffer_chunk_t* next = chunk->next;
@@ -64,9 +60,6 @@ uint8_t* rc_buffer_reserve(rc_buffer_t* buffer, size_t amount)
 
     if (!chunk->next)
     {
-      /* allocate a chunk of memory that is a multiple of 256-bytes. the first 32 bytes will be associated
-       * to the chunk header, and the remaining will be used for data.
-       */
       const size_t chunk_header_size = sizeof(rc_buffer_chunk_t);
       const size_t alloc_size = (chunk_header_size + amount + 0xFF) & ~0xFF;
       chunk->next = (rc_buffer_chunk_t*)malloc(alloc_size);
@@ -130,7 +123,6 @@ char* rc_buffer_strcpy(rc_buffer_t* buffer, const char* src)
   return rc_buffer_strncpy(buffer, src, strlen(src));
 }
 
-/* --- other --- */
 
 void rc_format_md5(char checksum[33], const uint8_t digest[16])
 {
@@ -146,7 +138,7 @@ uint32_t rc_djb2(const char* input)
   char c;
 
   while ((c = *input++) != '\0')
-    result = ((result << 5) + result) + c; /* result = result * 33 + c */
+    result = ((result << 5) + result) + c;
 
   return result;
 }

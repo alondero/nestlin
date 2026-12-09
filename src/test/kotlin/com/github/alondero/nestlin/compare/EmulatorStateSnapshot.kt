@@ -3,31 +3,19 @@ package com.github.alondero.nestlin.compare
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 
-/**
- * State snapshot capturing CPU, PPU, and memory state at a specific frame boundary.
- * Serializable to JSON via Gson for human inspection and programmatic diffing.
- */
 data class EmulatorStateSnapshot(
     val emulator: String,
     val romName: String,
     val frameNumber: Int,
     val cpu: CpuState,
     val ppu: PpuState,
-    val cpuRam: IntArray,          // $0000-$07FF as unsigned values
-    val ppuRegisters: PpuRegisters, // $2000-$2007
-    val oam: IntArray,             // 256 bytes as unsigned values
-    val paletteRam: IntArray,      // 32 bytes as unsigned values
+    val cpuRam: IntArray,
+    val ppuRegisters: PpuRegisters,
+    val oam: IntArray,
+    val paletteRam: IntArray,
     val timestamp: Long,
-    val chr: IntArray = IntArray(0), // active 8KB PPU pattern data ($0000-$1FFF); empty when not captured
-    // Live mapper state captured at the same boundary. Nestlin sets this to a
-    // `MapperStateSnapshot` from `Mapper.snapshot()`; Mesen2 leaves it null
-    // (Mesen2 captures don't decompose the mapper that way). Tests that want
-    // to assert Nestlin's bank state without going through Mesen2 read this
-    // directly.
+    val chr: IntArray = IntArray(0),
     val mapper: com.github.alondero.nestlin.gamepak.MapperStateSnapshot? = null,
-    // Interrupts dispatched during the LAST FULL FRAME before this capture
-    // (frame N-1 -> N delta on Nestlin; per-endFrame event counts on Mesen2).
-    // -1 = unknown / not captured, so older snapshots and tests are unaffected.
     val nmiCountLastFrame: Int = -1,
     val irqCountLastFrame: Int = -1
 ) {
@@ -61,19 +49,16 @@ data class PpuState(
 )
 
 data class PpuRegisters(
-    val controller: Int,  // $2000
-    val mask: Int,         // $2001
-    val status: Int,       // $2002
-    val oamAddress: Int,   // $2003
-    val oamData: Int,      // $2004
-    val scroll: Int,       // $2005
-    val address: Int,       // $2006
-    val data: Int          // $2007
+    val controller: Int,
+    val mask: Int,
+    val status: Int,
+    val oamAddress: Int,
+    val oamData: Int,
+    val scroll: Int,
+    val address: Int,
+    val data: Int
 )
 
-/**
- * Result of comparing two state snapshots.
- */
 data class StateDiffResult(
     val match: Boolean,
     val cpuMismatches: List<CpuMismatch>,

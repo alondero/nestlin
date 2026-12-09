@@ -9,15 +9,12 @@ import java.nio.file.Path
 import javax.imageio.ImageIO
 
 class ScreenshotManagerTest {
-    // JUnit 5's @TempDir replaces JUnit 4's @Rule TemporaryFolder. Using the
-    // Path form lets the body drop the .toPath() boilerplate.
     @TempDir
     lateinit var tempFolder: Path
 
     @Test
     fun `should create screenshots directory if it does not exist`() {
         val screenshotsDir = tempFolder.resolve("screenshots")
-        // Instantiate to trigger directory creation in init block
         @Suppress("UNUSED_VARIABLE")
         val manager = ScreenshotManager(screenshotsDir)
 
@@ -27,10 +24,8 @@ class ScreenshotManagerTest {
     @Test
     fun `should be idempotent when directory already exists`() {
         val screenshotsDir = tempFolder.resolve("screenshots")
-        // Create once
         ScreenshotManager(screenshotsDir)
 
-        // Create again - should not fail
         @Suppress("UNUSED_VARIABLE")
         val manager = ScreenshotManager(screenshotsDir)
 
@@ -52,26 +47,21 @@ class ScreenshotManagerTest {
         val screenshotsDir = tempFolder.resolve("screenshots")
         val manager = ScreenshotManager(screenshotsDir)
 
-        // Create a simple test frame buffer: 4x4 pixels, RGB (3 bytes per pixel)
-        // All red: R=255, G=0, B=0
         val testFrame = ByteArray(4 * 4 * 3) { i ->
             when (i % 3) {
-                0 -> 255.toByte()  // R channel
-                else -> 0.toByte() // G and B channels
+                0 -> 255.toByte()
+                else -> 0.toByte()
             }
         }
 
         val savedPath = manager.saveScreenshot(testFrame, width = 4, height = 4)
 
-        // Verify file exists
         assertThat(Files.exists(savedPath), equalTo(true))
 
-        // Verify file is a valid PNG and has correct dimensions
         val readImage = ImageIO.read(savedPath.toFile())
         assertThat(readImage.width, equalTo(4))
         assertThat(readImage.height, equalTo(4))
 
-        // Verify pixel data: first pixel should be red (0xFFFF0000)
         val pixelColor = readImage.getRGB(0, 0)
         assertThat(pixelColor, equalTo(0xFFFF0000.toInt()))
     }
@@ -81,7 +71,7 @@ class ScreenshotManagerTest {
         val screenshotsDir = tempFolder.resolve("screenshots")
         val manager = ScreenshotManager(screenshotsDir)
 
-        val testFrame = ByteArray(12)  // 2x2x3 bytes
+        val testFrame = ByteArray(12)
 
         val exception = try {
             manager.saveScreenshot(testFrame, width = 0, height = 2)
@@ -99,7 +89,7 @@ class ScreenshotManagerTest {
         val screenshotsDir = tempFolder.resolve("screenshots")
         val manager = ScreenshotManager(screenshotsDir)
 
-        val testFrame = ByteArray(12)  // 12 bytes, but we're claiming 4x4 (should be 48)
+        val testFrame = ByteArray(12)
 
         val exception = try {
             manager.saveScreenshot(testFrame, width = 4, height = 4)

@@ -11,46 +11,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Base class for per-mapper Mesen2-oracle regression tests (the
- * Mapper10RegressionTest pattern from docs/TESTING_STRATEGY.md, extracted).
- *
- * A typical subclass is ~25 lines: one test calling [assertBankSwitchesDuringBoot]
- * (the cheap "did the mapper do anything" guard) and one @[RequiresMesen2] test
- * calling [assertRenderOutputMatchesMesen2].
- *
- * ## Why only render outputs are compared against Mesen2
- *
- * The two emulators expose only one capture hook each, and they fire at different
- * points in the frame: Mesen2's endFrame at scanline 240 (pre-NMI), Nestlin's frame
- * callback at scanline 261 (post-NMI). That sub-frame offset makes the CPU
- * registers, PPU scanline/cycle, and cycleCount (which Nestlin reports as an
- * instruction count, not a cycle count) inherently non-comparable across the two —
- * chasing cycle-exact cross-emulator equality is the brittleness
- * docs/TESTING_STRATEGY.md explicitly steers away from.
- *
- * The render outputs (OAM, palette, PPUCTRL, PPUMASK), by contrast, reflect the
- * *completed* frame and are stable across that offset. They're also exactly what a
- * mapper banking bug corrupts: wrong CHR banks fetch wrong tiles (sprite/palette
- * setup diverges), and wrong PRG banks derail the code that populates OAM.
- * Byte-equality here is strong, low-noise evidence the mapper is right. The full
- * snapshots, the StateComparator diff, and the DivergenceLocalizer table are still
- * written to disk for inspection.
- */
-// Lane: this base carries @Tag("mesen"); JUnit 5 inherits class-level tags to subclasses, so every
-// MapperRegressionTestBase subclass is automatically in the Mesen2 comparison lane (excluded from
-// `./gradlew test`, included by `./gradlew testMesenComparison`) with no per-class wiring and no
-// build-script list to keep in sync. Annotate the render-output test method with @RequiresMesen2 so
-// it skips loudly (naming the resolved path) when Mesen2 is absent.
 @Tag("mesen")
 abstract class MapperRegressionTestBase {
 
-    /**
-     * Resolves a test ROM: [envVar] override first, falling back to [defaultPath]
-     * (typically an absolute path into the NO-INTRO library on Adam's machine).
-     * Skips (assumption failure, not a test failure) when the ROM is absent, since
-     * CI runners won't have the ROM library.
-     */
     protected fun resolveRom(envVar: String, defaultPath: String): Path {
         val override = System.getenv(envVar)
         val rom = if (!override.isNullOrBlank()) Paths.get(override) else Paths.get(defaultPath)
@@ -58,13 +21,6 @@ abstract class MapperRegressionTestBase {
         return rom
     }
 
-    /**
-     * The cheap "did the mapper do anything" guard from the Star Soldier recipe:
-     * asserts the ROM loads with a mapper of [mapperClass] and that the bank under
-     * [bankKey] (a key of `MapperStateSnapshot.banks`) takes more than one value
-     * during the first [frames] frames of boot — i.e. the bank-select register is
-     * actually wired. A multi-bank game cannot run from a single fixed bank.
-     */
     protected fun assertBankSwitchesDuringBoot(rom: Path, frames: Int, bankKey: String, mapperClass: Class<*>) {
         val nestlin = Nestlin().apply {
             config.speedThrottlingEnabled = false
@@ -93,27 +49,12 @@ abstract class MapperRegressionTestBase {
         )
     }
 
-    /**
-     * Captures BOTH emulators at [frame], writes the full report set under
-     * `build/reports/state-diffs/<reportName>-frame-<frame>/` (nestlin-state.json,
-     * mesen2-state.json, diff-report.txt via StateComparator, and the
-     * DivergenceLocalizer table + classifications in divergence-report.txt), then
-     * byte-compares the render outputs — OAM, palette RAM, PPUCTRL, PPUMASK — and
-     * throws AssertionFailedError on any mismatch. See the class KDoc for why only
-     * this subset is compared.
-     *
-     * Callers should be annotated @[RequiresMesen2]; this helper assumes Mesen2 is
-     * present and will fail (not skip) if it is missing.
-     */
     protected fun assertRenderOutputMatchesMesen2(rom: Path, frame: Int, reportName: String) {
         val reportsDir = Paths.get("build/reports/state-diffs/$reportName-frame-$frame")
 
         val nestlinState = NestlinStateCapturer.captureState(rom, frame)
         val mesen2State = Mesen2StateCapturer.captureState(rom, frame)
 
-        // Persist the full snapshots, the StateComparator report, and the
-        // DivergenceLocalizer table (which also rewrites the snapshot JSONs —
-        // harmless, same content) for human inspection.
         Files.createDirectories(reportsDir)
         val fullDiff = StateComparator.compare(nestlinState, mesen2State)
         StateComparator.writeReport(fullDiff, nestlinState, mesen2State, reportsDir.resolve("diff-report.txt"))
@@ -151,14 +92,6 @@ abstract class MapperRegressionTestBase {
         }
     }
 
-    /**
-     * CHR-only Mesen2 oracle for games whose OAM is structurally incomparable
-     * between captures — for example, an NMI handler rewrites it between frame
-     * boundaries, or unused sprite bytes retain different power-on values. The
-     * full snapshot + diff still go to
-     * `build/reports/state-diffs/<reportName>-frame-<frame>/` alongside the
-     * focused assertion.
-     */
     protected fun assertChrMatchesMesen2(rom: Path, frame: Int, reportName: String) {
         val reportsDir = Paths.get("build/reports/state-diffs/$reportName-frame-$frame")
 

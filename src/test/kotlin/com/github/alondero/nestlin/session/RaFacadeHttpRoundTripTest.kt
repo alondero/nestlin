@@ -10,15 +10,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
-/**
- * Contract tests for the façade's HTTP queue — the path every
- * RetroAchievements request takes (login, game identify, unlocks).
- *
- * Drives the real native library with no network: the test plays the
- * part of [RaHttpBridge], dequeuing what rcheevos asked for and posting
- * a canned server response back. Tagged `nativeRa`; run via
- * `./gradlew testNativeRa`.
- */
 @Tag("nativeRa")
 class RaFacadeHttpRoundTripTest {
 
@@ -36,11 +27,6 @@ class RaFacadeHttpRoundTripTest {
         lib.ra_facade_destroy(handle)
     }
 
-    /**
-     * rcheevos builds each request in a stack-local struct and frees it as
-     * soon as the server-call callback returns, so the façade must copy the
-     * strings rather than keep pointers into that struct.
-     */
     @Test
     fun `login request handed to the bridge carries the rcheevos login call`() {
         assertEquals(RaStatus.OK, lib.ra_facade_begin_login_with_password(handle, "alice", "hunter2"))
@@ -115,11 +101,6 @@ class RaFacadeHttpRoundTripTest {
         assertEquals(RcResult.NO_RESPONSE, result.rcResult)
     }
 
-    /**
-     * Logout must not discard the in-flight login request: rcheevos settles
-     * it (as aborted) only when its response arrives, and until then a new
-     * login is refused rather than racing the old one.
-     */
     @Test
     fun `login aborted by logout settles when its response arrives`() {
         lib.ra_facade_begin_login_with_password(handle, "alice", "hunter2")
@@ -157,7 +138,6 @@ class RaFacadeHttpRoundTripTest {
         val other = lib.ra_facade_create(null, null) ?: failTest("second ra_facade_create returned null")
         lib.ra_facade_begin_login_with_password(other, "bob", "pw")
 
-        // Must not crash or double-free; tearDown destroys `handle` the same way.
         assertEquals(RaStatus.OK, lib.ra_facade_destroy(other))
     }
 

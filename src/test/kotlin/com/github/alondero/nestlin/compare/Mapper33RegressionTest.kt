@@ -8,21 +8,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Structured-state regression test for issue #131 (Mapper 33 / Taito TC0190).
- *
- * Two-pronged verification, mirroring `Mapper10RegressionTest`:
- *  1. The Don Doko Don boot code actually moves the PRG bank register
- *     (`prgBank0` / `prgBank1`) during boot — proves the $8000/$8001
- *     register-decode is wired and the chip isn't stuck at its reset state.
- *  2. Nestlin's CHR banks are byte-identical to Mesen2's at frame N —
- *     proves the full PRG-bank + CHR-bank + mirroring interaction is correct.
- *
- * The ROM lives only in the NO-INTRO library (not in git). Override with
- * `NESTLIN_DON_DOKO_DON_ROM`; otherwise we fall back to the canonical path
- * on Adam's machine. Skipped (not failed) when neither the ROM nor Mesen2
- * is present, since CI runners won't have either.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class Mapper33RegressionTest {
 
@@ -60,9 +45,6 @@ class Mapper33RegressionTest {
         })
         nestlin.start()
 
-        // A 128KB game (8 PRG banks of 16KB) cannot run from a single 8KB
-        // window — the boot code must page $8000 / $A000. Either bank moving
-        // is enough to prove the $8000/$8001 registers are wired.
         Assertions.assertTrue(
             banks0Seen.size > 1 || banks1Seen.size > 1,
             "TC0190 PRG banks never changed during boot " +
@@ -71,27 +53,6 @@ class Mapper33RegressionTest {
         )
     }
 
-    /**
-     * Render-output state diff against Mesen2 (per `Mapper10RegressionTest`'s
-     * worked example and `mesen2-capturer-instant-offset-...` memory).
-     *
-     * Mesen2's `endFrame` fires at scanline 240, Nestlin's frame callback
-     * fires at scanline 261, so CPU regs / cycle counts / scanline are
-     * inherently non-comparable across the two. Render outputs (CHR, OAM,
-     * palette, PPUCTRL, PPUMASK) are stable across that offset and are
-     * exactly what a banking bug corrupts.
-     *
-     * **Don Doko Don's OAM is *not* stable across the 21-scanline offset**
-     * the way Fire Emblem Gaiden's is — the game updates OAM inside its NMI
-     * handler, so by Nestlin's post-NMI capture point the OAM holds the
-     * *next* frame's sprites while Mesen2's pre-NMI capture holds the
-     * current frame's. This is a cross-emulator timing property of the game,
-     * not a TC0190 bug (CHR is byte-identical — see the diff report).
-     *
-     * So the assertion is **CHR-only** here. The full snapshot + diff still
-     * go to `build/reports/state-diffs/don-doko-don-frame-N/` so a human
-     * can see the OAM timing drift alongside the CHR match.
-     */
     @Test
     fun `don doko don chr banks match mesen2 at frame N`() {
         val rom = donDokoDonRom()
@@ -109,10 +70,6 @@ class Mapper33RegressionTest {
         val fullDiff = StateComparator.compare(nestlinState, mesen2State)
         StateComparator.writeReport(fullDiff, nestlinState, mesen2State, reportsDir.resolve("diff-report.txt"))
 
-        // The mapper's job is CHR banking. The other render outputs (OAM,
-        // palette, PPUCTRL, PPUMASK) are reported alongside for human
-        // inspection but are NOT asserted on Don Doko Don — see the kdoc
-        // for the cross-emulator NMI/OAM offset rationale.
         val chrDiffs = (nestlinState.chr.indices).filter {
             nestlinState.chr[it] != mesen2State.chr[it]
         }

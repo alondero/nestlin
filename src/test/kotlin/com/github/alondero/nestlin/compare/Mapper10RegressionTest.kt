@@ -4,12 +4,6 @@ import com.github.alondero.nestlin.gamepak.Mapper10
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-/**
- * Structured-state regression test for issue #49 (Mapper 10 / MMC4), against the
- * Fire Emblem Gaiden ROM (NO-INTRO library only — override with
- * NESTLIN_FIRE_EMBLEM_ROM). See MapperRegressionTestBase for the pattern and for
- * WHY only render outputs are compared against Mesen2.
- */
 class Mapper10RegressionTest : MapperRegressionTestBase() {
 
     private val frameNumber = 120
