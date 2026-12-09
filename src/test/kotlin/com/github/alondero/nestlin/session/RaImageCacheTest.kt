@@ -113,11 +113,6 @@ class RaImageCacheTest {
 
     @Test
     fun `stale-session completion does not corrupt the new session's state`() {
-        // AC #11: "Image cache tests cover ... stale-session completion."
-        // Scenario: ROM A loads, badge fetch starts. Before the fetch
-        // completes the user loads ROM B; the application calls
-        // `invalidate(romA_url)`. The in-flight future from ROM A
-        // eventually completes; the consumer's generation guard
         val transport = AsyncFakeTransport()
         val cache = RaImageCache(transport)
         val staleFuture = cache.fetch("https://example.com/romA.png")

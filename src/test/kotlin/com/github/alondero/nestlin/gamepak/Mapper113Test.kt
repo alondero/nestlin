@@ -80,7 +80,6 @@ class Mapper113Test {
 
     @Test
     fun `PRG initial state reads the last bank's reset vector at FFFC-FFFD`() {
-        // Mind Blower Pak's bank-3 reset vector is $B400 (the real init
         val pak = testGamePak {
             mapper = 113
             prgKb = 4 * 32

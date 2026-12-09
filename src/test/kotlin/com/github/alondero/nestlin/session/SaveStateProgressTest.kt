@@ -212,9 +212,6 @@ class SaveStateProgressTest {
 
     @Test
     fun `v7 save state never contains the user's auth token or profile bytes`() {
-        // The issue's last acceptance criterion: "No token, password,
-        // profile data, or other account credential is included in
-        // save-state bytes." Verify the SaveState boundary by checking
         val captureBytes = ByteArray(64) { (it and 0xFF).toByte() }
         val nes = newNestlin()
         val bytes = snapshot(nes) { captureBytes }

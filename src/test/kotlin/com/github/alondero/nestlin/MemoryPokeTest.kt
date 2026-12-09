@@ -12,25 +12,16 @@ class MemoryPokeTest {
     fun `poke writes through to RAM and the game's read path sees it`() {
         val memory = Memory()
 
-        memory.poke(0x0076, 0x09) // e.g. the lives counter from the issue
+        memory.poke(0x0076, 0x09)
 
-        // get() is the path the running game uses; it must observe the poked value.
         assertThat(memory[0x0076], equalTo(0x09.toByte()))
-        // Internal RAM mirrors every $0800; the poke went to backing storage so the
-        // mirror reflects it too.
         assertThat(memory[0x0876], equalTo(0x09.toByte()))
     }
 
     @Test
     fun `poke of 4014 does not trigger OAM DMA`() {
-        // Factory (issue #22): keeps the Cpu construction pattern consistent with the
-        // other Memory tests; the IRQ-check path on cpu.tick() now needs apu non-null.
-        //
-        // Issue #190: `memory.cpu = cpu` removed; Cpu.init wires
-        // `memory.stallSource = this` automatically.
         val (memory, _) = Memory.createWithApu()
         val cpu = Cpu(memory)
-        // Seed a recognisable page so we'd notice if a DMA copied it into OAM.
         for (i in 0 until 256) memory[0x0100 + i] = i.toSignedByte()
 
         memory.poke(0x4014, 0x01)

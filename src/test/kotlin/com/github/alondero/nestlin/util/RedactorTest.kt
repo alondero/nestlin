@@ -60,7 +60,6 @@ class RedactorTest {
     fun `redactUrl preserves parameter order`() {
         val url = "https://example.com/?a=1&token=secret1234567890ABCDE&b=2"
         val redacted = Redactor.redactUrl(url)
-        // Token must be scrubbed; non-sensitive params retained.
         val aIdx = redacted.indexOf("a=1")
         val tIdx = redacted.indexOf("token=***")
         val bIdx = redacted.indexOf("b=2")
@@ -73,7 +72,6 @@ class RedactorTest {
         assertEquals("", Redactor.redactUrl(null))
     }
 
-    // -------------------- redactMessage --------------------
 
     @Test
     fun `redactMessage scrubs long alphanumeric tokens`() {
@@ -103,7 +101,6 @@ class RedactorTest {
         assertEquals("", Redactor.redactMessage(null))
     }
 
-    // -------------------- redactLogLine --------------------
 
     @Test
     fun `redactLogLine scrubs URLs and long tokens in one pass`() {

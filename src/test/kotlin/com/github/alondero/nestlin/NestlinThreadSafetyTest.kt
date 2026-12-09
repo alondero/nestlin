@@ -30,7 +30,15 @@ class NestlinThreadSafetyTest {
         thread.isDaemon = true
         thread.start()
 
-        Thread.sleep(50)
+        val runningDeadline = System.nanoTime() + 2_000_000_000L
+        while (!nes.runLoop.isRunning && System.nanoTime() < runningDeadline) {
+            Thread.sleep(1)
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(
+            nes.runLoop.isRunning,
+            "Nestlin.start() did not enter the emulation loop within 2s",
+        )
+
         nes.stop()
 
         thread.join(2_000)

@@ -48,7 +48,6 @@ class HexEditStateTest {
         state.typeHexDigit(0x1)
         assertThat(state.typeHexDigit(0x2), present(equalTo(HexEditState.Poke(0x0076, 0x12))))
 
-        // Third keystroke begins a new pending nibble, no poke.
         assertThat(state.typeHexDigit(0xF), absent())
         assertThat(state.pendingNibble, equalTo(0xF))
     }
@@ -66,16 +65,16 @@ class HexEditStateTest {
         state.select(0x0010)
 
         state.move(dCol = 1, dRow = 0)
-        assertThat(state.selectedAddress, equalTo(0x0011)) // right
+        assertThat(state.selectedAddress, equalTo(0x0011))
 
         state.move(dCol = -1, dRow = 0)
-        assertThat(state.selectedAddress, equalTo(0x0010)) // left
+        assertThat(state.selectedAddress, equalTo(0x0010))
 
         state.move(dCol = 0, dRow = 1)
-        assertThat(state.selectedAddress, equalTo(0x0020)) // down one row = +16
+        assertThat(state.selectedAddress, equalTo(0x0020))
 
         state.move(dCol = 0, dRow = -1)
-        assertThat(state.selectedAddress, equalTo(0x0010)) // up one row = -16
+        assertThat(state.selectedAddress, equalTo(0x0010))
     }
 
     @Test
@@ -83,12 +82,12 @@ class HexEditStateTest {
         val state = HexEditState()
 
         state.select(0x0000)
-        state.move(dCol = -1, dRow = 0) // would go to -1
-        assertThat(state.selectedAddress, equalTo(0x0000)) // clamped, no wrap
+        state.move(dCol = -1, dRow = 0)
+        assertThat(state.selectedAddress, equalTo(0x0000))
 
         state.select(0xFFFF)
-        state.move(dCol = 1, dRow = 0) // would go to 0x10000
-        assertThat(state.selectedAddress, equalTo(0xFFFF)) // clamped, no wrap
+        state.move(dCol = 1, dRow = 0)
+        assertThat(state.selectedAddress, equalTo(0xFFFF))
     }
 
     @Test
@@ -99,7 +98,7 @@ class HexEditStateTest {
         assertThat(state.pendingNibble, equalTo(0xA))
 
         state.move(dCol = 1, dRow = 0)
-        assertThat(state.pendingNibble, absent()) // navigating away discards the half-typed byte
+        assertThat(state.pendingNibble, absent())
     }
 
     @Test

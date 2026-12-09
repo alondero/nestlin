@@ -446,7 +446,6 @@ class Mapper19Test {
 
     @Test
     fun `end-to-end - PPU 2000 reads hit the mapper's extended CHR-RAM when bank 8 is NT`() {
-        // Wiring: same pattern Memory.kt:readCartridge uses. We don't go
         val mapper = newN163(prgKb = 128, chrKb = 0)
         val ppuMem = PpuInternalMemory()
         ppuMem.nametableReadDelegate = PpuInternalMemory.NametableRead { addr -> mapper.readNametableOverride(addr) }

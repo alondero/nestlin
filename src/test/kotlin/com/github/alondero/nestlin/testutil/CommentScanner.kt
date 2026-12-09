@@ -76,6 +76,10 @@ object CommentScanner {
                         state = State.RAW_STRING
                         i += 3
                     }
+                    rawStrings && c == '`' -> {
+                        state = State.BACKTICK_IDENTIFIER
+                        i++
+                    }
                     c == '"' || c == '\'' -> {
                         state = State.STRING
                         quote = c
@@ -95,6 +99,10 @@ object CommentScanner {
                     state = State.CODE
                     i += 3
                 } else {
+                    i++
+                }
+                State.BACKTICK_IDENTIFIER -> {
+                    if (c == '`') state = State.CODE
                     i++
                 }
             }
@@ -144,6 +152,7 @@ object CommentScanner {
                     else -> i++
                 }
                 State.RAW_STRING -> i++
+                State.BACKTICK_IDENTIFIER -> i++
             }
         }
         return comments
@@ -206,6 +215,7 @@ object CommentScanner {
                     }
                 }
                 State.RAW_STRING -> i++
+                State.BACKTICK_IDENTIFIER -> i++
             }
         }
         return comments
@@ -247,6 +257,7 @@ object CommentScanner {
                     else -> i++
                 }
                 State.RAW_STRING -> i++
+                State.BACKTICK_IDENTIFIER -> i++
             }
         }
         return comments
@@ -297,6 +308,7 @@ object CommentScanner {
                 } else {
                     i++
                 }
+                State.BACKTICK_IDENTIFIER -> i++
             }
         }
         return comments
@@ -348,7 +360,7 @@ object CommentScanner {
         else -> current
     }
 
-    private enum class State { CODE, STRING, RAW_STRING }
+    private enum class State { CODE, STRING, RAW_STRING, BACKTICK_IDENTIFIER }
 
     private const val TRIPLE_QUOTE = "\"\"\""
     private const val TRIPLE_SINGLE_QUOTE = "'''"

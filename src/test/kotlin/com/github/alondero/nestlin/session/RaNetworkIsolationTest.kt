@@ -57,7 +57,6 @@ class RaNetworkIsolationTest {
 
     @Test
     fun `RetroAchievementsServiceFactory's forceNoOp is the documented CI-safe path`() {
-        // The factory's `create(forceNoOp=true)` always returns the
         val svc = RetroAchievementsServiceFactory.create(forceNoOp = true)
         assertEquals(NoOpRetroAchievementsService, svc,
             "forceNoOp=true must return the NoOp singleton, not a native service.")

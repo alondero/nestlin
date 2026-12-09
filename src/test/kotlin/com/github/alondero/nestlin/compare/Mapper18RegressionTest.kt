@@ -55,7 +55,6 @@ class Mapper18RegressionTest : MapperRegressionTestBase() {
         val mesen2Png = reportsDir.resolve("mesen2.png")
         val diffPng = reportsDir.resolve("diff.png")
 
-        // Both helpers write PNGs (handled by the project's standard infra).
         NestlinHeadlessRunner.captureFrame(rom, frameNumber, nestlinPng)
         Mesen2ReferenceRunner.captureFrame(rom, frameNumber, mesen2Png)
 

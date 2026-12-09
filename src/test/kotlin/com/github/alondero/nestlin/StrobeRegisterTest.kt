@@ -82,11 +82,9 @@ class StrobeRegisterTest {
     @Test
     fun `open-bus mask 0x40 is OR'd into every read`() {
         val reg = StrobeRegister()
-        // Latch all 1s into the shift register.
         reg.writeStrobe(1, currentButtons = 0xFF)
         reg.writeStrobe(0, currentButtons = 0)
 
-        // Reads 1-8 must all be 0x41: data bit = 1 (every button pressed) AND'd
         repeat(8) {
             assertThat(reg.read(currentButtons = 0xFF), equalTo(0x41.toByte()))
         }

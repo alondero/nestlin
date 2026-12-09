@@ -26,6 +26,17 @@ class CommentScannerTest {
     }
 
     @Test
+    fun `kotlin scanner does not treat apostrophes in backtick identifiers as string starts`() {
+        val source = """
+            fun `stale-session completion does not corrupt the new session's state`() {
+                // real comment
+            }
+        """.trimIndent()
+        val comments = scan("ExampleTest.kt", source)
+        assertEquals(listOf("// real comment"), comments.map { it.text })
+    }
+
+    @Test
     fun `python scanner ignores comment markers inside triple quoted strings`() {
         val comments = scan("example.py", "text = '''# not a comment'''\n# real comment\n")
         assertEquals(listOf("# real comment"), comments.map { it.text })

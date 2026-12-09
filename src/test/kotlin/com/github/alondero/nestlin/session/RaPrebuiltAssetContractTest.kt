@@ -23,11 +23,6 @@ class RaPrebuiltAssetContractTest {
 
     @Test
     fun `loadForCurrentPlatform's expected asset name format is documented`() {
-        // The :fetchNativeRa regex is:
-        //   "name"\s*:\s*"<assetName>"[^}]*?"browser_download_url"\s*:\s*"([^"]+)"
-        // where assetName is `rcheevos_facade-<platformId>.zip`. This
-        // test pins the asset name format so the build pipeline (the
-        // zip step in release-native-libs.yml) can't silently rename
         val platformId = RaManifest.currentPlatformId() ?: return
         val expectedAssetName = "rcheevos_facade-$platformId.zip"
         assertNotNull(expectedAssetName,

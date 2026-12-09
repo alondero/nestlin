@@ -144,8 +144,6 @@ class RaAchievementsWindowViewModelTest {
 
     @Test
     fun `every achievement in a bucket carries the bucket's label verbatim`() {
-        // The bucket label is the runtime-supplied string; a per-achievement
-        // label override would defeat the documented grouping.
         val active = bucket(
             RaAchievementBucket.ACTIVE_CHALLENGE,
             label = "Active Challenges",
@@ -161,15 +159,9 @@ class RaAchievementsWindowViewModelTest {
         assertEquals("Second Challenge", snap.buckets.first().achievements[1].title)
     }
 
-    // ----------------------------------------------------------------
-    // Generation token
-    // ----------------------------------------------------------------
 
     @Test
     fun `every view-model variant carries the generation it was published under`() {
-        // AC: "A ROM/account generation change cannot publish stale data
-        // or images into the current view." The generation token is
-        // the consumer's only defense — every variant must carry one.
         val g = 42L
         val vms: List<RaAchievementsWindowViewModel> = listOf(
             RaAchievementsWindowViewModel.Unavailable(g, "x"),

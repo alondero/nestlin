@@ -25,6 +25,7 @@
 - Tests that plant file-system probes must create unique directories under ignored build scratch space, write with `CREATE_NEW`, and recursively delete only the unique directory they created. A test must never write into or clean a real worktree path.
 - Konsist resolves the production-scope file list once per JVM. Tests that plant a source tree during the run must read that tree through an explicit `scopeFromDirectory` path rather than expecting it to appear in the cached production scope.
 - Literal source-byte rules stay in focused lint tests when the signal is textual rather than a good fit for the Konsist AST.
+- Lexical Kotlin scanning treats backtick identifiers as atomic. Apostrophes are legal inside descriptive backtick test names and must not be mistaken for character/string delimiters.
 - Ratchet baselines only shrink. A grandfathered violation that disappears must be removed from the baseline in the same change, locking in progress.
 - Agent-facing instructions have one canonical root (`AGENTS.md`); compatibility files point there instead of carrying duplicated copies. Session-injected text is linted because duplication drifts and every always-loaded token has context cost.
 - New oracle-dependent tests use loud requirement extensions rather than bare assumptions. A missing oracle must be a visible skip or configured failure, never silent green.
