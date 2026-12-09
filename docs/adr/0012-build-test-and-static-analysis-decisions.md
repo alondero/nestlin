@@ -21,6 +21,8 @@
 - Konsist is pinned to the version whose embedded Kotlin compiler remains compatible with the project's Kotlin toolchain. Upgrading it requires an explicit compatibility check rather than floating to the newest release.
 - Production Konsist scopes are narrowed to the root project's `src/main/kotlin`. `Konsist.scopeFromProduction()` can discover nested `src/main/kotlin` trees inside checked-out worktrees and judge other branches' stale files as production code.
 - Every scoped lint rule needs a vacuous-green guard. A rule that inspects zero files must fail loudly rather than pass.
+- Tests that plant file-system probes must create unique directories under ignored build scratch space, write with `CREATE_NEW`, and recursively delete only the unique directory they created. A test must never write into or clean a real worktree path.
+- Konsist resolves the production-scope file list once per JVM. Tests that plant a source tree during the run must read that tree through an explicit `scopeFromDirectory` path rather than expecting it to appear in the cached production scope.
 - Literal source-byte rules stay in focused lint tests when the signal is textual rather than a good fit for the Konsist AST.
 - Ratchet baselines only shrink. A grandfathered violation that disappears must be removed from the baseline in the same change, locking in progress.
 
