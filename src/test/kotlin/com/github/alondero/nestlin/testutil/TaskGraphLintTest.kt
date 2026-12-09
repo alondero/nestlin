@@ -48,6 +48,14 @@ class TaskGraphLintTest {
         assertHasDependency("shadowJar", "copyNativeRa", REQUIRED_REASON)
     }
 
+    @Test
+    fun `javaexec verification tasks depend on the native resource chain`() {
+        for (consumer in listOf("diverge", "opcodeBench", "raBench", "bootcheck")) {
+            assertHasDependency(consumer, "writeNativeRaManifest", REQUIRED_REASON)
+            assertHasDependency(consumer, "copyNativeRa", REQUIRED_REASON)
+        }
+    }
+
     private fun assertHasDependency(consumer: String, provider: String, reason: String) {
         val source = buildScriptSource()
         val consumerBlocks = consumerBlocks(source, consumer)

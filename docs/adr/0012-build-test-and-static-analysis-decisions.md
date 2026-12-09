@@ -32,7 +32,7 @@
 
 ### Gradle packaging and task graph
 
-- Plain `jar`, `test`, `testPerformance`, and `shadowJar` all declare explicit reachability to the native manifest/copy tasks. Gradle 8.5 implicit-dependency validation treats transitive output consumption as a build error when undeclared.
+- Plain `jar`, `test`, `testPerformance`, `shadowJar`, and verification `JavaExec` tasks that run from the runtime classpath all declare explicit reachability to the native manifest/copy tasks. Gradle 8.5 implicit-dependency validation treats transitive output consumption as a build error when undeclared.
 - `validateTaskGraph` checks transitive reachability rather than only direct `dependsOn` edges. An intermediate aggregator is acceptable, but removing reachability is not.
 - `TaskGraphLintTest` guards the source-text side; `validateTaskGraph` guards the resolved DAG. They complement each other because either side can be bypassed independently.
 - Native-library packaging is opt-in. The default JVM test path must work on machines without a C compiler or the native library.

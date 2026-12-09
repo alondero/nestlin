@@ -422,6 +422,7 @@ tasks.register<Test>("testMesenComparison") {
 tasks.register<JavaExec>("diverge") {
     group = "verification"
     description = "Runs the DivergenceLocalizer against a ROM (use -Prom=, optional -Pframe=, -Pout=)"
+    dependsOn("testClasses", copyNativeRa, writeNativeRaManifest)
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.github.alondero.nestlin.compare.DivergeMainKt")
 
@@ -478,7 +479,7 @@ tasks.register<JavaExec>("audioDeviceBench") {
 tasks.register<JavaExec>("opcodeBench") {
     group = "verification"
     description = "Compares map/indexed opcode lookup and measures nestest CPU execution with correctness hashes"
-    dependsOn("testClasses")
+    dependsOn("testClasses", copyNativeRa, writeNativeRaManifest)
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.github.alondero.nestlin.perf.OpcodeBenchmark")
     jvmArgs("-Xmx256m", "-XX:ActiveProcessorCount=2")
@@ -489,6 +490,7 @@ tasks.register<JavaExec>("opcodeBench") {
 tasks.register<JavaExec>("raBench") {
     group = "verification"
     description = "Runs the RA performance benchmark against a ROM (use -Prom=, optional -Pframes=, -Pwarmup=)"
+    dependsOn(copyNativeRa, writeNativeRaManifest)
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("com.github.alondero.nestlin.cli.RaBenchKt")
 
@@ -521,6 +523,7 @@ tasks.register<JavaExec>("nraSmoke") {
 tasks.register<JavaExec>("bootcheck") {
     group = "verification"
     description = "Headless oracle-free boot verdict for a ROM (use -Prom=, optional -Pframes=)"
+    dependsOn(copyNativeRa, writeNativeRaManifest)
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("com.github.alondero.nestlin.cli.BootCheckKt")
 
@@ -569,6 +572,10 @@ tasks.register("validateTaskGraph") {
             "test" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "testPerformance" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "shadowJar" to listOf("writeNativeRaManifest", "copyNativeRa"),
+            "diverge" to listOf("writeNativeRaManifest", "copyNativeRa"),
+            "opcodeBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
+            "raBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
+            "bootcheck" to listOf("writeNativeRaManifest", "copyNativeRa"),
         )
 
         fun transitiveDependencies(root: org.gradle.api.Task): Set<String> {
