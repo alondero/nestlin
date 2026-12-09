@@ -13,7 +13,7 @@ class DmcChannel(private val dmaPort: DmaPort) {
     var irqPending: Boolean = false
     var loop: Boolean = false
     var rateIndex: Int = 0
-    var outputLevel: Int = 0  // 7 bits (0-127)
+    var outputLevel: Int = 0
     var sampleAddress: Int = 0
     var sampleLength: Int = 0
     var currentAddress: Int = 0
@@ -21,15 +21,13 @@ class DmcChannel(private val dmaPort: DmaPort) {
     var sampleBuffer: Byte? = null
     var shiftRegister: Int = 0
     var bitsRemaining: Int = 0
-    var timerCounter: Int = 428  // Initialize to rate[0] to avoid immediate trigger
+    var timerCounter: Int = 428
     var silenceFlag: Boolean = true
 
-    // DMC rate lookup table (CPU cycles) — values differ between NTSC and PAL.
     var region: Region = Region.NTSC
     private val dmcRateTable get() = region.dmcRates
 
     fun write4010(value: Byte) {
-        // IL-- rrrr
         irqEnabled = value.isBitSet(7)
         loop = value.isBitSet(6)
         rateIndex = value.toUnsignedInt() and 0x0F
@@ -40,19 +38,14 @@ class DmcChannel(private val dmaPort: DmaPort) {
     }
 
     fun write4011(value: Byte) {
-        // -ddd dddd
         outputLevel = value.toUnsignedInt() and 0x7F
     }
 
     fun write4012(value: Byte) {
-        // aaaa aaaa
-        // Sample address = $C000 + (value * 64)
         sampleAddress = 0xC000 + (value.toUnsignedInt() * 64)
     }
 
     fun write4013(value: Byte) {
-        // llll llll
-        // Sample length = (value * 16) + 1 bytes
         sampleLength = (value.toUnsignedInt() * 16) + 1
     }
 

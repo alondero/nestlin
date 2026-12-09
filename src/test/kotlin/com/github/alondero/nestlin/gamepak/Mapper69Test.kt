@@ -9,30 +9,21 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 
-/**
- * Unit tests for Mapper 69 (Sunsoft FME-7).
- *
- * Test ROMs are filled so the contents identify the bank: every PRG byte equals
- * its 8KB bank index, and every CHR byte equals its 1KB bank index. That lets a
- * read assert exactly which bank is currently mapped into a window.
- */
 class Mapper69Test {
 
-    // prg16k 16KB units, chr8k 8KB units. Defaults give 8 PRG banks (8KB) and 16 CHR banks (1KB).
     private fun createTestGamePak(prg16k: Int = 4, chr8k: Int = 2): GamePak {
         val header = ByteArray(16)
         header[0] = 'N'.code.toByte(); header[1] = 'E'.code.toByte()
         header[2] = 'S'.code.toByte(); header[3] = 0x1A.toByte()
         header[4] = prg16k.toByte()
         header[5] = chr8k.toByte()
-        header[6] = 0x50.toByte()       // mapper low nibble = 5
-        header[7] = 0x40.toByte()       // mapper high nibble = 4 -> mapper 0x45 = 69
+        header[6] = 0x50.toByte()
+        header[7] = 0x40.toByte()
         val prg = ByteArray(prg16k * 16384) { ((it / 0x2000) and 0xFF).toByte() }
         val chr = ByteArray(chr8k * 8192) { ((it / 0x400) and 0xFF).toByte() }
         return GamePak(header + prg + chr)
     }
 
-    /** Invoke an FME-7 command: write the command number, then the parameter. */
     private fun Mapper.command(cmd: Int, param: Int) {
         cpuWrite(0x8000, cmd.toByte())
         cpuWrite(0xA000, param.toByte())
@@ -43,35 +34,32 @@ class Mapper69Test {
         assertThat(createTestGamePak().createMapper() is Mapper69, equalTo(true))
     }
 
-    // ---- PRG banking ----
 
     @Test
     fun `E000-FFFF is fixed to the last 8KB bank`() {
-        val mapper = Mapper69(createTestGamePak())   // 8 PRG banks -> last = 7
+        val mapper = Mapper69(createTestGamePak())
         assertThat(mapper.cpuRead(0xE000).toUnsignedInt(), equalTo(7))
     }
 
     @Test
     fun `commands 9 A B switch the 8KB windows at 8000 A000 C000`() {
         val mapper = Mapper69(createTestGamePak())
-        mapper.command(0x9, 3)   // $8000-$9FFF -> bank 3
-        mapper.command(0xA, 5)   // $A000-$BFFF -> bank 5
-        mapper.command(0xB, 2)   // $C000-$DFFF -> bank 2
+        mapper.command(0x9, 3)
+        mapper.command(0xA, 5)
+        mapper.command(0xB, 2)
 
         assertThat(mapper.cpuRead(0x8000).toUnsignedInt(), equalTo(3))
         assertThat(mapper.cpuRead(0xA000).toUnsignedInt(), equalTo(5))
         assertThat(mapper.cpuRead(0xC000).toUnsignedInt(), equalTo(2))
-        assertThat(mapper.cpuRead(0xE000).toUnsignedInt(), equalTo(7))  // still fixed
+        assertThat(mapper.cpuRead(0xE000).toUnsignedInt(), equalTo(7))
     }
 
-    // ---- CHR banking ----
 
     @Test
     fun `commands 0 through 7 each select a 1KB CHR bank`() {
         val mapper = Mapper69(createTestGamePak())
-        // Map a distinct bank into each of the eight 1KB windows.
         for (window in 0..7) {
-            mapper.command(window, window + 8)   // bank window+8 (all < 16)
+            mapper.command(window, window + 8)
         }
         for (window in 0..7) {
             val addr = window * 0x400
@@ -79,19 +67,18 @@ class Mapper69Test {
         }
     }
 
-    // ---- $6000-$7FFF RAM / ROM ----
 
     @Test
     fun `command 8 maps a ROM bank at 6000 when ROM is selected`() {
         val mapper = Mapper69(createTestGamePak())
-        mapper.command(0x8, 0x02)   // bit6=0 -> ROM, bank 2
+        mapper.command(0x8, 0x02)
         assertThat(mapper.cpuRead(0x6000).toUnsignedInt(), equalTo(2))
     }
 
     @Test
     fun `command 8 with RAM selected and enabled allows reads and writes at 6000`() {
         val mapper = Mapper69(createTestGamePak())
-        mapper.command(0x8, 0xC0)   // bit7=1 RAM enable, bit6=1 RAM select
+        mapper.command(0x8, 0xC0)
         mapper.cpuWrite(0x6000, 0x42.toByte())
         assertThat(mapper.cpuRead(0x6000).toUnsignedInt(), equalTo(0x42))
     }
@@ -99,14 +86,13 @@ class Mapper69Test {
     @Test
     fun `command 8 with RAM selected but disabled is open bus and write-protected`() {
         val mapper = Mapper69(createTestGamePak())
-        mapper.command(0x8, 0xC0)               // RAM enabled
-        mapper.cpuWrite(0x6000, 0x42.toByte())  // seed RAM
-        mapper.command(0x8, 0x40)               // RAM selected, disabled (bit7=0)
-        mapper.cpuWrite(0x6000, 0x99.toByte())  // must be ignored
-        assertThat(mapper.cpuRead(0x6000).toUnsignedInt(), equalTo(0))  // open bus
+        mapper.command(0x8, 0xC0)
+        mapper.cpuWrite(0x6000, 0x42.toByte())
+        mapper.command(0x8, 0x40)
+        mapper.cpuWrite(0x6000, 0x99.toByte())
+        assertThat(mapper.cpuRead(0x6000).toUnsignedInt(), equalTo(0))
     }
 
-    // ---- Mirroring ----
 
     @Test
     fun `command C selects mirroring mode`() {
@@ -121,16 +107,14 @@ class Mapper69Test {
         assertThat(mapper.currentMirroring(), equalTo(Mapper.MirroringMode.ONE_SCREEN_UPPER))
     }
 
-    // ---- IRQ (16-bit counter, decremented per CPU cycle) ----
 
     @Test
     fun `counter wrapping from 0 to FFFF generates an IRQ`() {
         val mapper = Mapper69(createTestGamePak())
-        mapper.command(0xE, 0x05)   // counter low  = 5
-        mapper.command(0xF, 0x00)   // counter high = 0  -> counter = 5
-        mapper.command(0xD, 0x81)   // counter enable (bit7) + IRQ enable (bit0)
+        mapper.command(0xE, 0x05)
+        mapper.command(0xF, 0x00)
+        mapper.command(0xD, 0x81)
 
-        // 5 ticks reach 0 without wrapping; the 6th wraps 0 -> FFFF.
         repeat(5) { mapper.tickCpuCycle() }
         assertThat("pending before wrap", mapper.isIrqPending(), equalTo(false))
         mapper.tickCpuCycle()
@@ -142,7 +126,7 @@ class Mapper69Test {
         val mapper = Mapper69(createTestGamePak())
         mapper.command(0xE, 0x02)
         mapper.command(0xF, 0x00)
-        mapper.command(0xD, 0x80)   // counter enable only, IRQ disabled
+        mapper.command(0xD, 0x80)
         repeat(10) { mapper.tickCpuCycle() }
         assertThat(mapper.isIrqPending(), equalTo(false))
     }
@@ -152,7 +136,7 @@ class Mapper69Test {
         val mapper = Mapper69(createTestGamePak())
         mapper.command(0xE, 0x05)
         mapper.command(0xF, 0x00)
-        mapper.command(0xD, 0x01)   // IRQ enabled, counter disabled
+        mapper.command(0xD, 0x01)
         repeat(100) { mapper.tickCpuCycle() }
         assertThat(mapper.isIrqPending(), equalTo(false))
         assertThat(mapper.snapshot().irqState!!["irqCounter"], equalTo(5 as Any))
@@ -164,10 +148,10 @@ class Mapper69Test {
         mapper.command(0xE, 0x01)
         mapper.command(0xF, 0x00)
         mapper.command(0xD, 0x81)
-        mapper.tickCpuCycle()   // 1 -> 0
-        mapper.tickCpuCycle()   // 0 -> wrap, IRQ
+        mapper.tickCpuCycle()
+        mapper.tickCpuCycle()
         assertThat(mapper.isIrqPending(), equalTo(true))
-        mapper.command(0xD, 0x00)   // any write to $D acknowledges
+        mapper.command(0xD, 0x00)
         assertThat(mapper.isIrqPending(), equalTo(false))
     }
 
@@ -179,49 +163,33 @@ class Mapper69Test {
         assertThat(mapper.snapshot().irqState!!["irqCounter"], equalTo(0x1234 as Any))
     }
 
-    // ---- $D enable bits are live, not sticky ----
 
-    /**
-     * Writing $D=0x00 (a "pure acknowledge") clears bit 7 and bit 0, so the
-     * counter HALTS and the IRQ will not re-assert until the game re-enables.
-     * This is hardware-accurate FME-7 behaviour (the enable bits are level, not
-     * latched). An earlier sticky-latch workaround asserted the opposite as a
-     * failed attempt at Mr. Gimmick #82; that game's boot is actually driven by
-     * its NMI handler (which fires zero IRQs during boot — see the PPU
-     * pre-render nmiOccurred fix), so the sticky behaviour was both wrong and
-     * unnecessary, and would spuriously re-fire one-shot raster IRQs in other
-     * FME-7 titles (Batman, Gremlins 2).
-     */
     @Test
     fun `writing D=00 halts the counter and the IRQ does not re-assert`() {
         val mapper = Mapper69(createTestGamePak())
         mapper.command(0xE, 0x02)
-        mapper.command(0xF, 0x00)   // counter = 2
-        mapper.command(0xD, 0x81)   // counter-enable + IRQ-enable
+        mapper.command(0xF, 0x00)
+        mapper.command(0xD, 0x81)
 
-        mapper.tickCpuCycle()       // 2 -> 1
-        mapper.tickCpuCycle()       // 1 -> 0
-        mapper.tickCpuCycle()       // 0 -> wrap, IRQ fires
+        mapper.tickCpuCycle()
+        mapper.tickCpuCycle()
+        mapper.tickCpuCycle()
         assertThat("IRQ fired on underflow", mapper.isIrqPending(), equalTo(true))
 
-        mapper.command(0xD, 0x00)   // pure acknowledge: ack + clear both enables
+        mapper.command(0xD, 0x00)
         assertThat("IRQ acked", mapper.isIrqPending(), equalTo(false))
 
-        // Counter must be HALTED (bit 7 cleared) ...
         val counterAfterAck = mapper.snapshot().irqState!!["irqCounter"] as Int
         repeat(50) { mapper.tickCpuCycle() }
         assertThat("counter frozen while counter-enable is clear",
             mapper.snapshot().irqState!!["irqCounter"] as Int, equalTo(counterAfterAck))
 
-        // ... and even a full wrap-around's worth of ticks must NOT re-assert
-        // the IRQ, because both the counter and the IRQ-enable bit are off.
-        mapper.command(0xD, 0x80)              // re-enable counter ONLY (IRQ still masked)
+        mapper.command(0xD, 0x80)
         repeat(0x10000) { mapper.tickCpuCycle() }
         assertThat("IRQ stays masked with bit 0 clear even across a wrap",
             mapper.isIrqPending(), equalTo(false))
     }
 
-    // ---- Save / load ----
 
     @Test
     fun `save and load round-trips banking and IRQ state`() {

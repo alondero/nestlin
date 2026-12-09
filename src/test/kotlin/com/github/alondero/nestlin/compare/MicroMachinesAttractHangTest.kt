@@ -11,13 +11,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.streams.toList
 
-/**
- * Long attract-mode run for Micro Machines (mapper 71). The attract sequence plays a
- * demo race, which exercises the same gameplay/render path as a real race. This test
- * runs ~2500 frames (~42s) and watches for a stall: the user reported the game
- * "hangs when starting a race". A stall shows up as the instruction count plateauing
- * (CPU parked in a spin loop that never breaks) across many frames.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class MicroMachinesAttractHangTest {
 
@@ -27,7 +20,7 @@ class MicroMachinesAttractHangTest {
 
         val nestlin = Nestlin().apply { config.speedThrottlingEnabled = false }
         var frame = 0
-        val samples = mutableListOf<Pair<Int, Int>>() // frame -> instructionCount
+        val samples = mutableListOf<Pair<Int, Int>>()
         nestlin.addFrameListener(object : FrameListener {
             override fun frameUpdated(f: Frame) {
                 frame++
@@ -52,8 +45,6 @@ class MicroMachinesAttractHangTest {
             println("  frame ${samples[i].first}: +$delta instructions")
             if (delta < minDelta) minDelta = delta
         }
-        // A live game executes thousands of instructions per 100 frames. A near-zero
-        // delta over a 100-frame window means the CPU is stuck in a spin loop = hang.
         if (samples.size >= 2) {
             org.junit.jupiter.api.Assertions.assertTrue(minDelta > 10_000
             , "Attract demo stalled: a 100-frame window advanced only $minDelta instructions")

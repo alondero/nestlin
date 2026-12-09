@@ -6,7 +6,6 @@
 
 #include <ctype.h>
 
-/* ===================================================== */
 
 static struct rc_hash_cdreader g_cdreader_funcs;
 static struct rc_hash_cdreader* g_cdreader = NULL;
@@ -90,14 +89,12 @@ static uint32_t rc_cd_find_file_sector(const rc_hash_iterator_t* iterator, void*
   if (!track_handle)
     return 0;
 
-  /* we start at the root. don't need to explicitly find it */
   if (*path == '\\')
     ++path;
 
   filename_length = strlen(path);
   slash = strrchr(path, '\\');
   if (slash) {
-    /* find the directory record for the first part of the path */
     memcpy(buffer, path, slash - path);
     buffer[slash - path] = '\0';
 
@@ -112,33 +109,26 @@ static uint32_t rc_cd_find_file_sector(const rc_hash_iterator_t* iterator, void*
   else {
     uint32_t logical_block_size;
 
-    /* find the cd information */
     if (!rc_cd_read_sector(iterator, track_handle, rc_cd_first_track_sector(iterator, track_handle) + 16, buffer, 256))
       return 0;
 
-    /* the directory_record starts at 156, the sector containing the table of contents is 2 bytes into that.
-     * https://www.cdroller.com/htm/readdata.html
-     */
     sector = buffer[156 + 2] | (buffer[156 + 3] << 8) | (buffer[156 + 4] << 16);
 
-    /* if the table of contents spans more than one sector, it's length of section will exceed it's logical block size */
-    logical_block_size = (buffer[128] | (buffer[128 + 1] << 8)); /* logical block size */
+    logical_block_size = (buffer[128] | (buffer[128 + 1] << 8));
     if (logical_block_size == 0) {
       num_sectors = 1;
     } else {
-      num_sectors = (buffer[156 + 10] | (buffer[156 + 11] << 8) | (buffer[156 + 12] << 16) | (buffer[156 + 13] << 24)); /* length of section */
+      num_sectors = (buffer[156 + 10] | (buffer[156 + 11] << 8) | (buffer[156 + 12] << 16) | (buffer[156 + 13] << 24));
       num_sectors /= logical_block_size;
     }
   }
 
-  /* fetch and process the directory record */
   if (!rc_cd_read_sector(iterator, track_handle, sector, buffer, sizeof(buffer)))
     return 0;
 
   tmp = buffer;
   do {
     if (tmp >= buffer + sizeof(buffer) || !*tmp) {
-      /* end of this path table block. if the path table spans multiple sectors, keep scanning */
       if (num_sectors > 1) {
         --num_sectors;
         if (rc_cd_read_sector(iterator, track_handle, ++sector, buffer, sizeof(buffer))) {
@@ -149,7 +139,6 @@ static uint32_t rc_cd_find_file_sector(const rc_hash_iterator_t* iterator, void*
       break;
     }
 
-    /* filename is 33 bytes into the record and the format is "FILENAME;version" or "DIRECTORY" */
     if ((tmp[32] == filename_length || tmp[33 + filename_length] == ';') &&
         strncasecmp((const char*)(tmp + 33), path, filename_length) == 0) {
       sector = tmp[2] | (tmp[3] << 8) | (tmp[4] << 16);
@@ -162,14 +151,12 @@ static uint32_t rc_cd_find_file_sector(const rc_hash_iterator_t* iterator, void*
       return sector;
     }
 
-    /* the first byte of the record is the length of the record */
     tmp += *tmp;
   } while (1);
 
   return 0;
 }
 
-/* ===================================================== */
 
 static int rc_hash_cd_file(md5_state_t* md5, const rc_hash_iterator_t* iterator, void* track_handle, uint32_t sector, const char* name, uint32_t size, const char* description)
 {
@@ -187,7 +174,7 @@ static int rc_hash_cd_file(md5_state_t* md5, const rc_hash_iterator_t* iterator,
   else
     rc_hash_iterator_verbose_formatted(iterator, "Hashing %s contents (%u bytes @ sector %u)", description, size, sector);
 
-  if (size < (unsigned)num_read) /* we read a whole sector - only hash the part containing file data */
+  if (size < (unsigned)num_read)
     num_read = (size_t)size;
 
   do {
@@ -207,7 +194,6 @@ static int rc_hash_cd_file(md5_state_t* md5, const rc_hash_iterator_t* iterator,
   return 1;
 }
 
-/* ===================================================== */
 
 int rc_hash_3do(char hash[33], const rc_hash_iterator_t* iterator)
 {
@@ -224,50 +210,36 @@ int rc_hash_3do(char hash[33], const rc_hash_iterator_t* iterator)
   if (!track_handle)
     return rc_hash_iterator_error(iterator, "Could not open track");
 
-  /* the Opera filesystem stores the volume information in the first 132 bytes of sector 0
-   * https://github.com/barbeque/3dodump/blob/master/OperaFS-Format.md
-   */
   if (rc_cd_read_sector(iterator, track_handle, 0, buffer, 132) >= 132 &&
       memcmp(buffer, operafs_identifier, sizeof(operafs_identifier)) == 0) {
     rc_hash_iterator_verbose_formatted(iterator, "Found 3DO CD, title=%.32s", &buffer[0x28]);
 
-    /* include the volume header in the hash */
     md5_init(&md5);
     md5_append(&md5, buffer, 132);
 
-    /* the block size is at offset 0x4C (assume 0x4C is always 0) */
     block_size = buffer[0x4D] * 65536 + buffer[0x4E] * 256 + buffer[0x4F];
 
-    /* the root directory block location is at offset 0x64 (and duplicated several
-     * times, but we just look at the primary record) (assume 0x64 is always 0)*/
     block_location = buffer[0x65] * 65536 + buffer[0x66] * 256 + buffer[0x67];
 
-    /* multiply the block index by the block size to get the real address */
     block_location *= block_size;
 
-    /* convert that to a sector and read it */
     sector = block_location / 2048;
 
     do {
       rc_cd_read_sector(iterator, track_handle, sector, buffer, sizeof(buffer));
 
-      /* offset to start of entries is at offset 0x10 (assume 0x10 and 0x11 are always 0) */
       offset = buffer[0x12] * 256 + buffer[0x13];
 
-      /* offset to end of entries is at offset 0x0C (assume 0x0C is always 0) */
       stop = buffer[0x0D] * 65536 + buffer[0x0E] * 256 + buffer[0x0F];
 
       while (offset < stop) {
-        if (buffer[offset + 0x03] == 0x02) { /* file */
+        if (buffer[offset + 0x03] == 0x02) {
           if (strcasecmp((const char*)&buffer[offset + 0x20], "LaunchMe") == 0) {
-            /* the block size is at offset 0x0C (assume 0x0C is always 0) */
             block_size = buffer[offset + 0x0D] * 65536 + buffer[offset + 0x0E] * 256 + buffer[offset + 0x0F];
 
-            /* the block location is at offset 0x44 (assume 0x44 is always 0) */
             block_location = buffer[offset + 0x45] * 65536 + buffer[offset + 0x46] * 256 + buffer[offset + 0x47];
             block_location *= block_size;
 
-            /* the file size is at offset 0x10 (assume 0x10 is always 0) */
             size = (size_t)buffer[offset + 0x11] * 65536 + buffer[offset + 0x12] * 256 + buffer[offset + 0x13];
 
             rc_hash_iterator_verbose_formatted(iterator, "Hashing header (%u bytes) and %.32s (%u bytes) ", 132, &buffer[offset + 0x20], (unsigned)size);
@@ -276,21 +248,17 @@ int rc_hash_3do(char hash[33], const rc_hash_iterator_t* iterator)
           }
         }
 
-        /* the number of extra copies of the file is at offset 0x40 (assume 0x40-0x42 are always 0) */
         offset += 0x48 + buffer[offset + 0x43] * 4;
       }
 
       if (size != 0)
         break;
 
-      /* did not find the file, see if the directory listing is continued in another sector */
       offset = buffer[0x02] * 256 + buffer[0x03];
 
-      /* no more sectors to search*/
       if (offset == 0xFFFF)
         break;
 
-      /* get next sector */
       offset *= block_size;
       sector = (block_location + offset) / 2048;
     } while (1);
@@ -334,11 +302,8 @@ int rc_hash_dreamcast(char hash[33], const rc_hash_iterator_t* iterator)
   md5_state_t md5;
   int i = 0;
 
-  /* track 03 is the data track that contains the TOC and IP.BIN */
   track_handle = rc_cd_open_track(iterator, 3);
   if (track_handle) {
-    /* first 256 bytes from first sector should have IP.BIN structure that stores game meta information
-     * https://mc.pp.se/dc/ip.bin.html */
     rc_cd_read_sector(iterator, track_handle, rc_cd_first_track_sector(iterator, track_handle), buffer, sizeof(buffer));
   }
 
@@ -346,20 +311,17 @@ int rc_hash_dreamcast(char hash[33], const rc_hash_iterator_t* iterator)
     if (track_handle)
       rc_cd_close_track(iterator, track_handle);
 
-    /* not a gd-rom dreamcast file. check for mil-cd by looking for the marker in the first data track */
     track_handle = rc_cd_open_track(iterator, RC_HASH_CDTRACK_FIRST_DATA);
     if (!track_handle)
       return rc_hash_iterator_error(iterator, "Could not open track");
 
     rc_cd_read_sector(iterator, track_handle, rc_cd_first_track_sector(iterator, track_handle), buffer, sizeof(buffer));
     if (memcmp(&buffer[0], "SEGA SEGAKATANA ", 16) != 0) {
-      /* did not find marker on track 3 or first data track */
       rc_cd_close_track(iterator, track_handle);
       return rc_hash_iterator_error(iterator, "Not a Dreamcast CD");
     }
   }
 
-  /* start the hash with the game meta information */
   md5_init(&md5);
   md5_append(&md5, (md5_byte_t*)buffer, 256);
 
@@ -372,14 +334,10 @@ int rc_hash_dreamcast(char hash[33], const rc_hash_iterator_t* iterator)
     rc_hash_iterator_verbose_formatted(iterator, "Found Dreamcast CD: %.128s (%.16s)", (const char*)&buffer[0x80], (const char*)&buffer[0x40]);
   }
 
-  /* the boot filename is 96 bytes into the meta information (https://mc.pp.se/dc/ip0000.bin.html) */
-  /* remove whitespace from bootfile */
   i = 0;
   while (!isspace((unsigned char)buffer[96 + i]) && i < 16)
     ++i;
 
-  /* sometimes boot file isn't present on meta information.
-   * nothing can be done, as even the core doesn't run the game in this case. */
   if (i == 0) {
     rc_cd_close_track(iterator, track_handle);
     return rc_hash_iterator_error(iterator, "Boot executable not specified on IP.BIN");
@@ -395,12 +353,10 @@ int rc_hash_dreamcast(char hash[33], const rc_hash_iterator_t* iterator)
   }
 
   if (rc_cd_read_sector(iterator, track_handle, sector, buffer, 1)) {
-    /* the boot executable is in the primary data track */
   }
   else {
     rc_cd_close_track(iterator, track_handle);
 
-    /* the boot executable is normally in the last track */
     track_handle = rc_cd_open_track(iterator, RC_HASH_CDTRACK_LAST);
   }
 
@@ -431,7 +387,6 @@ static int rc_hash_nintendo_disc_partition(md5_state_t* md5, const rc_hash_itera
   uint64_t remaining_size;
   const uint32_t MAX_CHUNK_SIZE = 1024 * 1024;
 
-  /* GetApploaderSize */
   rc_file_seek(iterator, file_handle, part_offset + BASE_HEADER_SIZE + 0x14, SEEK_SET);
   apploader_header_size = 0x20;
   rc_file_read(iterator, file_handle, quad_buffer, 4);
@@ -443,7 +398,6 @@ static int rc_hash_nintendo_disc_partition(md5_state_t* md5, const rc_hash_itera
   header_size = BASE_HEADER_SIZE + apploader_header_size + apploader_body_size + apploader_trailer_size;
   if (header_size > MAX_HEADER_SIZE) header_size = MAX_HEADER_SIZE;
 
-  /* Hash headers */
   buffer = (uint8_t*)malloc(header_size);
   if (!buffer) {
     rc_file_close(iterator, file_handle);
@@ -454,16 +408,12 @@ static int rc_hash_nintendo_disc_partition(md5_state_t* md5, const rc_hash_itera
   rc_hash_iterator_verbose_formatted(iterator, "Hashing %u byte partition header", header_size);
   md5_append(md5, buffer, header_size);
 
-  /* GetBootDOLOffset
-   * Base header size is guaranteed larger than 0x423 therefore buffer contains dol_offset right now
-   */
   dol_offset = (((uint64_t)buffer[0x420] << 24) |
     ((uint64_t)buffer[0x421] << 16) |
     ((uint64_t)buffer[0x422] << 8) |
     (uint64_t)buffer[0x423]) << wii_shift;
   free(buffer);
 
-  /* Find offsets and sizes for the 7 main.dol code segments and 11 main.dol data segments */
   rc_file_seek(iterator, file_handle, part_offset + dol_offset, SEEK_SET);
   rc_file_read(iterator, file_handle, addr_buffer, 0xD8);
   for (ix = 0; ix < 18; ix++) {
@@ -477,7 +427,6 @@ static int rc_hash_nintendo_disc_partition(md5_state_t* md5, const rc_hash_itera
       (uint64_t)addr_buffer[0x93 + ix * 4]) << wii_shift;
   }
 
-  /* Iterate through the 18 main.dol segments and hash each */
   buffer = (uint8_t*)malloc(MAX_CHUNK_SIZE);
   if (!buffer) {
     rc_file_close(iterator, file_handle);
@@ -521,7 +470,6 @@ int rc_hash_gamecube(char hash[33], const rc_hash_iterator_t* iterator)
     return rc_hash_iterator_error(iterator, "Could not open file");
 
   md5_init(&md5);
-  /* Check Magic Word */
   rc_file_seek(iterator, file_handle, 0x1c, SEEK_SET);
   rc_file_read(iterator, file_handle, quad_buffer, 4);
   if (quad_buffer[0] == 0xC2 && quad_buffer[1] == 0x33 && quad_buffer[2] == 0x9F && quad_buffer[3] == 0x3D)
@@ -529,7 +477,6 @@ int rc_hash_gamecube(char hash[33], const rc_hash_iterator_t* iterator)
   else
     success = rc_hash_iterator_error(iterator, "Not a Gamecube disc");
 
-  /* Finalize */
   rc_file_close(iterator, file_handle);
 
   if (success)
@@ -538,7 +485,6 @@ int rc_hash_gamecube(char hash[33], const rc_hash_iterator_t* iterator)
   return 0;
 }
 
-/* helper variable only used for testing */
 const char* _rc_hash_jaguar_cd_homebrew_hash = NULL;
 
 int rc_hash_jaguar_cd(char hash[33], const rc_hash_iterator_t* iterator)
@@ -553,17 +499,10 @@ int rc_hash_jaguar_cd(char hash[33], const rc_hash_iterator_t* iterator)
   uint32_t remaining;
   uint32_t i;
 
-  /* Jaguar CD header is in the first sector of the first data track OF THE SECOND SESSION.
-   * The first track must be an audio track, but may be a warning message or actual game audio */
   track_handle = rc_cd_open_track(iterator, RC_HASH_CDTRACK_FIRST_OF_SECOND_SESSION);
   if (!track_handle)
     return rc_hash_iterator_error(iterator, "Could not open track");
 
-  /* The header is an unspecified distance into the first sector, but usually two bytes in.
-   * It consists of 64 bytes of "TAIR" or "ATRI" repeating, depending on whether or not the data 
-   * is byteswapped. Then another 32 byte that reads "ATARI APPROVED DATA HEADER ATRI "
-   * (possibly byteswapped). Then a big-endian 32-bit value for the address where the boot code
-   * should be loaded, and a second big-endian 32-bit value for the size of the boot code. */ 
   sector = rc_cd_first_track_sector(iterator, track_handle);
   rc_cd_read_sector(iterator, track_handle, sector, buffer, sizeof(buffer));
 
@@ -582,12 +521,12 @@ int rc_hash_jaguar_cd(char hash[33], const rc_hash_iterator_t* iterator)
     }
   }
 
-  if (size == 0) { /* did not see ATARI APPROVED DATA HEADER */
+  if (size == 0) {
     rc_cd_close_track(iterator, track_handle);
     return rc_hash_iterator_error(iterator, "Not a Jaguar CD");
   }
 
-  i = 0; /* only loop once */
+  i = 0;
   do {
     md5_init(&md5);
 
@@ -621,14 +560,11 @@ int rc_hash_jaguar_cd(char hash[33], const rc_hash_iterator_t* iterator)
 
     rc_hash_finalize(iterator, &md5, hash);
 
-    /* homebrew games all seem to have the same boot executable and store the actual game code in track 2.
-     * if we generated something other than the homebrew hash, return it. assume all homebrews are byteswapped. */
     if (strcmp(hash, "254487b59ab21bc005338e85cbf9fd2f") != 0 || !byteswapped) {
       if (_rc_hash_jaguar_cd_homebrew_hash == NULL || strcmp(hash, _rc_hash_jaguar_cd_homebrew_hash) != 0)
         return 1;
     }
 
-    /* if we've already been through the loop a second time, just return the hash */
     if (i == 1)
       return 1;
     ++i;
@@ -639,14 +575,11 @@ int rc_hash_jaguar_cd(char hash[33], const rc_hash_iterator_t* iterator)
     if (!track_handle)
       return rc_hash_iterator_error(iterator, "Could not open track");
 
-    /* track 2 of the homebrew code has the 64 bytes or ATRI followed by 32 bytes of "ATARI APPROVED DATA HEADER ATRI!",
-     * then 64 bytes of KART repeating. */
     sector = rc_cd_first_track_sector(iterator, track_handle);
     rc_cd_read_sector(iterator, track_handle, sector, buffer, sizeof(buffer));
     if (memcmp(&buffer[0x5E], "RT!IRTKA", 8) != 0)
       return rc_hash_iterator_error(iterator, "Homebrew executable not found in track 2");
 
-    /* found KART data*/
     rc_hash_iterator_verbose(iterator, "Found KART data in track 2");
 
     offset = 0xA6;
@@ -666,9 +599,6 @@ int rc_hash_neogeo_cd(char hash[33], const rc_hash_iterator_t* iterator)
   if (!track_handle)
     return rc_hash_iterator_error(iterator, "Could not open track");
 
-  /* https://wiki.neogeodev.org/index.php?title=IPL_file, https://wiki.neogeodev.org/index.php?title=PRG_file
-   * IPL file specifies data to be loaded before the game starts. PRG files are the executable code
-   */
   sector = rc_cd_find_file_sector(iterator, track_handle, "IPL.TXT", &size);
   if (!sector) {
     rc_cd_close_track(iterator, track_handle);
@@ -718,25 +648,16 @@ static int rc_hash_pce_track(char hash[33], void* track_handle, const rc_hash_it
   uint32_t sector, num_sectors;
   uint32_t size;
 
-  /* the PC-Engine uses the second sector to specify boot information and program name.
-   * the string "PC Engine CD-ROM SYSTEM" should exist at 32 bytes into the sector
-   * http://shu.sheldows.com/shu/download/pcedocs/pce_cdrom.html
-   */
   if (rc_cd_read_sector(iterator, track_handle, rc_cd_first_track_sector(iterator, track_handle) + 1, buffer, 128) < 128)
     return rc_hash_iterator_error(iterator, "Not a PC Engine CD");
 
-  /* normal PC Engine CD will have a header block in sector 1 */
   if (memcmp("PC Engine CD-ROM SYSTEM", &buffer[32], 23) == 0) {
-    /* the title of the disc is the last 22 bytes of the header */
     md5_init(&md5);
     md5_append(&md5, &buffer[106], 22);
 
     buffer[128] = '\0';
     rc_hash_iterator_verbose_formatted(iterator, "Found PC Engine CD, title=%.22s", &buffer[106]);
 
-    /* the first three bytes specify the sector of the program data, and the fourth byte
-     * is the number of sectors.
-     */
     sector = (buffer[0] << 16) + (buffer[1] << 8) + buffer[2];
     num_sectors = buffer[3];
 
@@ -751,7 +672,6 @@ static int rc_hash_pce_track(char hash[33], void* track_handle, const rc_hash_it
       --num_sectors;
     }
   }
-  /* GameExpress CDs use a standard Joliet filesystem - locate and hash the BOOT.BIN */
   else if ((sector = rc_cd_find_file_sector(iterator, track_handle, "BOOT.BIN", &size)) != 0 && size < MAX_BUFFER_SIZE) {
     md5_init(&md5);
     while (size > sizeof(buffer)) {
@@ -795,18 +715,15 @@ int rc_hash_pcfx_cd(char hash[33], const rc_hash_iterator_t* iterator)
   md5_state_t md5;
   int sector, num_sectors;
 
-  /* PC-FX executable can be in any track. Assume it's in the largest data track and check there first */
   track_handle = rc_cd_open_track(iterator, RC_HASH_CDTRACK_LARGEST);
   if (!track_handle)
     return rc_hash_iterator_error(iterator, "Could not open track");
 
-  /* PC-FX CD will have a header marker in sector 0 */
   sector = rc_cd_first_track_sector(iterator, track_handle);
   rc_cd_read_sector(iterator, track_handle, sector, buffer, 32);
   if (memcmp("PC-FX:Hu_CD-ROM", &buffer[0], 15) != 0) {
     rc_cd_close_track(iterator, track_handle);
 
-    /* not found in the largest data track, check track 2 */
     track_handle = rc_cd_open_track(iterator, 2);
     if (!track_handle)
       return rc_hash_iterator_error(iterator, "Could not open track");
@@ -816,9 +733,6 @@ int rc_hash_pcfx_cd(char hash[33], const rc_hash_iterator_t* iterator)
   }
 
   if (memcmp("PC-FX:Hu_CD-ROM", &buffer[0], 15) == 0) {
-    /* PC-FX boot header fills the first two sectors of the disc
-     * https://bitbucket.org/trap15/pcfxtools/src/master/pcfx-cdlink.c
-     * the important stuff is the first 128 bytes of the second sector (title being the first 32) */
     rc_cd_read_sector(iterator, track_handle, sector + 1, buffer, 128);
 
     md5_init(&md5);
@@ -826,10 +740,8 @@ int rc_hash_pcfx_cd(char hash[33], const rc_hash_iterator_t* iterator)
 
     rc_hash_iterator_verbose_formatted(iterator, "Found PC-FX CD, title=%.32s", &buffer[0]);
 
-    /* the program sector is in bytes 33-36 (assume byte 36 is 0) */
     sector = (buffer[34] << 16) + (buffer[33] << 8) + buffer[32];
 
-    /* the number of sectors the program occupies is in bytes 37-40 (assume byte 40 is 0) */
     num_sectors = (buffer[38] << 16) + (buffer[37] << 8) + buffer[36];
 
     rc_hash_iterator_verbose_formatted(iterator, "Hashing %d sectors starting at sector %d", num_sectors, sector);
@@ -847,7 +759,6 @@ int rc_hash_pcfx_cd(char hash[33], const rc_hash_iterator_t* iterator)
     int result = 0;
     rc_cd_read_sector(iterator, track_handle, sector + 1, buffer, 128);
 
-    /* some PC-FX CDs still identify as PCE CDs */
     if (memcmp("PC Engine CD-ROM SYSTEM", &buffer[32], 23) == 0)
       result = rc_hash_pce_track(hash, track_handle, iterator);
 
@@ -917,7 +828,6 @@ static int rc_hash_find_playstation_executable(const rc_hash_iterator_t* iterato
       }
     }
 
-    /* advance to end of line */
     while (*ptr && *ptr != '\n')
       ++ptr;
   }
@@ -957,15 +867,9 @@ int rc_hash_psx(char hash[33], const rc_hash_iterator_t* iterator)
       rc_hash_iterator_verbose_formatted(iterator, "%s did not contain PS-X EXE marker", exe_name);
     }
     else {
-      /* the PS-X EXE header specifies the executable size as a 4-byte value 28 bytes into the header, which doesn't
-       * include the header itself. We want to include the header in the hash, so append another 2048 to that value.
-       */
       size = (((uint8_t)buffer[31] << 24) | ((uint8_t)buffer[30] << 16) | ((uint8_t)buffer[29] << 8) | (uint8_t)buffer[28]) + 2048;
     }
 
-    /* there's a few games that use a singular engine and only differ via their data files. luckily, they have unique
-     * serial numbers, and use the serial number as the boot file in the standard way. include the boot file name in the hash.
-     */
     md5_init(&md5);
     md5_append(&md5, (md5_byte_t*)exe_name, (int)strlen(exe_name));
 
@@ -1003,9 +907,6 @@ int rc_hash_ps2(char hash[33], const rc_hash_iterator_t* iterator)
     if (memcmp(buffer, "\x7f\x45\x4c\x46", 4) != 0)
       rc_hash_iterator_verbose_formatted(iterator, "%s did not contain ELF marker", exe_name);
 
-    /* there's a few games that use a singular engine and only differ via their data files. luckily, they have unique
-     * serial numbers, and use the serial number as the boot file in the standard way. include the boot file name in the hash.
-     */
     md5_init(&md5);
     md5_append(&md5, (md5_byte_t*)exe_name, (int)strlen(exe_name));
 
@@ -1025,11 +926,6 @@ int rc_hash_psp(char hash[33], const rc_hash_iterator_t* iterator)
   uint32_t size;
   md5_state_t md5;
 
-  /* https://www.psdevwiki.com/psp/PBP
-   * A PBP file is an archive containing the PARAM.SFO, primary executable, and a bunch of metadata.
-   * While we could extract the PARAM.SFO and primary executable to mimic the normal PSP hashing logic,
-   * it's easier to just hash the entire file. This also helps alleviate issues where the primary
-   * executable is just a game engine and the only differentiating data would be the metadata. */
   if (rc_path_compare_extension(iterator->path, "pbp"))
     return rc_hash_whole_file(hash, iterator);
 
@@ -1037,10 +933,6 @@ int rc_hash_psp(char hash[33], const rc_hash_iterator_t* iterator)
   if (!track_handle)
     return rc_hash_iterator_error(iterator, "Could not open track");
 
-  /* http://www.romhacking.net/forum/index.php?topic=30899.0
-   * PSP_GAME/PARAM.SFO contains key/value pairs identifying the game for the system (i.e. serial number,
-   * name, version). PSP_GAME/SYSDIR/EBOOT.BIN is the encrypted primary executable.
-   */
   sector = rc_cd_find_file_sector(iterator, track_handle, "PSP_GAME\\PARAM.SFO", &size);
   if (!sector) {
     rc_cd_close_track(iterator, track_handle);
@@ -1077,19 +969,11 @@ int rc_hash_sega_cd(char hash[33], const rc_hash_iterator_t* iterator)
   if (!track_handle)
     return rc_hash_iterator_error(iterator, "Could not open track");
 
-  /* the first 512 bytes of sector 0 are a volume header and ROM header that uniquely identify the game.
-   * After that is an arbitrary amount of code that ensures the game is being run in the correct region.
-   * Then more arbitrary code follows that actually starts the boot process. Somewhere in there, the
-   * primary executable is loaded. In many cases, a single game will have multiple executables, so even
-   * if we could determine the primary one, it's just the tip of the iceberg. As such, we've decided that
-   * hashing the volume and ROM headers is sufficient for identifying the game, and we'll have to trust
-   * that our players aren't modifying anything else on the disc.
-   */
   rc_cd_read_sector(iterator, track_handle, 0, buffer, sizeof(buffer));
   rc_cd_close_track(iterator, track_handle);
 
-  if (memcmp(buffer, "SEGADISCSYSTEM  ", 16) != 0 && /* Sega CD */
-      memcmp(buffer, "SEGA SEGASATURN ", 16) != 0) { /* Sega Saturn */
+  if (memcmp(buffer, "SEGADISCSYSTEM  ", 16) != 0 &&
+      memcmp(buffer, "SEGA SEGASATURN ", 16) != 0) {
     return rc_hash_iterator_error(iterator, "Not a Sega CD");
   }
 
@@ -1118,12 +1002,10 @@ static int rc_hash_wii_disc(md5_state_t* md5, const rc_hash_iterator_t* iterator
   uint32_t ix, jx, kx;
   uint8_t encrypted;
 
-  /* Check encryption byte - if 0x61 is 0, disc is encrypted */
   rc_file_seek(iterator, file_handle, 0x61, SEEK_SET);
   rc_file_read(iterator, file_handle, quad_buffer, 1);
   encrypted = (quad_buffer[0] == 0);
 
-  /* Hash main headers */
   buffer = (uint8_t*)malloc(CLUSTER_SIZE);
   if (!buffer)
     return rc_hash_iterator_error(iterator, "Could not allocate temporary buffer");
@@ -1134,12 +1016,10 @@ static int rc_hash_wii_disc(md5_state_t* md5, const rc_hash_iterator_t* iterator
     MAIN_HEADER_SIZE, buffer[0], buffer[1], buffer[2], buffer[3], buffer[4], buffer[5]);
   md5_append(md5, buffer, MAIN_HEADER_SIZE);
 
-  /* Hash region code */
   rc_file_seek(iterator, file_handle, REGION_CODE_ADDRESS, SEEK_SET);
   rc_file_read(iterator, file_handle, quad_buffer, 4);
   md5_append(md5, quad_buffer, 4);
 
-  /* Scan partition table */
   rc_file_seek(iterator, file_handle, 0x40000, SEEK_SET);
   for (ix = 0; ix < 8; ix++) {
     rc_file_read(iterator, file_handle, quad_buffer, 4);
@@ -1168,13 +1048,10 @@ static int rc_hash_wii_disc(md5_state_t* md5, const rc_hash_iterator_t* iterator
     }
   }
 
-  /* Read each partition */
   for (jx = 0; jx < total_partition_count * 2; jx += 2) {
-    /* Don't hash Update partition*/
     if (partition_table[jx + 1] == 1)
       continue;
 
-    /* Hash title metadata */
     rc_file_seek(iterator, file_handle, ((uint64_t)partition_table[jx] << 2) + 0x2A4, SEEK_SET);
     rc_file_read(iterator, file_handle, quad_buffer, 4);
     tmd_size =
@@ -1192,7 +1069,6 @@ static int rc_hash_wii_disc(md5_state_t* md5, const rc_hash_iterator_t* iterator
       tmd_size, partition_table[jx + 1]);
     md5_append(md5, buffer, tmd_size);
 
-    /* Hash partition */
     rc_file_seek(iterator, file_handle, ((uint64_t)partition_table[jx] << 2) + 0x2B8, SEEK_SET);
     rc_file_read(iterator, file_handle, quad_buffer, 4);
     part_offset =
@@ -1211,7 +1087,7 @@ static int rc_hash_wii_disc(md5_state_t* md5, const rc_hash_iterator_t* iterator
         md5_append(md5, buffer, CLUSTER_SIZE);
       }
     }
-    else { /* Decrypted */
+    else {
       if (rc_hash_nintendo_disc_partition(md5, iterator, file_handle, (uint32_t)part_offset, 2) == 0) {
         free(partition_table);
         free(buffer);
@@ -1237,7 +1113,6 @@ static int rc_hash_wiiware(md5_state_t* md5, const rc_hash_iterator_t* iterator,
   rc_file_read(iterator, file_handle, quad_buffer, 4);
   cert_chain_size =
     (quad_buffer[0] << 24) | (quad_buffer[1] << 16) | (quad_buffer[2] << 8) | quad_buffer[3];
-  /* Each content is individually aligned to a 0x40-byte boundary. */
   cert_chain_size = (cert_chain_size + 0x3F) & ~0x3F;
   rc_file_seek(iterator, file_handle, 0x10, SEEK_SET);
   rc_file_read(iterator, file_handle, quad_buffer, 4);
@@ -1253,7 +1128,6 @@ static int rc_hash_wiiware(md5_state_t* md5, const rc_hash_iterator_t* iterator,
 
   tmd_start_addr = 0x40 + cert_chain_size + ticket_size;
 
-  /* Hash TMD */
   buffer = (uint8_t*)malloc(tmd_size);
   if (!buffer)
     return rc_hash_iterator_error(iterator, "Could not allocate TMD buffer");
@@ -1264,31 +1138,25 @@ static int rc_hash_wiiware(md5_state_t* md5, const rc_hash_iterator_t* iterator,
   md5_append(md5, buffer, tmd_size);
   free(buffer);
 
-  /* Get count of content sections */
   rc_file_seek(iterator, file_handle, (uint64_t)tmd_start_addr + 0x1de, SEEK_SET);
   rc_file_read(iterator, file_handle, quad_buffer, 2);
   content_count = (quad_buffer[0] << 8) | quad_buffer[1];
   rc_hash_iterator_verbose_formatted(iterator, "Hashing %u content sections", content_count);
   content_addr = tmd_start_addr + tmd_size;
   for (ix = 0; ix < content_count; ix++) {
-    /* Get content section size */
     rc_file_seek(iterator, file_handle, (uint64_t)tmd_start_addr + 0x1e4 + 8 + ix * 0x24, SEEK_SET);
     rc_file_read(iterator, file_handle, quad_buffer, 4);
     if (quad_buffer[0] == 0x00 && quad_buffer[1] == 0x00 && quad_buffer[2] == 0x00 && quad_buffer[3] == 0x00) {
       rc_file_read(iterator, file_handle, quad_buffer, 4);
       content_size =
         (quad_buffer[0] << 24) | (quad_buffer[1] << 16) | (quad_buffer[2] << 8) | quad_buffer[3];
-      /* Padding between content should be ignored. But because the content data is encrypted,
-      the size to hash for each content should be rounded up to the size of an AES block (16 bytes). */
       content_size = (content_size + 0x0F) & ~0x0F;
     }
     else {
-      /* size > 4GB, just assume MAX_BUFFER_SIZE */
       content_size = MAX_BUFFER_SIZE;
     }
     buffer_size = (content_size > MAX_BUFFER_SIZE) ? MAX_BUFFER_SIZE : content_size;
 
-    /* Hash content */
     buffer = (uint8_t*)malloc(buffer_size);
     if (!buffer)
       return rc_hash_iterator_error(iterator, "Could not allocate content buffer");
@@ -1317,7 +1185,6 @@ int rc_hash_wii(char hash[33], const rc_hash_iterator_t* iterator)
     return rc_hash_iterator_error(iterator, "Could not open file");
 
   md5_init(&md5);
-  /* Check Magic Words */
   rc_file_seek(iterator, file_handle, 0x18, SEEK_SET);
   rc_file_read(iterator, file_handle, quad_buffer, 4);
   if (quad_buffer[0] == 0x5D && quad_buffer[1] == 0x1C && quad_buffer[2] == 0x9E && quad_buffer[3] == 0xA3) {
@@ -1332,7 +1199,6 @@ int rc_hash_wii(char hash[33], const rc_hash_iterator_t* iterator)
       success = rc_hash_iterator_error(iterator, "Not a supported Wii file");
   }
 
-  /* Finalize */
   rc_file_close(iterator, file_handle);
 
   if (success)

@@ -8,19 +8,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Headless verification test for mapper implementations.
- *
- * Runs the emulator for a short period and checks that frames are rendered
- * (not black screens or major glitches).
- *
- * This test harness is separate from the production UI code.
- */
 class MapperVerificationTest {
 
-    /**
-     * Verifies that a ROM with the given mapper produces valid graphical output.
-     */
     private fun verifyMapper(romPath: Path, mapperId: Int, durationSeconds: Int = 15, requiredFrames: Int = 3) {
         val nonBlackFrameCount = AtomicInteger(0)
         val frameCountRef = intArrayOf(0)
@@ -31,8 +20,6 @@ class MapperVerificationTest {
             addFrameListener(object : FrameListener {
                 override fun frameUpdated(frame: Frame) {
                     frameCountRef[0] = frameCount
-                    // Skip first frame (often black during init)
-                    // Capture at 3s, 6s, 9s, 12s, 15s (every 180 frames at 60fps)
                     if (frameCount > 0 && frameCount % 180 == 0) {
                         val nonBlackPixels = frame.scanlines
                             .sumOf { scanline -> scanline.count { it != 0x000000 } }
@@ -43,7 +30,6 @@ class MapperVerificationTest {
                             println("[MapperVerification] Mapper $mapperId: frame $frameCount is all black")
                         }
                     }
-                    // Run for duration + buffer
                     if (frameCount > (durationSeconds + 2) * 60) stop()
                     frameCount++
                 }
@@ -67,7 +53,6 @@ class MapperVerificationTest {
             return
         }
 
-        // Paperboy uses NINA-003 (mapper variant compatible with CNROM)
         val gamePak = com.github.alondero.nestlin.gamepak.GamePak(Files.readAllBytes(romPath))
         println("[MapperVerification] Paperboy: PRG ROM = ${gamePak.programRom.size / 1024}KB, " +
                 "CHR ROM = ${gamePak.chrRom.size / 1024}KB, mapper = ${gamePak.header.mapper}")
@@ -88,8 +73,6 @@ class MapperVerificationTest {
         println("[MapperVerification] Castlevania: PRG ROM = ${prgKB}KB, " +
                 "CHR ROM = ${gamePak.chrRom.size / 1024}KB, mapper = ${gamePak.header.mapper}")
 
-        // Castlevania has 128KB PRG which uses UNROM-style PRG banking
-        // Our Mapper 2 now implements UNROM with 16KB PRG bank switching
         println("[MapperVerification] Castlevania uses UNROM variant with 16KB PRG banking")
 
         verifyMapper(romPath, mapperId = 2)

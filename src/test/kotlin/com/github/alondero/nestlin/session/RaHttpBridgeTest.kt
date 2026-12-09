@@ -7,12 +7,6 @@ import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/**
- * [RaHttpBridge] against the fake façade + fake transport. The bridge must
- * complete every request it hands to the transport exactly once — rcheevos
- * releases its per-request state (and a login's single-flight guard) only
- * on completion, so a lost completion hangs that operation forever.
- */
 class RaHttpBridgeTest {
 
     private val handle: Pointer = Pointer.createConstant(0L)
@@ -25,7 +19,6 @@ class RaHttpBridgeTest {
         bridge.stop()
     }
 
-    /** rcheevos parses `body_length` bytes, so the length must be the UTF-8 byte count, not the char count. */
     @Test
     fun `response body reaches the facade as the exact bytes received`() {
         val body = """{"Success":true,"User":"Ålice ✓"}""".toByteArray(Charsets.UTF_8)

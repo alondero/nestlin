@@ -8,9 +8,6 @@ on:
       - '**/*.yml'
       - '**/*.yaml'
       - 'tools/docs_lint.py'
-      # Mapper dispatch is enforced by the linter; trigger on changes to
-      # GamePak.kt so a new mapper cannot bypass the docs check by only
-      # touching Kotlin source.
       - 'src/main/kotlin/com/github/alondero/nestlin/gamepak/GamePak.kt'
       - 'MAPPER_SUPPORT.md'
   pull_request:

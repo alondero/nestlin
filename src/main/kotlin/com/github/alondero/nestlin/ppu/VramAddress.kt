@@ -7,25 +7,14 @@ import java.io.DataInput
 import java.io.DataOutput
 
 class VramAddress {
-    /** 15 bit register
-    yyy NN YYYYY XXXXX
-    ||| || ||||| +++++-- coarse X scroll
-    ||| || +++++-------- coarse Y scroll
-    ||| |+-------------- horizontal nametable select
-    ||| +--------------- vertical nametable select
-    +++----------------- fine Y scroll
-     */
 
     var coarseXScroll = 0
-    var coarseYScroll = 0 // 5 bits so maximum value is 31
+    var coarseYScroll = 0
     var horizontalNameTable = false
     var verticalNameTable = false
-    var fineYScroll = 0 // 3 bits so maximum value is 7 - wraps to coarseY if overflows
+    var fineYScroll = 0
 
     fun setUpper7Bits(bits: Byte) {
-        // Hardware forces bit 14 of t (fine Y bit 2) to ZERO on the first $2006
-        // write — only fine Y bits 0-1 arrive in the written byte. Preserving a
-        // stale bit 2 from an earlier $2005 write offsets rendering by 4 rows.
         fineYScroll = (bits.toUnsignedInt() shr 4) and 0x03
         horizontalNameTable = bits.isBitSet(2)
         verticalNameTable = bits.isBitSet(3)
@@ -61,11 +50,6 @@ class VramAddress {
         if (fineYScroll > 7) {
             fineYScroll = 0
 
-            // Canonical loopy-register vertical-wrap algorithm (nesdev wiki):
-            // check coarseYScroll BEFORE incrementing. Only the 29 -> 0 transition
-            // toggles the vertical nametable; 31 -> 0 wraps silently. The 30 -> 31
-            // transition is a plain increment (no toggle, no reset) — the previous
-            // implementation toggled AND zeroed at 30, which is wrong.
             when (coarseYScroll) {
                 29 -> {
                     coarseYScroll = 0
@@ -91,11 +75,9 @@ class VramAddress {
     }
 
     fun increment(amount: Int) {
-        // Simple 14-bit increment for $2007 access
         var addr = asAddress()
         addr = (addr + amount) and 0x3FFF
 
-        // Decompose back into fields
         coarseXScroll = addr and 0x1F
         coarseYScroll = (addr shr 5) and 0x1F
         horizontalNameTable = (addr shr 10).isBitSet(0)

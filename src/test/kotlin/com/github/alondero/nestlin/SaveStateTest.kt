@@ -10,15 +10,6 @@ import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-/**
- * Round-trip tests for the save state subsystem.
- *
- * Two distinct invariants verified:
- *  1. **Idempotence** — `save → load → save` produces a byte-identical state.
- *  2. **Determinism** — `save(T1); run K; save(T2)` then `load(T1); run K; save(T3)` gives `T2 == T3`.
- *     This is the strong correctness property: every piece of state that the next K ticks depend
- *     on must be captured. If we miss anything (e.g. a mid-fetch latch), T3 will diverge from T2.
- */
 class SaveStateTest {
 
     private fun newNestlinAtReset(): Nestlin {
@@ -28,7 +19,6 @@ class SaveStateTest {
         return nes
     }
 
-    /** Drives the emulator like Nestlin.start() does, but for a fixed tick budget. */
     private fun runCpuSteps(nes: Nestlin, cpuTicks: Int) {
         repeat(cpuTicks) {
             repeat(3) { nes.ppu.tick() }
@@ -62,17 +52,14 @@ class SaveStateTest {
 
     @Test
     fun `running K ticks from a restored state matches running K ticks from the original`() {
-        // The strong determinism test: if any state were missing, T3 would diverge from T2.
         val nes = newNestlinAtReset()
         runCpuSteps(nes, 500)
 
         val checkpoint = snapshot(nes)
 
-        // Path A: run K more ticks from the live instance.
         runCpuSteps(nes, 200)
         val expected = snapshot(nes)
 
-        // Path B: revert to the checkpoint, run the same K ticks again.
         restore(nes, checkpoint)
         runCpuSteps(nes, 200)
         val actual = snapshot(nes)
@@ -87,7 +74,6 @@ class SaveStateTest {
         runCpuSteps(source, 500)
         val sourceBytes = snapshot(source)
 
-        // Fresh instance, same ROM. Power-on resets CPU regs/RAM to known state.
         val target = newNestlinAtReset()
         restore(target, sourceBytes)
         val targetBytes = snapshot(target)
@@ -98,7 +84,7 @@ class SaveStateTest {
 
     @Test
     fun `loading state without a loaded game throws`() {
-        val nes = Nestlin()  // No ROM loaded
+        val nes = Nestlin()
         try {
             nes.loadState(ByteArrayInputStream(ByteArray(0)))
             fail("Expected IllegalStateException when loading state with no ROM")
@@ -125,8 +111,6 @@ class SaveStateTest {
         val nes = newNestlinAtReset()
         val bytes = snapshot(nes)
 
-        // Per SaveState format: 4-byte magic "NSTL" then 4-byte big-endian version.
-        // Magic = 0x4E53544C
         val magic = ((bytes[0].toInt() and 0xFF) shl 24) or
                 ((bytes[1].toInt() and 0xFF) shl 16) or
                 ((bytes[2].toInt() and 0xFF) shl 8) or
@@ -140,33 +124,12 @@ class SaveStateTest {
         assertThat(version, equalTo(SaveState.VERSION))
     }
 
-    /**
-     * Issue #100: the mapper block must carry a per-mapper version byte that
-     * loadState rejects on mismatch. A save made by a future Mapper4 that
-     * added a field (e.g. 3-cycle A12 filter state) would carry version 2;
-     * the current code expects version 1, so it must refuse the load loudly
-     * instead of silently reading garbage into PRG-bank registers.
-     *
-     * Test strategy: take a real round-trippable save, then mutate ONLY the
-     * per-mapper version byte. The mapper block is the LAST length-prefixed
-     * blob in the file, so its data bytes are the very last bytes of the
-     * file. For Mapper0 (which has no other state), the data is exactly one
-     * byte — the version stamp — which is the file's final byte.
-     */
     @Test
     fun `mapper block with unknown version is rejected with a clear message`() {
         val nes = newNestlinAtReset()
         runCpuSteps(nes, 500)
         val bytes = snapshot(nes).copyOf()
 
-        // The mapper version byte lives at the end of the mapper block,
-        // which is itself preceded by a 4-byte length prefix and (for v7+)
-        // followed by a 4-byte RA trailer length prefix. For Mapper0 the
-        // mapper block is exactly one byte (the version stamp), so with
-        // the default zero-length RA trailer the version byte is at
-        // bytes.size - 5. With a non-empty trailer it would be
-        // bytes.size - 5 - trailerBodyLen. We assert against the zero-length
-        // trailer case here because that's what this test fixture produces.
         val versionByteOffset = bytes.size - 5
         assertThat(
             "Sanity check: the byte before the RA trailer length prefix should be the per-mapper version (1)",

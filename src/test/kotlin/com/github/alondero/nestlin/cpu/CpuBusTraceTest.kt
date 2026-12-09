@@ -97,7 +97,7 @@ class CpuBusTraceTest {
 
     @Test
     fun `mapper observes an RMW old-value write followed by the new value`() {
-        val fixture = fixture(0x0E, 0x00, 0x80) // ASL $8000
+        val fixture = fixture(0x0E, 0x00, 0x80)
         val mapper = TraceMapper(0x81)
         fixture.memory.mapper = mapper
         fixture.trace.clear()
@@ -122,7 +122,7 @@ class CpuBusTraceTest {
 
     @Test
     fun `unofficial TAS indexed store keeps its dummy read before the final write`() {
-        val fixture = fixture(0x9B, 0xFF, 0x00) // TAS $00FF,Y
+        val fixture = fixture(0x9B, 0xFF, 0x00)
         fixture.cpu.registers.accumulator = 0xFF.toSignedByte()
         fixture.cpu.registers.indexX = 0x0F.toSignedByte()
         fixture.cpu.registers.indexY = 1
@@ -169,7 +169,7 @@ class CpuBusTraceTest {
 
     @Test
     fun `taken branch performs its sequential dummy read before changing PC`() {
-        val fixture = fixture(0xD0, 0x02) // BNE $0204
+        val fixture = fixture(0xD0, 0x02)
         fixture.cpu.processorStatus.zero = false
 
         fixture.tick(3)
@@ -189,7 +189,7 @@ class CpuBusTraceTest {
 
     @Test
     fun `JSR uses a stack dummy read and pushes the return address across six cycles`() {
-        val fixture = fixture(0x20, 0x34, 0x12) // JSR $1234
+        val fixture = fixture(0x20, 0x34, 0x12)
         fixture.cpu.registers.stackPointer = 0xFD.toSignedByte()
 
         fixture.tick(6)
@@ -240,7 +240,7 @@ class CpuBusTraceTest {
     fun `RTI restores status and vector across six bus cycles`() {
         val fixture = fixture(0x40)
         fixture.cpu.registers.stackPointer = 0xFB.toSignedByte()
-        fixture.memory[0x01FC] = 0x01 // carry
+        fixture.memory[0x01FC] = 0x01
         fixture.memory[0x01FD] = 0x78
         fixture.memory[0x01FE] = 0x56
         fixture.trace.clear()
@@ -274,7 +274,7 @@ class CpuBusTraceTest {
         memory[0x0200] = 0xEA.toSignedByte()
         val trace = mutableListOf<CpuBusAccess>()
         memory.cpuBusObserver = { trace += it }
-        cpu.idle = true // parked CPUs dispatch an NMI without the one-instruction arm latency
+        cpu.idle = true
         interrupts.armNmi()
 
         repeat(7) { cpu.tick() }
@@ -333,11 +333,6 @@ class CpuBusTraceTest {
     fun `OAM DMA alternates one bus access per cycle and resumes after 513 cycles`() {
         val fixture = fixture(0xEA)
         repeat(256) { fixture.memory[0x0300 + it] = it.toSignedByte() }
-        // Issue #294: DMA must NOT reset OAMADDR. Setting oamAddress to $00
-        // before DMA is the software's responsibility (the documented
-        // pre-DMA housekeeping on real hardware). When oamAddress is
-        // already $00 the DMA writes source[0..255] into OAM[0..255] in
-        // ascending order, exactly as before.
         fixture.memory.ppuAddressedMemory.oamAddress = 0x00.toSignedByte()
         fixture.memory[0x4014] = 0x03.toByte()
         fixture.trace.clear()
@@ -362,7 +357,7 @@ class CpuBusTraceTest {
         repeat(256) { fixture.memory[0x0300 + it] = it.toSignedByte() }
         fixture.trace.clear()
 
-        fixture.tick(4) // the $4014 write is the final STA cycle
+        fixture.tick(4)
 
         assertThat(fixture.cpu.workCyclesLeft, equalTo(513))
         repeat(513) { fixture.cpu.tick() }
@@ -374,7 +369,7 @@ class CpuBusTraceTest {
     fun `mid-instruction save restores the same remaining bus cycles`() {
         val fixture = fixture(0x8D, 0x10, 0x00)
         fixture.cpu.registers.accumulator = 0x66.toByte()
-        fixture.tick(2) // opcode + low operand fetched; high operand and write remain
+        fixture.tick(2)
         val state = ByteArrayOutputStream().also { buffer ->
             DataOutputStream(buffer).use(fixture.cpu::saveState)
         }.toByteArray()
@@ -400,7 +395,7 @@ class CpuBusTraceTest {
     fun `mid-instruction save preserves the parity used by a following DMA`() {
         val fixture = fixture(0x8D, 0x14, 0x40)
         fixture.cpu.registers.accumulator = 0x03
-        fixture.tick(1) // Save after the opcode fetch, on an odd cycle count.
+        fixture.tick(1)
         val state = ByteArrayOutputStream().also { buffer ->
             DataOutputStream(buffer).use(fixture.cpu::saveState)
         }.toByteArray()
@@ -411,8 +406,6 @@ class CpuBusTraceTest {
         restored.trace.clear()
         repeat(3) { restored.cpu.tick() }
 
-        // The final STA cycle starts on the same odd parity as the original;
-        // after that write, one alignment cycle plus 512 transfer cycles remain.
         assertThat(restored.cpu.workCyclesLeft, equalTo(513))
         assertThat(restored.trace.last(), equalTo(access(WRITE, 0x4014, 0x03)))
     }

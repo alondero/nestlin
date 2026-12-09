@@ -12,13 +12,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.streams.toList
 
-/**
- * Issue #77 end-to-end validation on a real PAL game with a simple, known-good
- * mapper (Kick Off (Europe)). Unlike Gimmick (blocked by a separate FME-7 IRQ
- * issue), this isolates the PAL *timing core*: the ROM must auto-detect as PAL
- * from its NO-INTRO name and then actually boot to a rendered screen under the
- * 3.2:1 / 312-line PAL timing. Skips loudly if the ROM isn't on this machine.
- */
 class KickOffPalSmokeTest {
 
     @Test
@@ -39,7 +32,6 @@ class KickOffPalSmokeTest {
                 if (firstRenderFrame < 0 && (m and 0x18) != 0) firstRenderFrame = frame
             }
         })
-        // No region override: this also exercises auto-detection from the "(Europe)" name.
         nestlin.load(rom!!)
         nestlin.powerReset()
 

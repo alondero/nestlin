@@ -1,37 +1,7 @@
 package com.github.alondero.nestlin.compare
 
-/**
- * Regex-based JSON parser for the structured state dumps written by the
- * Lua script in [Mesen2StateCapturer] (and the long-running server script
- * in [Mesen2ProcessInstance]).
- *
- * The Phase 0 spike settled on flat-keyed JSON in the `{idx:val,...}` shape
- * for arrays (no nesting) because Lua's `io.write` of nested structures is
- * brittle. The trade-off is regex parsing in Kotlin — see
- * `docs/TESTING_STRATEGY.md:197-203` for why a real Lua JSON library is a
- * Phase 3 follow-up, not this one.
- *
- * This class is intentionally not an `object` singleton — it's a stateless
- * namespace of static functions. Tests that need to validate the raw JSON
- * format can call these directly.
- *
- * Why extract this from [Mesen2StateCapturer]? So [Mesen2ProcessInstance]
- * (the new long-running Mesen2 wrapper for issue #61) can parse the JSON
- * produced by its Lua server script without having to instantiate the old
- * per-test state capturer.
- */
 internal object Mesen2StateJsonParser {
 
-    /**
-     * Build a full [EmulatorStateSnapshot] from the JSON dump emitted by
-     * the Lua server script. Field semantics match the legacy capturer:
-     *
-     * - PPUCTRL/MASK/STATUS are already rebuilt by Lua from decomposed
-     *   `getState()` booleans (see `Mesen2StateCapturer.kt:96-124`).
-     * - The `nmiCountLastFrame`/`irqCountLastFrame` fields count dispatches
-     *   during the just-completed frame N. (Lua resets these counters
-     *   AFTER capture so the next capture's count is for its own frame.)
-     */
     fun parseMesen2State(json: String, romName: String, frameNumber: Int): EmulatorStateSnapshot {
         return EmulatorStateSnapshot(
             emulator = "Mesen2",
@@ -65,10 +35,6 @@ internal object Mesen2StateJsonParser {
         return match?.groupValues?.get(1)?.toLongOrNull() ?: 0L
     }
 
-    /**
-     * Parses a `"{idx:val,idx:val,...}"` array into an IntArray of size [size].
-     * Missing indices default to 0. Used for `cpuRam`, `oam`, `chr`, `paletteRam`.
-     */
     fun parseIntArray(json: String, key: String, size: Int): IntArray {
         val arr = IntArray(size)
         val pattern = "\"$key\":\\{([0-9:,]*)\\}"

@@ -5,13 +5,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * [PendingInputBuffer] unit tests (issue #191). The buffer is the data structure
- * the movie recorder uses to defer keyboard writes across the frame-end latch.
- * Tests cover the four primitives (press / release / update / clear) plus the
- * normalisation rule (writes are masked to 8 bits — protects against stray
- * high-byte assignments from the keyboard handler).
- */
 class PendingInputBufferTest {
 
     @Test
@@ -23,7 +16,6 @@ class PendingInputBufferTest {
         buf.press(Button.B.mask)
         assertThat(buf.value, equalTo(Button.A.mask or Button.B.mask))
 
-        // Re-pressing is idempotent (OR with a set bit leaves it set).
         buf.press(Button.A.mask)
         assertThat(buf.value, equalTo(Button.A.mask or Button.B.mask))
     }
@@ -36,7 +28,6 @@ class PendingInputBufferTest {
         buf.release(Button.B.mask)
         assertThat(buf.value, equalTo(Button.A.mask or Button.START.mask))
 
-        // Releasing an already-clear bit is a no-op.
         buf.release(Button.B.mask)
         assertThat(buf.value, equalTo(Button.A.mask or Button.START.mask))
     }
@@ -80,13 +71,11 @@ class PendingInputBufferTest {
 
     @Test
     fun `value setter masks writes to 8 bits`() {
-        // Guards against the keyboard handler accidentally writing a wider Int
-        // (e.g., a JFX KeyCode cast that produced more than 8 bits).
         val buf = PendingInputBuffer()
         buf.value = 0xFFFF
         assertThat(buf.value, equalTo(0xFF))
 
-        buf.value = -1  // all 1s in two's-complement
+        buf.value = -1
         assertThat(buf.value, equalTo(0xFF))
     }
 

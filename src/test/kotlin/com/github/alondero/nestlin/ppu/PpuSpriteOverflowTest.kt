@@ -5,15 +5,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * PPUSTATUS bit 5 (sprite overflow) must be set during sprite evaluation when a
- * 9th sprite falls on a scanline, and cleared at the pre-render line. Nestlin
- * never set it — games that use it for raster timing saw a permanently-clear flag.
- *
- * The hardware's cycle-by-cycle diagonal-OAM scan can report false positives and
- * negatives. That quirk is intentionally out of scope here because it requires a
- * per-dot evaluation state machine; these tests pin the documented >8-sprite case.
- */
 class PpuSpriteOverflowTest {
 
     private fun tickToScanline(ppu: Ppu, target: Int) {
@@ -31,8 +22,7 @@ class PpuSpriteOverflowTest {
     fun `ninth sprite on a scanline sets the overflow flag`() {
         val memory = Memory()
         val ppu = Ppu(memory)
-        // Zero-init OAM = 64 sprites at y=0 → scanlines 1-8 each have 64 candidates.
-        memory.ppuAddressedMemory.mask.register = 0b0000_1000.toByte() // rendering on (bg)
+        memory.ppuAddressedMemory.mask.register = 0b0000_1000.toByte()
 
         tickToScanline(ppu, 100)
 
@@ -44,8 +34,6 @@ class PpuSpriteOverflowTest {
         val memory = Memory()
         val ppu = Ppu(memory)
         val oam = memory.ppuAddressedMemory.objectAttributeMemory
-        // Move sprites 8..63 off-screen (y=0xF0 → never matches a visible scanline),
-        // leaving exactly 8 sprites (0..7) on scanlines 1-8.
         for (i in 8 until 64) oam[i * 4] = 0xF0.toByte()
         memory.ppuAddressedMemory.mask.register = 0b0000_1000.toByte()
 
@@ -62,9 +50,6 @@ class PpuSpriteOverflowTest {
         for (i in 9 until 64) oam[i * 4] = 0xF0.toByte()
         memory.ppuAddressedMemory.controller.register = 0b0010_0000.toByte()
 
-        // Keep rendering off through the rows shared by 8x8 and 8x16 sprites.
-        // Evaluation on scanline 8 prepares target scanline 9, which is only in
-        // range when PPUCTRL selects 8x16 sprites.
         tickToScanline(ppu, 8)
         memory.ppuAddressedMemory.mask.register = 0b0000_1000.toByte()
         while (ppu.currentScanline == 8 && ppu.currentCycle <= 64) ppu.tick()
@@ -111,9 +96,6 @@ class PpuSpriteOverflowTest {
         tickToScanline(ppu, 100)
         assertThat(memory.ppuAddressedMemory.status.spriteOverflow(), equalTo(true))
 
-        // Run through the pre-render line to the START of the next frame's scanline 0.
-        // The flag must have been cleared at pre-render; stop before scanline 0's
-        // cycle-64 sprite eval (which prepares crowded scanline 1) re-sets it.
         var guard = 400_000
         do {
             ppu.tick()

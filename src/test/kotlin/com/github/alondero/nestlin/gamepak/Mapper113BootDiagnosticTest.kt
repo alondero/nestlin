@@ -10,18 +10,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Diagnostic boot for *Mind Blower Pak* (Mapper 113 / HES NTD-8) — a
- * first-pass look at whether the game's PRG/CHR/mirroring/NMI machinery
- * is actually getting through the new mapper. Prints tagged
- * `[DEBUG-mb-boot]` output every frame for the first few frames, then
- * once per 60 frames. Captures final PC, instruction count, PPU mask,
- * PPU ctrl, PRG/CHR banks, and NMI count.
- *
- * ROM path defaults to the canonical NO-INTRO location; override with
- * `NESTLIN_MIND_BLOWER_PAK_ROM` if running on a machine without the
- * full NO-INTRO library.
- */
 class Mapper113BootDiagnosticTest {
 
     private fun romPath(): Path {
@@ -45,7 +33,6 @@ class Mapper113BootDiagnosticTest {
         val oam = ppu.objectAttributeMemory
 
         val startInstr = nestlin.cpu.getInstructionCount()
-        // 6502 vectors are little-endian: low byte at $FFFC, high byte at $FFFD.
         val resetVector = (nestlin.memory[0xFFFD].toUnsignedInt() shl 8) or
             nestlin.memory[0xFFFC].toUnsignedInt()
         println("[DEBUG-mb-boot] ROM: $rom")
@@ -76,7 +63,6 @@ class Mapper113BootDiagnosticTest {
                 val chr = snap.banks["chrBank"] ?: -1
                 visitedPrgBanks += prg
                 visitedChrBanks += chr
-                // Sample OAM (256 bytes). First hit per byte index is enough.
                 for (i in 0 until 256) {
                     if (oam[i].toUnsignedInt() != 0) oamNonZero += i
                 }

@@ -4,26 +4,6 @@ import com.github.alondero.nestlin.toUnsignedInt
 import java.io.DataInput
 import java.io.DataOutput
 
-/**
- * Mapper 66 (GxROM) - 32KB PRG and 8KB CHR bank switching.
- *
- * Used by Super Mario Bros. + Duck Hunt, Dragon Power, Gumshoe, and other
- * simple discrete-logic cartridges.
- *
- * Bank-select register (written anywhere in $8000-$FFFF):
- *
- *     7  bit  0
- *     ---- ----
- *     xxPP xxCC
- *       ||   ||
- *       ||   ++- Select 8KB CHR ROM bank for PPU $0000-$1FFF
- *       ++------ Select 32KB PRG ROM bank for CPU $8000-$FFFF
- *
- * - PRG ROM: 32KB banks switched via bits 4-5 of $8000-$FFFF writes
- * - CHR ROM: 8KB banks switched via bits 0-1 of $8000-$FFFF writes
- * - No PRG RAM
- * - Fixed mirroring from iNES header
- */
 class Mapper66(private val gamePak: GamePak) : Mapper {
 
     private val programRom = gamePak.programRom
@@ -34,12 +14,6 @@ class Mapper66(private val gamePak: GamePak) : Mapper {
 
     private val prgBankCount = programRom.size / 0x8000
 
-    /**
-     * Bus-conflict AND mask (GH #236). The GxROM board shares its data bus
-     * between PRG ROM and the bank-select latch, so the CPU's write value is
-     * AND-ed with the PRG byte at the write address. The whole 32KB window
-     * is one bank.
-     */
     private fun applyBusConflict(address: Int, value: Byte): Int {
         val bankOffset = (prgBank % prgBankCount) * 0x8000
         val romByte = programRom[bankOffset + (address - 0x8000)].toUnsignedInt()
@@ -88,7 +62,6 @@ class Mapper66(private val gamePak: GamePak) : Mapper {
         banks = mapOf("prg" to prgBank, "chr" to chrBank),
         registers = emptyMap(),
         irqState = null,
-        // Snapshot chrRam for debug display: extract via the peek seam.
         chrRam = chrMemory.snapshotBytes()
     )
 

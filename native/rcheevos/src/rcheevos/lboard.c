@@ -90,15 +90,12 @@ void rc_parse_lboard_internal(rc_lboard_t* self, const char* memaddr, rc_parse_s
       }
     }
 
-    /* encountered an error parsing one of the parts */
     if (parse->offset < 0)
       return;
 
-    /* end of string, or end of quoted string - stop processing */
     if (memaddr[0] == '\0' || memaddr[0] == '\"')
       break;
 
-    /* expect two colons between fields */
     if (memaddr[0] != ':' || memaddr[1] != ':') {
       parse->offset = RC_INVALID_LBOARD_FIELD;
       return;
@@ -181,7 +178,6 @@ int rc_evaluate_lboard(rc_lboard_t* self, int32_t* value, rc_peek_t peek, void* 
   if (self->state == RC_LBOARD_STATE_INACTIVE || self->state == RC_LBOARD_STATE_DISABLED)
     return RC_LBOARD_STATE_INACTIVE;
 
-  /* these are always tested once every frame, to ensure hit counts work properly */
   start_ok = rc_test_trigger(&self->start, peek, peek_ud, unused_L);
   cancel_ok = rc_test_trigger(&self->cancel, peek, peek_ud, unused_L);
   submit_ok = rc_test_trigger(&self->submit, peek, peek_ud, unused_L);
@@ -191,32 +187,25 @@ int rc_evaluate_lboard(rc_lboard_t* self, int32_t* value, rc_peek_t peek, void* 
     case RC_LBOARD_STATE_WAITING:
     case RC_LBOARD_STATE_TRIGGERED:
     case RC_LBOARD_STATE_CANCELED:
-      /* don't activate/reactivate until the start condition becomes false */
       if (start_ok) {
         *value = 0;
-        return RC_LBOARD_STATE_INACTIVE; /* just return inactive for all of these */
+        return RC_LBOARD_STATE_INACTIVE;
       }
 
-      /* start condition is false, allow the leaderboard to start on future frames */
       self->state = RC_LBOARD_STATE_ACTIVE;
       break;
 
     case RC_LBOARD_STATE_ACTIVE:
-      /* leaderboard attempt is not in progress. if the start condition is true and the cancel condition is not, start the attempt */
       if (start_ok && !cancel_ok) {
         if (submit_ok) {
-          /* start and submit are both true in the same frame, just submit without announcing the leaderboard is available */
           self->state = RC_LBOARD_STATE_TRIGGERED;
         }
         else if (!self->start.requirement && !self->start.alternative) {
-          /* start trigger is empty. assume the leaderboard is in development and ignore */
         }
         else {
-          /* start the leaderboard attempt */
           self->state = RC_LBOARD_STATE_STARTED;
         }
 
-        /* reset any hit counts in the value */
         if (self->progress)
           rc_reset_value(self->progress);
 
@@ -225,26 +214,21 @@ int rc_evaluate_lboard(rc_lboard_t* self, int32_t* value, rc_peek_t peek, void* 
       break;
 
     case RC_LBOARD_STATE_STARTED:
-      /* leaderboard attempt in progress */
       if (cancel_ok) {
-        /* cancel condition is true, abort the attempt */
         self->state = RC_LBOARD_STATE_CANCELED;
       }
       else if (submit_ok) {
-        /* submit condition is true, submit the current value */
         self->state = RC_LBOARD_STATE_TRIGGERED;
       }
       break;
   }
 
-  /* Calculate the value */
   switch (self->state) {
     case RC_LBOARD_STATE_STARTED:
       if (self->progress) {
         *value = rc_evaluate_value(self->progress, peek, peek_ud, unused_L);
         break;
       }
-      /* fallthrough */ /* to RC_LBOARD_STATE_TRIGGERED */
 
     case RC_LBOARD_STATE_TRIGGERED:
       *value = rc_evaluate_value(&self->value, peek, peek_ud, unused_L);

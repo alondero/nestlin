@@ -48,43 +48,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
 
-# =============================================================================
-# iNES constants (mirror src/main/kotlin/.../gamepak/GamePak.kt)
-# =============================================================================
 
-INES_MAGIC = b"NES\x1A"            # bytes 0..3
+INES_MAGIC = b"NES\x1A"
 INES_HEADER_SIZE = 16
-PRG_BANK_BYTES = 16 * 1024         # 16 KB
-CHR_BANK_BYTES = 8 * 1024          # 8 KB
+PRG_BANK_BYTES = 16 * 1024
+CHR_BANK_BYTES = 8 * 1024
 VECTOR_NMI = 0xFFFA
 VECTOR_RESET = 0xFFFC
 VECTOR_IRQ = 0xFFFE
 
-# Default library path on the dev machine. Can be overridden via the ROMS_PATH
-# environment variable or the --library CLI flag. S:\\Media\\Nintendo NES\\Games
-# is the canonical NO-INTRO archive per CLAUDE.local.md.
 DEFAULT_LIBRARY = r"S:\Media\Nintendo NES\Games"
 
-# NO-INTRO region markers copied verbatim from GamePak.kt (lines 138-149). The
-# PAL list wins ties (a ROM tagged both, e.g. multi-region, is treated as PAL).
-# Keeping this in lockstep with the Kotlin side means an agent running
-# `rom_info.py info` will infer the same region Nestlin uses at boot.
 NTSC_MARKERS = ("(usa", "(u)", "(japan", "(j)", "(jp", "(world", "(ntsc", "(brazil)")
 PAL_MARKERS = (
     "(europe", "(e)", "(eur", "(pal", "(australia", "(france", "(germany",
     "(italy", "(spain", "(sweden", "(netherlands", "(uk", "(scandinavia",
 )
 
-# Mapper families that are *occasionally* mislabeled by NO-INTRO dumpers.
-# The warning is a verification prompt, not a mislabel assertion: most ROMs
-# with these iNES mapper numbers are correctly labeled. The user should
-# cross-reference the title against the known-game list and only patch
-# when the title is on it. (See memory file
-# 'namco-108-ines-mapper-4-convention-2026-06-01.md' for the original
-# investigation of the Namco 108 case.)
-#
-# Adding a new family: also add the patch recipe to `patch_namco108`-style
-# helpers, or document the manual byte edits in the warning text.
 KNOWN_MISLABEL_FAMILIES = {
     4: [
         {
@@ -94,15 +74,6 @@ KNOWN_MISLABEL_FAMILIES = {
             "patch_recipe": "byte6 = (b6 & 0x0F) | 0xE0; byte7 = (b7 & 0x0F) | 0xC0",
         },
         {
-            # NO-INTRO labels these titles as MMC3 (mapper 4); the actual
-            # board is the Sunsoft-2 / Sunsoft-4 IC, which the NESdev wiki
-            # and Mesen2 (Sunsoft4.h) both call mapper 68. The patch flips
-            # the mapper bits in bytes 6/7 without touching mirroring or
-            # battery flags (low nibbles of byte 6) or format/reserved bits
-            # (low nibble of byte 7). See memory file
-            # 'mapper68-sunsoft4-impl-2026-06-27.md' for the implementation
-            # context (Mesen2 was the oracle over the original Sunsoft-2
-            # prose in issue #134).
             "actual_mapper": 68,
             "family": "Sunsoft-2 / Sunsoft-4 (NESdev mapper 68)",
             "known_titles": "Valkyrie no Bouken (Legend of Valkyrie), Mito Koumon II",
@@ -112,18 +83,13 @@ KNOWN_MISLABEL_FAMILIES = {
 }
 
 
-# =============================================================================
-# Header decode (mirror of Header.kt — see that file for the source equations
-# and the regression tests in GamePakTest.kt that lock the rules in place).
-# =============================================================================
 
 @dataclass
 class RomHeader:
     """Decoded iNES / NES 2.0 header. Field semantics match Header.kt."""
     path: str
-    raw: bytes                       # first 16 bytes of the ROM file
+    raw: bytes
 
-    # Decoded fields
     is_nes20: bool = False
     mapper: int = 0
     submapper: int = 0
@@ -131,11 +97,11 @@ class RomHeader:
     chr_banks: int = 0
     prg_bytes: int = 0
     chr_bytes: int = 0
-    mirroring: str = "?"              # "horizontal" or "vertical"
+    mirroring: str = "?"
     has_battery: bool = False
-    region_from_header: Optional[str] = None   # "NTSC" / "PAL" / None
+    region_from_header: Optional[str] = None
     region_from_name: Optional[str] = None
-    region_effective: str = "NTSC"             # header > name > NTSC
+    region_effective: str = "NTSC"
     crc32: int = 0
     file_size: int = 0
     mislabel_warnings: list = field(default_factory=list)
@@ -209,44 +175,29 @@ def decode_bytes(data: bytes, *, source: str = "<bytes>", full_crc: bool = True)
 
     h = RomHeader(path=source, raw=bytes(data[:INES_HEADER_SIZE]), file_size=len(data))
 
-    # Byte 4 = PRG banks (16KB units), byte 5 = CHR banks (8KB units, 0 = CHR-RAM).
-    # Header.kt reads these as raw bytes; we mirror with mask to stay unsigned.
     h.prg_banks = data[4] & 0xFF
     h.chr_banks = data[5] & 0xFF
     h.prg_bytes = h.prg_banks * PRG_BANK_BYTES
     h.chr_bytes = h.chr_banks * CHR_BANK_BYTES
 
-    # Byte 6: bit 0 mirroring (0=H, 1=V), bit 1 battery. Mapper bits 0-3 = b6>>4.
     b6 = data[6]
     h.has_battery = bool(b6 & 0x02)
     h.mirroring = "vertical" if (b6 & 0x01) else "horizontal"
 
-    # NES 2.0 marker: byte 7 bits 2-3 == 0b10.
     b7 = data[7]
     h.is_nes20 = (b7 & 0x0C) == 0x08
 
-    # Mapper decode (must match Header.kt:170-172 EXACTLY).
-    #   bits 0-3  = byte 6 bits 4-7
-    #   bits 4-7  = byte 7 bits 4-7  (bit 4 IS mapper bit D4 in both iNES and NES 2.0)
-    #   bits 8-11 = byte 8 bits 0-3  (NES 2.0 only; high nibble of b8 is submapper)
-    # In plain iNES, byte 8 is the PRG-RAM size — NOT part of the mapper.
     b8 = data[8] if len(data) > 8 else 0
     h.mapper = (b6 >> 4) | (b7 & 0xF0) | ((b8 & 0x0F) << 8 if h.is_nes20 else 0)
 
-    # Submapper: NES 2.0 byte 8 high nibble. For plain iNES, byte 8 is the
-    # PRG-RAM size byte — semantically unrelated; Header.kt returns 0 in that case.
     h.submapper = ((b8 >> 4) & 0x0F) if h.is_nes20 else 0
 
-    # Region detection: header first, then NO-INTRO filename marker, then NTSC.
-    # Header.kt treats iNES byte 9 bit 0 = 1 as PAL evidence; absence is NOT
-    # NTSC evidence (the bit is almost universally clear, including on PAL ROMs).
     if h.is_nes20 and len(data) > 12:
         region_bits = data[12] & 0x03
         if region_bits == 0:
             h.region_from_header = "NTSC"
         elif region_bits in (1, 3):
             h.region_from_header = "PAL"
-        # 2 = "both" -> undecided
     else:
         if len(data) > 9 and (data[9] & 0x01):
             h.region_from_header = "PAL"
@@ -254,15 +205,11 @@ def decode_bytes(data: bytes, *, source: str = "<bytes>", full_crc: bool = True)
     h.region_from_name = region_from_name(Path(source).name)
     h.region_effective = h.region_from_header or h.region_from_name or "NTSC"
 
-    # CRC32 over the whole file (or just the header in scan mode).
     if full_crc:
         h.crc32 = zlib.crc32(data) & 0xFFFFFFFF
     else:
         h.crc32 = zlib.crc32(data[:INES_HEADER_SIZE]) & 0xFFFFFFFF
 
-    # Known-family verification prompts (e.g. "if this is one of the
-    # ~5 Namco 108 titles, the header is mislabeled; most mapper-4 games
-    # are real MMC3"). The warning is a heads-up, not a mislabel claim.
     for entry in KNOWN_MISLABEL_FAMILIES.get(h.mapper, []):
         h.mislabel_warnings.append(
             f"iNES mapper {h.mapper} is the NO-INTRO label for mapper "
@@ -289,9 +236,6 @@ def region_from_name(name: str) -> Optional[str]:
     return None
 
 
-# =============================================================================
-# Vectors (NMI / RESET / IRQ at $FFFA-$FFFF of the fixed last bank)
-# =============================================================================
 
 @dataclass
 class RomVectors:
@@ -324,12 +268,7 @@ def read_vectors(path: str) -> RomVectors:
     if h.prg_banks == 0:
         raise BadRomFile("ROM declares zero PRG banks")
 
-    # File offset of the start of the last PRG bank:
-    #   16 (header) + (prg_banks - 1) * 16384
     last_bank_offset = INES_HEADER_SIZE + (h.prg_banks - 1) * PRG_BANK_BYTES
-    # Vectors live at the END of that bank, at the file offset of $FFFA.
-    # Within the last (fixed) bank, $FFFA is at byte 0x3FFA (0xFFFA - 0xC000).
-    # The 6 vector bytes span [vec_offset .. vec_offset + 6).
     vec_offset = last_bank_offset + (VECTOR_NMI - 0xC000)
     if vec_offset + 6 > len(data):
         raise BadRomFile(
@@ -340,14 +279,11 @@ def read_vectors(path: str) -> RomVectors:
     return RomVectors(nmi=nmi, reset=reset, irq=irq)
 
 
-# =============================================================================
-# CPU addr <-> file offset math
-# =============================================================================
 
 @dataclass
 class AddrResult:
     cpu_addr: int
-    bank: int                # 0-indexed PRG bank number
+    bank: int
     file_offset: int
     hexdump: str
 
@@ -391,7 +327,6 @@ def cpu_to_file_offset(prg_banks: int, cpu_addr: int, bank: int) -> int:
         raise ValueError(f"bank {bank} out of range 0..{prg_banks - 1}")
     last = prg_banks - 1
     if cpu_addr >= 0xC000:
-        # $C000-$FFFF is served ONLY by the fixed last bank.
         if bank != last:
             raise ValueError(
                 f"CPU 0x{cpu_addr:04X} is in the fixed last bank (bank {last}); "
@@ -399,8 +334,6 @@ def cpu_to_file_offset(prg_banks: int, cpu_addr: int, bank: int) -> int:
             )
         offset_in_bank = cpu_addr - 0xC000
     else:
-        # $8000-$BFFF is a swappable bank. The 1-bank case (NROM-128)
-        # mirrors the only bank to both halves, so bank 0 == last is OK.
         if bank == last and prg_banks > 1:
             raise ValueError(
                 f"bank {bank} is the fixed last bank (mapped at $C000-$FFFF); "
@@ -484,9 +417,6 @@ def cpu_addr_resolve(path: str, cpu_addr: int, bank: int, length: int = 32) -> A
     return AddrResult(cpu_addr=cpu_addr, bank=bank, file_offset=off, hexdump=hexdump(data, off))
 
 
-# =============================================================================
-# Library scan
-# =============================================================================
 
 @dataclass
 class ScanRow:
@@ -541,9 +471,6 @@ def scan_library(root: Path, mapper: Optional[int] = None) -> List[ScanRow]:
         try:
             h = decode_header(str(p), full_crc=False)
         except (BadRomFile, OSError):
-            # Skip silently: a `.nes` suffix is not a guarantee of validity.
-            # Users running scan on a mixed-content directory get a clean
-            # listing of what decoded, not a flood of decode errors.
             continue
         if mapper is not None and h.mapper != mapper:
             continue
@@ -562,10 +489,6 @@ def scan_library(root: Path, mapper: Optional[int] = None) -> List[ScanRow]:
     return rows
 
 
-# =============================================================================
-# Namco 108 patch (NO-INTRO label fix-up; see memory file
-# namco-108-ines-mapper-4-convention-2026-06-01.md)
-# =============================================================================
 
 def patch_namco108(src: str, dst: Optional[str] = None) -> Tuple[Path, dict]:
     """Emit a patched COPY of a Namco 108 NO-INTRO dump with mapper 206 header.
@@ -600,10 +523,6 @@ def patch_namco108(src: str, dst: Optional[str] = None) -> Tuple[Path, dict]:
     with open(out, "wb") as f:
         f.write(data)
 
-    # Decode both before/after for the diff summary. Snapshot the original
-    # bytes BEFORE mutation so `before` reflects the source header, not the
-    # patched one. decode_bytes is the in-memory entry point — no need to
-    # re-read the patched buffer from disk just to get its header.
     original = bytearray(data)
     original[6] = old_b6
     original[7] = old_b7
@@ -661,7 +580,6 @@ def patch_sunsoft2(src: str, dst: Optional[str] = None) -> Tuple[Path, dict]:
     with open(out, "wb") as f:
         f.write(data)
 
-    # Decode both before/after for the diff summary (mirrors patch_namco108).
     original = bytearray(data)
     original[6] = old_b6
     original[7] = old_b7
@@ -682,9 +600,6 @@ def patch_sunsoft2(src: str, dst: Optional[str] = None) -> Tuple[Path, dict]:
     return out, diff
 
 
-# =============================================================================
-# CLI (argparse subcommands)
-# =============================================================================
 
 def _bank_arg(s: str) -> str:
     """argparse type: accept 'last' / 'fixed' / integer."""
@@ -715,11 +630,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    # info
     pi = sub.add_parser("info", help="Decode a single ROM header.")
     pi.add_argument("rom", help="Path to a .nes file.")
 
-    # scan
     ps = sub.add_parser("scan", help="Walk a ROM library, list by mapper.")
     ps.add_argument("dir", nargs="?", default=os.environ.get("ROMS_PATH", DEFAULT_LIBRARY),
                     help=f"Library root (default: {DEFAULT_LIBRARY}, override via ROMS_PATH env var).")
@@ -728,23 +641,19 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--library", default=None,
                     help="Override the library path (same as positional `dir`).")
 
-    # patch-namco108
     pp = sub.add_parser("patch-namco108",
                         help="Emit a sibling COPY with the NO-INTRO Namco 108 header patch (mapper 4 -> 206).")
     pp.add_argument("rom", help="Source .nes file (will NOT be modified).")
     pp.add_argument("--out", default=None, help="Output path (default: <stem>.mapper206.nes).")
 
-    # patch-sunsoft2
     pp2 = sub.add_parser("patch-sunsoft2",
                          help="Emit a sibling COPY with the NO-INTRO Sunsoft-2 / Sunsoft-4 header patch (mapper 4 -> 68).")
     pp2.add_argument("rom", help="Source .nes file (will NOT be modified).")
     pp2.add_argument("--out", default=None, help="Output path (default: <stem>.mapper68.nes).")
 
-    # vectors
     pv = sub.add_parser("vectors", help="Read NMI/RESET/IRQ vectors from the fixed last bank.")
     pv.add_argument("rom", help="Path to a .nes file.")
 
-    # addr
     pa = sub.add_parser("addr", help="Resolve a CPU address to a file offset (and hexdump).")
     pa.add_argument("rom", help="Path to a .nes file.")
     pa.add_argument("--cpu-addr", required=True,

@@ -3,11 +3,9 @@ package com.github.alondero.nestlin.perf
 import com.github.alondero.nestlin.Nestlin
 import com.github.alondero.nestlin.Region
 
-/** A repeatable full-core workload with background, sparse sprites and four audio channels. */
 internal object RenderingWorkload {
     fun create(region: Region, render: Boolean = true, rewind: Boolean = false): Nestlin {
         val rom = requireNotNull(javaClass.getResourceAsStream("/nestest.nes")).use { it.readBytes() }
-        // Keep the fixture's header and CHR; replace its entry point with a stable JMP loop.
         rom[16] = 0x4C
         rom[17] = 0
         rom[18] = 0x80.toByte()

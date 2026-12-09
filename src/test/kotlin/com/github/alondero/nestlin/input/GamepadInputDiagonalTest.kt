@@ -5,22 +5,12 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * GH #182 regression: the Controller Configuration fix for POV/hat capture initially
- * dropped diagonal presses — a D-pad NW press used to fire BOTH NES UP and NES LEFT
- * (via two `updateAxisButton` calls in the old `processPov`). The first fix moved that
- * to a single-direction `when (dir) { ... else -> ignored }` and silently dropped
- * diagonals. The current fix routes each NES cardinal through `isCardinalOrDiagonalOf`,
- * so a diagonal press fires both component cardinals again. These tests pin that
- * behaviour without booting JInput — they call the internal helper directly.
- */
 class GamepadInputDiagonalTest {
 
     private val gp = GamepadInput(listOf(Controller())).bindingFor(Player.ONE)
 
     @Test
     fun `NW press lights both UP and LEFT`() {
-        // D-pad up-left (0.125) should press UP and LEFT (the two cardinals that compose NW).
         assertThat(gp.isCardinalOrDiagonalOf(PovDirection.NW, Controller.Button.UP), equalTo(true))
         assertThat(gp.isCardinalOrDiagonalOf(PovDirection.NW, Controller.Button.LEFT), equalTo(true))
         assertThat(gp.isCardinalOrDiagonalOf(PovDirection.NW, Controller.Button.DOWN), equalTo(false))

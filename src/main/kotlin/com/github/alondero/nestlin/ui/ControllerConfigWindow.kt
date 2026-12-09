@@ -30,28 +30,6 @@ import javafx.scene.text.Font
 import javafx.stage.Stage
 import javafx.scene.control.Button as FxButton
 
-/**
- * The Controller Configuration screen (Settings → Configure Controls…) — issue: 2-player support.
- *
- * Single window with a tab pane containing one [PlayerConfigPane] per player (P1, P2).
- * Each pane shows a picture of an NES pad with clickable hotspots over each of the eight
- * buttons. Click a hotspot, then press a keyboard key **or** a gamepad button — whichever
- * fires first becomes that NES button's binding. A device-type dropdown at the top of
- * each pane selects what's plugged into that player's controller port (None / Standard
- * Gamepad / Zapper — Zapper is currently a placeholder for a future PR).
- *
- * The bottom button bar (shared across both tabs):
- *   - **Save** writes `input.json`, applies the new mapping live, and closes the window.
- *   - **Reset to Default** restores the shipped defaults on-screen only.
- *   - **Cancel** closes the window without writing.
- *
- * Per-player state is held by two [ControllerBindings] instances — one for P1, one for P2.
- * Each tab listens independently; the gamepad capture listener is multiplexed across both
- * tabs by routing captured bindings to whichever tab's "listening" state machine is armed.
- *
- * This class is a thin JavaFX shell — all the editing/listening/steal logic lives in
- * the pure, unit-tested [ControllerBindings].
- */
 class ControllerConfigWindow(
     private val loadConfig: () -> InputConfig,
     private val applyAndSave: (InputConfig) -> Unit,
@@ -59,23 +37,19 @@ class ControllerConfigWindow(
 ) {
     val stage = Stage()
 
-    /** One clickable region: which NES button, where on the image (centre + size as 0..1 fractions), and its glyph. */
     private data class Spot(
         val button: Button,
         val cx: Double, val cy: Double, val w: Double, val h: Double,
         val glyph: String,
     )
 
-    // Image-derived layout (shared across both tabs).
     private val controllerImage: Image? = loadControllerImage()
-    /** The longer edge of the pane in screen pixels; the shorter edge is derived from the image aspect. */
     private val displayLongEdge = 500.0
     private val aspect: Double = (controllerImage?.let { it.width.toDouble() / it.height } ?: 1.0)
         .takeIf { it.isFinite() && it > 0 } ?: 1.0
     private val displayWidth: Double = displayLongEdge * minOf(1.0, aspect)
     private val displayHeight: Double = displayLongEdge / maxOf(1.0, aspect)
 
-    // Fractions measured against the loaded image (shared across both tabs).
     private val spots = listOf(
         Spot(Button.UP,     0.180, 0.455, 0.090, 0.140, "↑"),
         Spot(Button.DOWN,   0.180, 0.745, 0.090, 0.140, "↓"),
@@ -99,13 +73,10 @@ class ControllerConfigWindow(
         "-fx-background-color: rgba(255,200,0,0.5); -fx-border-color: #d4a000; " +
             "-fx-border-width: 2; -fx-background-radius: 6; -fx-border-radius: 6;"
 
-    /** Working state: a ControllerBindings per player. The tab pane swaps which one is active. */
     private var p1Bindings = ControllerBindings.fromInputConfig(loadConfig(), Player.ONE)
     private var p2Bindings = ControllerBindings.fromInputConfig(loadConfig(), Player.TWO)
-    /** Working state: per-port device type. */
     private var ports = loadConfig().ports
 
-    /** Tab content (one PlayerConfigPane per player). */
     private val player1Pane: PlayerConfigPane
     private val player2Pane: PlayerConfigPane
 
@@ -121,13 +92,10 @@ class ControllerConfigWindow(
         val root = VBox(tabs, buildButtonBar())
         root.padding = Insets(6.0)
         val scene = Scene(root)
-        // Capture-phase filter: a key pressed while listening must be intercepted before a
-        // focused Save/Reset button can consume Space/Enter as its own activation.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, ::onKeyPressed)
         stage.scene = scene
         stage.isResizable = false
         stage.onHidden = EventHandler {
-            // Always hand the pad back to the game and drop any half-finished listen.
             player1Pane.cancel()
             player2Pane.cancel()
             stopGamepadCapture()
@@ -135,7 +103,6 @@ class ControllerConfigWindow(
         refresh()
     }
 
-    /** Show the window (or bring it to front), reloading the working state from the live config. */
     fun show() {
         if (stage.isShowing) {
             stage.toFront()
@@ -151,7 +118,6 @@ class ControllerConfigWindow(
         stage.show()
     }
 
-    // ---- UI construction ----------------------------------------------------
 
     private fun buildButtonBar(): HBox {
         val save = FxButton("Save").apply { setOnAction { onSave() } }
@@ -163,14 +129,7 @@ class ControllerConfigWindow(
         }
     }
 
-    // ---- Listening / capture ------------------------------------------------
 
-    /**
-     * One player's tab content: a device-type dropdown, the NES-pad image with hotspots,
-     * and the legend showing the current key + gamepad binding per NES button. Holds a
-     * mutable reference to its [ControllerBindings] working state — callers (the parent
-     * window) swap the instance via [reload] on `show()`.
-     */
     inner class PlayerConfigPane(
         val player: Player,
         initialBindings: ControllerBindings,
@@ -184,7 +143,6 @@ class ControllerConfigWindow(
         private val legendLabels = HashMap<Button, Label>()
 
         init {
-            // Device-type dropdown: NONE / STANDARD_GAMEPAD / ZAPPER.
             val supportedTypes = InputConfig.SUPPORTED_DEVICE_TYPES
             deviceTypeChoice = ChoiceBox<InputDevice.DeviceType>().apply {
                 items = javafx.collections.FXCollections.observableArrayList(supportedTypes)
@@ -270,10 +228,8 @@ class ControllerConfigWindow(
 
         fun cancel() = bindings.cancel()
 
-        /** Currently-listening button, or null when idle. */
         val listeningFor: Button? get() = bindings.listeningFor
 
-        /** The pane's working bindings — read by the outer window on Save. */
         fun currentBindings(): ControllerBindings = bindings
 
         fun reload(newBindings: ControllerBindings, newDeviceType: InputDevice.DeviceType) {
@@ -334,7 +290,6 @@ class ControllerConfigWindow(
     }
 
     private fun onKeyPressed(event: KeyEvent) {
-        // Route the key to whichever tab is currently listening.
         if (player1Pane.listeningFor != null) {
             player1Pane.onKeyPressed(event)
             return
@@ -345,27 +300,17 @@ class ControllerConfigWindow(
         }
     }
 
-    // ---- Save / reset -------------------------------------------------------
 
     private fun onSave() {
-        // Cancel any in-progress listen before we serialise.
         player1Pane.cancel()
         player2Pane.cancel()
         stopGamepadCapture()
 
         val base = loadConfig()
-        // Merge each tab's bindings into the right slot of the new keyboard map,
-        // preserving the OTHER slot from the live config so a Save on P1 doesn't
-        // wipe P2's settings (or vice versa).
         val newKeyboard = PlayerKeyBindings(
             player1 = player1Pane.currentBindings().toInputConfig(base, Player.ONE).keyboard.player1,
             player2 = player2Pane.currentBindings().toInputConfig(base, Player.TWO).keyboard.player2,
         )
-        // Merge both panes' gamepad bindings into a single GamepadConfig.bindings map.
-        // Each pane's toInputConfig produces the full bindings map for ITS pane; we
-        // OR them together (later panes win on conflicts). Without this, gamepad
-        // rebinds the user made in either tab would silently revert to the base
-        // config on Save (issue: 2-player save bug found by code review).
         val p1Bindings = player1Pane.currentBindings().gamepadBindings
         val p2Bindings = player2Pane.currentBindings().gamepadBindings
         val mergedGamepad = base.gamepad.copy(
@@ -373,7 +318,6 @@ class ControllerConfigWindow(
                 base.gamepad.bindings
             } else {
                 val merged = mutableMapOf<String, String>()
-                // Start from P1's bindings; let P2 override on conflicts.
                 p1Bindings.forEach { (button, binding) -> merged[binding.storageKey] = button.name }
                 p2Bindings.forEach { (button, binding) -> merged[binding.storageKey] = button.name }
                 merged.toMap()
@@ -389,8 +333,6 @@ class ControllerConfigWindow(
     }
 
     private fun onReset() {
-        // Reset both panes' bindings to defaults; preserve the device-type selections
-        // (a user who set port 2 to Zapper probably wants to keep that choice).
         player1Pane.reload(ControllerBindings.defaults(), ports.port1)
         player2Pane.reload(ControllerBindings.defaults(), ports.port2)
     }

@@ -2,7 +2,6 @@ package com.github.alondero.nestlin.testutil
 
 import kotlin.math.roundToInt
 
-// Frozen pre-#324 implementation: differential oracle for overflow/negative-position behavior.
 internal class OriginalAudioResampler(
     inputRate: Double,
     outputRate: Double,
@@ -22,13 +21,9 @@ internal class OriginalAudioResampler(
                 tail = ((tail + 1) % buffer.size + buffer.size) % buffer.size
                 size++
             } else {
-                // Drop oldest sample to avoid unbounded growth.
                 buffer[tail] = sample
                 tail = ((tail + 1) % buffer.size + buffer.size) % buffer.size
                 head = ((head + 1) % buffer.size + buffer.size) % buffer.size
-                // Decrement position to account for dropped sample.
-                // Position can go negative when position < 1, which is OK -
-                // the next resample() call will properly discard samples based on floor(position).
                 position -= 1.0
             }
         }
@@ -51,11 +46,7 @@ internal class OriginalAudioResampler(
             position += ratio
         }
 
-        // After the loop, `position` points to the next input sample to interpolate
-        // from. Everything before floor(position) has been fully consumed and can be
-        // discarded; the fractional part stays as the offset for the next call.
         if (position < 0) {
-            // Defensive: push() can decrement position when dropping samples on overflow.
             head = 0
             position = 0.0
         } else {
@@ -77,7 +68,6 @@ internal class OriginalAudioResampler(
     }
 
     private fun sampleAt(offset: Int): Short {
-        // Ensure positive index by using proper modulo for potentially negative values
         val index = ((head + offset) % buffer.size + buffer.size) % buffer.size
         return buffer[index]
     }

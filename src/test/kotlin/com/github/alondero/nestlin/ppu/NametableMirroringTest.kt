@@ -10,20 +10,15 @@ import java.io.DataOutputStream
 
 class NametableMirroringTest {
 
-    // Horizontal mirroring tests (used by Donkey Kong)
-    // With horizontal mirroring: $2000/$2400 -> NT0, $2800/$2C00 -> NT1
     @Test
     fun `horizontal mirroring - 0x2000 and 0x2400 write to same location in nameTable0`() {
         val memory = PpuInternalMemory()
         memory.mirroring = PpuInternalMemory.Mirroring.HORIZONTAL
 
-        // Write to 0x2000 (direct NT0 access)
         memory[0x2000] = 0x42
 
-        // Write to 0x2400 (mirror of 0x2000 to NT0)
         memory[0x2400] = 0x99.toByte()
 
-        // Reading from 0x2000 should get the value written to 0x2400 (same location)
         assertThat(memory[0x2000], equalTo(0x99.toByte()))
         assertThat(memory[0x2400], equalTo(0x99.toByte()))
     }
@@ -33,13 +28,10 @@ class NametableMirroringTest {
         val memory = PpuInternalMemory()
         memory.mirroring = PpuInternalMemory.Mirroring.HORIZONTAL
 
-        // Write to 0x2800 (direct NT1 access)
         memory[0x2800] = 0x55
 
-        // Write to 0x2C00 (mirror of 0x2800 to NT1)
         memory[0x2C00] = 0xAA.toByte()
 
-        // Reading from 0x2800 should get the value written to 0x2C00 (same location)
         assertThat(memory[0x2800], equalTo(0xAA.toByte()))
         assertThat(memory[0x2C00], equalTo(0xAA.toByte()))
     }
@@ -49,17 +41,12 @@ class NametableMirroringTest {
         val memory = PpuInternalMemory()
         memory.mirroring = PpuInternalMemory.Mirroring.HORIZONTAL
 
-        // With horizontal mirroring, 0x2000 mirrors 0x2400 (both NT0)
         memory[0x2010] = 0x11.toByte()
         memory[0x2410] = 0x22.toByte()
-        // NT0[0x10] should have 0x22 (last write wins)
 
-        // With horizontal mirroring, 0x2800 mirrors 0x2C00 (both NT1)
         memory[0x2820] = 0x33.toByte()
         memory[0x2C20] = 0x44.toByte()
-        // NT1[0x20] should have 0x44 (last write wins)
 
-        // Verify they map to same locations (mirrors)
         assertThat(memory[0x2010], equalTo(0x22.toByte()))
         assertThat(memory[0x2410], equalTo(0x22.toByte()))
         assertThat(memory[0x2820], equalTo(0x44.toByte()))
@@ -71,18 +58,15 @@ class NametableMirroringTest {
         val memory = PpuInternalMemory()
         memory.mirroring = PpuInternalMemory.Mirroring.HORIZONTAL
 
-        memory[0x2000] = 0x10.toByte()  // Write to NT0
-        memory[0x2800] = 0x20.toByte()  // Write to NT1
+        memory[0x2000] = 0x10.toByte()
+        memory[0x2800] = 0x20.toByte()
 
-        // NT0 should have 0x10 at offset 0 (accessed via 0x2000 or 0x2400)
         assertThat(memory[0x2000], equalTo(0x10.toByte()))
         assertThat(memory[0x2400], equalTo(0x10.toByte()))
-        // NT1 should have 0x20 at offset 0 (accessed via 0x2800 or 0x2C00)
         assertThat(memory[0x2800], equalTo(0x20.toByte()))
         assertThat(memory[0x2C00], equalTo(0x20.toByte()))
     }
 
-    // Vertical mirroring tests
     @Test
     fun `vertical mirroring - 0x2000 and 0x2800 write to same location in nameTable0`() {
         val memory = PpuInternalMemory()
@@ -91,7 +75,6 @@ class NametableMirroringTest {
         memory[0x2000] = 0x42.toByte()
         memory[0x2800] = 0x99.toByte()
 
-        // In vertical mirroring, 0x2000 and 0x2800 are the same (both NT0)
         assertThat(memory[0x2000], equalTo(0x99.toByte()))
         assertThat(memory[0x2800], equalTo(0x99.toByte()))
     }
@@ -104,7 +87,6 @@ class NametableMirroringTest {
         memory[0x2400] = 0x55.toByte()
         memory[0x2C00] = 0xAA.toByte()
 
-        // In vertical mirroring, 0x2400 and 0x2C00 are the same (both NT1)
         assertThat(memory[0x2400], equalTo(0xAA.toByte()))
         assertThat(memory[0x2C00], equalTo(0xAA.toByte()))
     }
@@ -114,13 +96,11 @@ class NametableMirroringTest {
         val memory = PpuInternalMemory()
         memory.mirroring = PpuInternalMemory.Mirroring.VERTICAL
 
-        memory[0x2000] = 0x10.toByte()  // Write to NT0
-        memory[0x2400] = 0x20.toByte()  // Write to NT1
+        memory[0x2000] = 0x10.toByte()
+        memory[0x2400] = 0x20.toByte()
 
-        // NT0 should have 0x10 at offset 0 (accessed via 0x2000 or 0x2800)
         assertThat(memory[0x2000], equalTo(0x10.toByte()))
         assertThat(memory[0x2800], equalTo(0x10.toByte()))
-        // NT1 should have 0x20 at offset 0 (accessed via 0x2400 or 0x2C00)
         assertThat(memory[0x2400], equalTo(0x20.toByte()))
         assertThat(memory[0x2C00], equalTo(0x20.toByte()))
     }
@@ -177,20 +157,16 @@ class NametableMirroringTest {
         }
     }
 
-    // Four-screen mirroring tests (used by DRROM Gauntlet / Mapper 206, GH #105).
-    // With 4-screen VRAM there is NO mirroring: each of the four 1 KB windows
-    // ($2000/$2400/$2800/$2C00) is its own independent nametable.
     @Test
     fun `four-screen mirroring - all four nametables are independent`() {
         val memory = PpuInternalMemory()
         memory.mirroring = PpuInternalMemory.Mirroring.FOUR_SCREEN
 
-        memory[0x2000] = 0x11.toByte()  // NT0
-        memory[0x2400] = 0x22.toByte()  // NT1
-        memory[0x2800] = 0x33.toByte()  // NT2
-        memory[0x2C00] = 0x44.toByte()  // NT3
+        memory[0x2000] = 0x11.toByte()
+        memory[0x2400] = 0x22.toByte()
+        memory[0x2800] = 0x33.toByte()
+        memory[0x2C00] = 0x44.toByte()
 
-        // No cross-aliasing: each window keeps its own value.
         assertThat(memory[0x2000], equalTo(0x11.toByte()))
         assertThat(memory[0x2400], equalTo(0x22.toByte()))
         assertThat(memory[0x2800], equalTo(0x33.toByte()))
@@ -205,7 +181,6 @@ class NametableMirroringTest {
         memory[0x2000] = 0x42.toByte()
         memory[0x2400] = 0x99.toByte()
 
-        // Under horizontal mirroring these two share NT0; under 4-screen they don't.
         assertThat(memory[0x2000], equalTo(0x42.toByte()))
         assertThat(memory[0x2400], equalTo(0x99.toByte()))
     }
@@ -218,7 +193,6 @@ class NametableMirroringTest {
         memory[0x2000] = 0x42.toByte()
         memory[0x2800] = 0x99.toByte()
 
-        // Under vertical mirroring these two share NT0; under 4-screen they don't.
         assertThat(memory[0x2000], equalTo(0x42.toByte()))
         assertThat(memory[0x2800], equalTo(0x99.toByte()))
     }
@@ -228,11 +202,10 @@ class NametableMirroringTest {
         val memory = PpuInternalMemory()
         memory.mirroring = PpuInternalMemory.Mirroring.FOUR_SCREEN
 
-        // Last byte of each 1 KB window is distinct and within its own table.
-        memory[0x23FF] = 0x1F.toByte()  // NT0 tail
-        memory[0x27FF] = 0x2F.toByte()  // NT1 tail
-        memory[0x2BFF] = 0x3F.toByte()  // NT2 tail
-        memory[0x2FFF] = 0x4F.toByte()  // NT3 tail
+        memory[0x23FF] = 0x1F.toByte()
+        memory[0x27FF] = 0x2F.toByte()
+        memory[0x2BFF] = 0x3F.toByte()
+        memory[0x2FFF] = 0x4F.toByte()
 
         assertThat(memory[0x23FF], equalTo(0x1F.toByte()))
         assertThat(memory[0x27FF], equalTo(0x2F.toByte()))
@@ -240,9 +213,6 @@ class NametableMirroringTest {
         assertThat(memory[0x2FFF], equalTo(0x4F.toByte()))
     }
 
-    // Save-state format tests (GH #105). The two extra 4-screen nametables are
-    // written ONLY when mirroring == FOUR_SCREEN, so non-4-screen state stays
-    // byte-for-byte identical to the pre-4-screen format.
     @Test
     fun `four-screen state round-trips all four nametables`() {
         val original = PpuInternalMemory()
@@ -266,8 +236,6 @@ class NametableMirroringTest {
 
     @Test
     fun `non-four-screen state does not carry the extra nametables`() {
-        // A horizontal-mirroring save must be smaller than a 4-screen one by
-        // exactly the two extra 1 KB tables, proving they are omitted.
         val horizontal = PpuInternalMemory().apply { mirroring = PpuInternalMemory.Mirroring.HORIZONTAL }
         val fourScreen = PpuInternalMemory().apply { mirroring = PpuInternalMemory.Mirroring.FOUR_SCREEN }
 

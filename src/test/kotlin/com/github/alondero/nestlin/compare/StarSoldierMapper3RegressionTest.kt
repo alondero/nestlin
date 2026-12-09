@@ -10,17 +10,6 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/**
- * Regression test for issue #43 (Star Soldier mapper 3 corruption).
- *
- * Asserts that Star Soldier's CHR bank actually changes during the title
- * sequence. The real ROM writes its bank-select to $C000-$DFFF; before
- * the CNROM range fix in [[Mapper3]], every write was silently dropped and
- * chrBank stayed at 0 forever.
- *
- * ROM expected at build/starsoldier.nes (staged from NO-INTRO collection);
- * skipped if absent.
- */
 class StarSoldierMapper3RegressionTest {
 
     private val romPath = Paths.get("build/starsoldier.nes")
@@ -37,7 +26,6 @@ class StarSoldierMapper3RegressionTest {
             config.speedThrottlingEnabled = false
             load(romPath)
         }
-        // powerReset() is what wires the mapper (cpu.reset -> memory.readCartridge).
         nestlin.powerReset()
         val mapper = nestlin.memory.mapper as? Mapper3
             ?: error("Expected Mapper3 for Star Soldier; got ${nestlin.memory.mapper?.javaClass?.simpleName}")

@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# Run the same documentation lint used by CI when a commit contains staged
-# Markdown, GitHub workflow/template changes, or mapper-dispatch source/doc
-# edits. The hook is opt-in; install it with tools/install-hooks.sh or
-# tools/install-hooks.ps1.
 
 set -euo pipefail
 
-# Mapper dispatch lives in GamePak.kt and the canonical mapper documentation
-# lives in MAPPER_SUPPORT.md. Touching either should also re-run the linter
-# so the mapper ID consistency check cannot be bypassed by a Kotlin-only
-# commit.
 if git diff --cached --quiet -- \
     '*.md' \
     '*.yml' \

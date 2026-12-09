@@ -9,15 +9,12 @@ import org.junit.jupiter.api.Test
 
 class OpcodeCMPTest {
 
-    // Factory (issue #22): wire Memory + Apu so cpu.memory.apu is non-null when
-    // the IRQ-check path reads it on every tick.
     val cpu = Cpu(Memory.createWithApu().first)
 
     init {
         with(cpu) {
             reset()
             finishExecution()
-            //  Set up for a CMP to be the next instruction
             registers.programCounter = 0x0000.toSignedShort()
             memory[0x0000] = 0xC9.toSignedByte()
         }
@@ -26,7 +23,6 @@ class OpcodeCMPTest {
     @Test
     fun compareWhereAccumulatorGreater() {
         with(cpu) {
-            //  Set up the comparator byte to be lower than the accumulator
             memory[0x0001] = -25
             registers.accumulator = 57
             executeNext()
@@ -42,7 +38,6 @@ class OpcodeCMPTest {
     @Test
     fun compareWhereAccumulatorLessThan() {
         with(cpu) {
-            //  Set up the comparator byte to be higher than the accumulator
             memory[0x0001] = 0
             registers.accumulator = 0x80.toSignedByte()
             executeNext()
@@ -64,7 +59,6 @@ class OpcodePLATest() {
         with(cpu) {
             reset()
             finishExecution()
-            //  Set up for a CMP to be the next instruction
             registers.programCounter = 0x0000.toSignedShort()
             memory[0x0000] = 0x68.toSignedByte()
         }
@@ -97,7 +91,6 @@ class OpcodeJSRTest() {
         with(cpu) {
             reset()
             finishExecution()
-            //  Set up for a JSR to be the next instruction
             registers.programCounter = 0x0237.toSignedShort()
             memory[0x0237] = 0x20.toSignedByte()
             registers.stackPointer = 0x80.toSignedByte()
@@ -109,7 +102,6 @@ class OpcodeJSRTest() {
         with (cpu) {
             executeNext()
 
-            // 0x0239
             assertThat(memory[0x180], equalTo(0x02.toSignedByte()))
             assertThat(memory[0x17F], equalTo(0x39.toSignedByte()))
         }

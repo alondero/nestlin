@@ -3,21 +3,6 @@ package com.github.alondero.nestlin.cli
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Argument parsing + stdout wiring for the headless `replay` subcommand. Kept separate from
- * [ReplayCommand] (the emulation/hashing logic) so the latter stays trivially unit-testable with
- * fabricated [ReplayCommand.Options] and an in-memory [Appendable], and separate from
- * `Application.main` so the JavaFX file never grows CLI-parsing responsibilities.
- *
- * Grammar:
- *
- *     nestlin replay <rom.nes> <movie.fm2>
- *         [--frame N]              replay only the first N input frames (capture a mid-movie frame)
- *         [--png PATH]             where to write the captured frame (default: <movie>.png)
- *         [--expect-state HEX]     assert the state hash; verify mode
- *         [--expect-frame HEX]     assert the frame hash; verify mode
- *         [--no-verify-checksum]   skip the ROM-vs-movie checksum guard
- */
 object ReplayCli {
 
     val USAGE = """
@@ -33,13 +18,11 @@ object ReplayCli {
         With --expect-* it verifies: exit 0 on a byte-identical reproduction, 1 otherwise.
     """.trimIndent()
 
-    /** A parsed argument vector: either runnable [Options] or a usage [error]. */
     sealed interface Parsed {
         data class Ok(val options: ReplayCommand.Options) : Parsed
         data class Error(val message: String) : Parsed
     }
 
-    /** Entry point used by `main`. [args] excludes the leading `replay` token. */
     fun main(args: List<String>, out: Appendable = System.out): Int =
         when (val parsed = parse(args)) {
             is Parsed.Error -> {

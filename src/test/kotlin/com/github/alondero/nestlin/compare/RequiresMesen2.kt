@@ -6,26 +6,6 @@ import org.junit.jupiter.api.extension.ExecutionCondition
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
 
-/**
- * Marks a test (or test class) as requiring the Mesen2 reference emulator.
- *
- * Default behaviour when Mesen2 is absent: the test is DISABLED with a loud
- * reason naming the resolved path — never a silent green (the anti-pattern from
- * docs/TESTING_STRATEGY.md).
- *
- * Strict mode: set the env var NESTLIN_REQUIRE_MESEN2 (to any non-blank value)
- * and a missing Mesen2 becomes a hard FAILURE instead of a skip. Use this on
- * machines/CI lanes where Mesen2 is supposed to exist, so a broken MESEN2_PATH
- * cannot false-green the comparison suite. Forwarded by the testMesenComparison
- * Gradle task.
- *
- * Lane assignment is automatic: this annotation is meta-tagged [@Tag][Tag]`("mesen")`,
- * so every test that requires Mesen2 is excluded from `./gradlew test` and included by
- * `./gradlew testMesenComparison` *with no build-script edit*. This is what retired the
- * hand-maintained `mesenTests` list that silently went stale (Mapper24/26/64 were never
- * added to it). A test that needs Mesen2 should carry THIS annotation rather than a bare
- * `assumeTrue(mesen2Available)`, so it lands in the right lane and skips loudly when absent.
- */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
 @Tag("mesen")

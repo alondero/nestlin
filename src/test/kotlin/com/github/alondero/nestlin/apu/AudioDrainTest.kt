@@ -50,7 +50,6 @@ class AudioDrainTest {
             val producer = threads.submit {
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
                 repeat(10000) {
-                    // Bound outstanding samples so this test checks lossless concurrent wrap.
                     while (it - consumed.get() >= 400 && System.nanoTime() < deadline) Thread.yield()
                     check(System.nanoTime() < deadline)
                     ring.write(it.toShort())

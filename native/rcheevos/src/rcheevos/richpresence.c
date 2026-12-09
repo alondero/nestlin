@@ -4,7 +4,6 @@
 
 #include <ctype.h>
 
-/* special formats only used by rc_richpresence_display_part_t.display_type. must not overlap other RC_FORMAT values */
 enum {
   RC_FORMAT_STRING = 101,
   RC_FORMAT_LOOKUP = 102,
@@ -22,7 +21,6 @@ static void rc_alloc_helper_variable_memref_value(rc_richpresence_display_part_t
 
   part->value.type = RC_OPERAND_NONE;
 
-  /* if the expression can be represented as just a memory reference, do so */
   rc_init_preparse_state(&preparse);
   preparse.parse.existing_memrefs = parse->memrefs;
   value = RC_ALLOC(rc_value_t, &preparse.parse);
@@ -35,7 +33,6 @@ static void rc_alloc_helper_variable_memref_value(rc_richpresence_display_part_t
     return;
   }
 
-  /* ensure new needed memrefs are allocated in the primary buffer */
   rc_preparse_copy_memrefs(parse, &preparse.memrefs);
 
   if (parse->offset < 0) {
@@ -43,7 +40,6 @@ static void rc_alloc_helper_variable_memref_value(rc_richpresence_display_part_t
     return;
   }
 
-  /* parse the value into the scratch buffer so we can look at it */
   rc_reset_parse_state(&preparse.parse, rc_buffer_alloc(&preparse.parse.scratch.buffer, (size_t)size));
   preparse.parse.memrefs = parse->memrefs;
   preparse.parse.existing_memrefs = parse->existing_memrefs;
@@ -53,8 +49,6 @@ static void rc_alloc_helper_variable_memref_value(rc_richpresence_display_part_t
 
   condset = value->conditions;
   if (condset && !condset->next) {
-    /* single value - if it's a single Measured clause (including any AddSource/AddAddress helpers), we can
-     * simplify to a memref. If there are supporting clauses like MeasuredIf or ResetIf, we can't */
     if (condset->num_measured_conditions == 1 &&
         !condset->num_pause_conditions && !condset->num_reset_conditions &&
         !condset->num_other_conditions && !condset->num_hittarget_conditions) {
@@ -70,7 +64,6 @@ static void rc_alloc_helper_variable_memref_value(rc_richpresence_display_part_t
 
   rc_destroy_preparse_state(&preparse);
 
-  /* could not express value with just a memory reference, create a helper variable */
   if (part->value.type == RC_OPERAND_NONE) {
     value = rc_alloc_variable(memaddr, memaddr_len, parse);
     if (value) {
@@ -86,33 +79,26 @@ static const char* rc_parse_line(const char* line, const char** end, rc_parse_st
   const char* nextline;
   const char* endline;
 
-  /* get a single line */
   nextline = line;
   while (*nextline && *nextline != '\n')
     ++nextline;
 
-  /* if a trailing comment marker (//) exists, the line stops there */
   endline = line;
   while (endline < nextline && (endline[0] != '/' || endline[1] != '/' || (endline > line && endline[-1] == '\\')))
     ++endline;
 
   if (endline == nextline) {
-    /* trailing whitespace on a line without a comment marker may be significant, just remove the line ending */
     if (endline > line && endline[-1] == '\r')
       --endline;
   } else {
-    /* remove trailing whitespace before the comment marker */
     while (endline > line && isspace((int)((unsigned char*)endline)[-1]))
       --endline;
   }
 
-  /* point end at the first character to ignore, it makes subtraction for length easier */
   *end = endline;
 
-  /* tally the line */
   ++parse->lines_read;
 
-  /* skip the newline character so we're pointing at the next line */
   if (*nextline == '\n')
     ++nextline;
 
@@ -145,11 +131,10 @@ static rc_richpresence_display_t* rc_parse_richpresence_display_internal(const c
     next = &self->display;
   }
 
-  /* break the string up on macros: text @macro() moretext */
   do {
     ptr = line;
     while (ptr < endline) {
-      if (*ptr == '@' && (ptr == line || ptr[-1] != '\\')) /* ignore escaped @s */
+      if (*ptr == '@' && (ptr == line || ptr[-1] != '\\'))
         break;
 
       ++ptr;
@@ -161,11 +146,9 @@ static rc_richpresence_display_t* rc_parse_richpresence_display_internal(const c
       *next = part;
       next = &part->next;
 
-      /* handle string part */
       part->display_type = RC_FORMAT_STRING;
       part->text = rc_alloc_str(parse, line, (int)(ptr - line));
       if (part->text) {
-        /* remove backslashes used for escaping */
         in = part->text;
         while (*in && *in != '\\')
           ++in;
@@ -183,7 +166,6 @@ static rc_richpresence_display_t* rc_parse_richpresence_display_internal(const c
     }
 
     if (*ptr == '@') {
-      /* handle macro part */
       size_t macro_len;
 
       line = ++ptr;
@@ -204,7 +186,6 @@ static rc_richpresence_display_t* rc_parse_richpresence_display_internal(const c
 
       part->display_type = RC_FORMAT_UNKNOWN_MACRO;
 
-      /* find the lookup and hook it up */
       lookup = first_lookup;
       while (lookup) {
         if (strncmp(lookup->name, line, macro_len) == 0 && lookup->name[macro_len] == '\0') {
@@ -252,15 +233,13 @@ static rc_richpresence_display_t* rc_parse_richpresence_display_internal(const c
         }
       }
 
-      /* find the closing parenthesis */
       in = line;
       line = ++ptr;
       while (ptr < endline && *ptr != ')')
         ++ptr;
 
       if (*ptr != ')') {
-        /* non-terminated macro, dump the macro and the remaining portion of the line */
-        --in; /* already skipped over @ */
+        --in;
         part->display_type = RC_FORMAT_STRING;
         part->text = rc_alloc_str(parse, in, (int)(ptr - in));
       }
@@ -272,7 +251,6 @@ static rc_richpresence_display_t* rc_parse_richpresence_display_internal(const c
         ++ptr;
       }
       else {
-        /* assert: the allocated string is going to be smaller than the memory used for the parameter of the macro */
         ++ptr;
         part->text = rc_alloc_str(parse, in, (int)(ptr - in));
       }
@@ -331,24 +309,19 @@ static void rc_rebalance_richpresence_lookup(rc_richpresence_lookup_item_t** roo
   int index;
   int size;
 
-  /* don't bother rebalancing one or two items */
   int count = rc_richpresence_lookup_item_count(*root);
   if (count < 3)
     return;
 
-  /* allocate space for the flattened list in scratch memory */
   size = count * sizeof(rc_richpresence_lookup_item_t*);
   items = (rc_richpresence_lookup_item_t**)rc_buffer_alloc(&parse->scratch.buffer, size);
 
-  /* if allocation fails, we can still use the unbalanced tree, so just bail out */
   if (items == NULL)
     return;
 
-  /* flatten the list */
   index = 0;
   rc_rebalance_richpresence_lookup_get_items(*root, items, &index);
 
-  /* and rebuild it as a balanced tree */
   rc_rebalance_richpresence_lookup_rebuild(root, items, 0, count - 1);
 }
 
@@ -411,17 +384,14 @@ static const char* rc_parse_richpresence_lookup(rc_richpresence_lookup_t* lookup
     nextline = rc_parse_line(line, &endline, parse);
 
     if (endline - line < 2) {
-      /* ignore full line comments inside a lookup */
       if (line[0] == '/' && line[1] == '/')
         continue;
 
-      /* empty line indicates end of lookup */
       if (lookup->root)
         rc_rebalance_richpresence_lookup(&lookup->root, parse);
       break;
     }
 
-    /* "*=XXX" specifies default label if lookup does not provide a mapping for the value */
     if (line[0] == '*' && line[1] == '=') {
       line += 2;
       lookup->default_label = rc_alloc_str(parse, line, (int)(endline - line));
@@ -439,7 +409,6 @@ static const char* rc_parse_richpresence_lookup(rc_richpresence_lookup_t* lookup
     ++label;
 
     do {
-      /* get the value for the mapping */
       if (line[0] == '0' && line[1] == 'x') {
         line += 2;
         base = 16;
@@ -449,13 +418,10 @@ static const char* rc_parse_richpresence_lookup(rc_richpresence_lookup_t* lookup
 
       first = (unsigned)strtoul(line, &endptr, base);
 
-      /* check for a range */
       if (*endptr != '-') {
-        /* no range, just set last to first */
         last = first;
       }
       else {
-        /* range, get last value */
         line = endptr + 1;
 
         if (line[0] == '0' && line[1] == 'x') {
@@ -468,23 +434,19 @@ static const char* rc_parse_richpresence_lookup(rc_richpresence_lookup_t* lookup
         last = (unsigned)strtoul(line, &endptr, base);
       }
 
-      /* ignore spaces after the number - was previously ignored as string was split on equals */
       while (*endptr == ' ')
         ++endptr;
 
-      /* if we've found the equal sign, this is the last item */
       if (*endptr == '=') {
         rc_insert_richpresence_lookup_item(lookup, first, last, label, (int)(endline - label), parse);
         break;
       }
 
-      /* otherwise, if it's not a comma, it's an error */
       if (*endptr != ',') {
         parse->offset = RC_INVALID_CONST_OPERAND;
         break;
       }
 
-      /* insert the current item and continue scanning the next one */
       rc_insert_richpresence_lookup_item(lookup, first, last, label, (int)(endline - label), parse);
       if (parse->offset < 0)
         break;
@@ -515,14 +477,12 @@ void rc_parse_richpresence_internal(rc_richpresence_t* self, const char* script,
 
   self->values = NULL;
 
-  /* special case for empty script to return 1 line read */
   if (!*script) {
      parse->lines_read = 1;
      parse->offset = RC_MISSING_DISPLAY_STRING;
      return;
   }
 
-  /* first pass: process macro initializers */
   line = script;
   while (*line) {
     nextline = rc_parse_line(line, &endline, parse);
@@ -544,9 +504,6 @@ void rc_parse_richpresence_internal(rc_richpresence_t* self, const char* script,
     } else if (strncmp(line, "Format:", 7) == 0) {
       line += 7;
       if (endline - line == 11 && memcmp(line, "Unformatted", 11) == 0) {
-        /* for backwards compatibility with the comma rollout, we allow old scripts
-         * to define an Unformatted type mapped to VALUE, and new versions will ignore
-         * the definition and use the built-in macro. skip the next line (FormatType=) */
         line = rc_parse_line(nextline, &endline, parse);
         continue;
       }
@@ -577,7 +534,6 @@ void rc_parse_richpresence_internal(rc_richpresence_t* self, const char* script,
       display = nextline;
       display_line = parse->lines_read;
 
-      /* scan as long as we find conditional lines or full line comments */
       do {
         line = nextline;
         nextline = rc_parse_line(line, &endline, parse);
@@ -592,9 +548,7 @@ void rc_parse_richpresence_internal(rc_richpresence_t* self, const char* script,
 
   nextdisplay = &self->first_display;
 
-  /* second pass, process display string*/
   if (display) {
-    /* point the parser back at the display strings */
     int lines_read = parse->lines_read;
     parse->lines_read = display_line;
     line = display;
@@ -603,7 +557,6 @@ void rc_parse_richpresence_internal(rc_richpresence_t* self, const char* script,
 
     do {
       if (line[0] == '?') {
-        /* conditional display: ?trigger?string */
         ptr = ++line;
         while (ptr < endline && *ptr != '?')
           ++ptr;
@@ -619,7 +572,6 @@ void rc_parse_richpresence_internal(rc_richpresence_t* self, const char* script,
             return;
 
           if (line != ptr) {
-            /* incomplete read */
             parse->offset = RC_INVALID_OPERATOR;
             return;
           }
@@ -638,23 +590,17 @@ void rc_parse_richpresence_internal(rc_richpresence_t* self, const char* script,
       nextline = rc_parse_line(line, &endline, parse);
     } while (1);
 
-    /* non-conditional display: string */
     *nextdisplay = rc_parse_richpresence_display_internal(line, endline, parse, firstlookup);
     if (*nextdisplay) {
       hasdisplay = 1;
       nextdisplay = &((*nextdisplay)->next);
 
-      /* restore the parser state */
       parse->lines_read = lines_read;
     }
     else {
-      /* this should only happen if the line is blank.
-       * expect parse->offset to be RC_MISSING_DISPLAY_STRING and leave parse->lines_read
-       * on the current line for error tracking. */
     }
   }
 
-  /* finalize */
   *nextdisplay = 0;
   self->has_memrefs = 0;
 
@@ -792,7 +738,6 @@ static int rc_evaluate_richpresence_display(rc_richpresence_display_part_t* part
         do {
           rc_evaluate_operand(&value, &part->value, NULL);
           if (value.value.u32 == 0) {
-            /* null terminator - skip over remaining character macros */
             while (part->next && part->next->display_type == RC_FORMAT_ASCIICHAR)
               part = part->next;
             break;
@@ -819,14 +764,13 @@ static int rc_evaluate_richpresence_display(rc_richpresence_display_part_t* part
         do {
           rc_evaluate_operand(&value, &part->value, NULL);
           if (value.value.u32 == 0) {
-            /* null terminator - skip over remaining character macros */
             while (part->next && part->next->display_type == RC_FORMAT_UNICODECHAR)
               part = part->next;
             break;
           }
 
           if (value.value.u32 < 32 || value.value.u32 > 65535)
-            value.value.u32 = 0xFFFD; /* unicode replacement char */
+            value.value.u32 = 0xFFFD;
 
           if (value.value.u32 < 0x80) {
             tmp[chars++] = (char)value.value.u32;
@@ -837,7 +781,6 @@ static int rc_evaluate_richpresence_display(rc_richpresence_display_part_t* part
             chars += 2;
           }
           else {
-            /* surrogate pair not supported, convert to replacement char */
             if (value.value.u32 >= 0xD800 && value.value.u32 < 0xE000)
               value.value.u32 = 0xFFFD;
 
@@ -870,7 +813,6 @@ static int rc_evaluate_richpresence_display(rc_richpresence_display_part_t* part
 
     if (chars > 0 && buffersize > 0) {
       if ((unsigned)chars >= buffersize) {
-        /* prevent write past end of buffer */
         memcpy(ptr, text, buffersize - 1);
         ptr[buffersize - 1] = '\0';
         buffersize = 0;
@@ -893,15 +835,12 @@ int rc_get_richpresence_display_string(rc_richpresence_t* richpresence, char* bu
   rc_richpresence_display_t* display;
 
   for (display = richpresence->first_display; display; display = display->next) {
-    /* if we've reached the end of the condition list, process it */
     if (!display->next)
       return rc_evaluate_richpresence_display(display->display, buffer, buffersize);
 
-    /* triggers with required hits will be updated in rc_update_richpresence */
     if (!display->has_required_hits)
       rc_test_trigger(&display->trigger, peek, peek_ud, unused_L);
 
-    /* if we've found a valid condition, process it */
     if (display->trigger.state == RC_TRIGGER_STATE_TRIGGERED)
       return rc_evaluate_richpresence_display(display->display, buffer, buffersize);
   }

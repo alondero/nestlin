@@ -5,9 +5,6 @@
 
 RC_BEGIN_C_DECLS
 
-/*****************************************************************************\
-| Return values                                                               |
-\*****************************************************************************/
 
 enum {
   RC_OK = 0,
@@ -57,4 +54,4 @@ RC_EXPORT const char* RC_CCONV rc_error_str(int ret);
 
 RC_END_C_DECLS
 
-#endif /* RC_ERROR_H */
+#endif

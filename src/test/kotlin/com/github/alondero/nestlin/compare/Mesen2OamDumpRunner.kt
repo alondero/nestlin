@@ -3,31 +3,13 @@ package com.github.alondero.nestlin.compare
 import java.nio.file.Files
 import java.nio.file.Path
 
-/**
- * Drives Mesen2 in GUI mode to dump OAM at a list of frames so we can
- * compare against Nestlin OAM byte-for-byte.
- *
- * Path resolution delegates to [Mesen2Session.mesen2Path] (see [mesen2Path]),
- * so this runner uses the same canonical chain as the rest of the compare lane.
- */
 object Mesen2OamDumpRunner {
     private val MESEN_ARGS = listOf("--testRunner", "--doNotSaveSettings")
 
-    /**
-     * Delegates to [Mesen2Session.mesen2Path] so this runner honours the same
-     * canonical resolution chain (`MESEN2_PATH` env → `mesen2.path` property →
-     * absolute parent path → relative fallback) as the rest of the lane. It
-     * previously had its own env-only lookup, which made [isAvailable]'s
-     * skip-not-fail semantics subtly inconsistent (issue #214 fix 4).
-     */
     fun mesen2Path(): Path = Mesen2Session.mesen2Path()
 
     fun isAvailable(): Boolean = mesen2Path().toFile().exists()
 
-    /**
-     * Run Kirby for `maxFrame` frames; on each frame in `targetFrames`
-     * write a `frameNNNN.txt` file with 16 sprites of OAM contents.
-     */
     fun dumpOam(romPath: Path, targetFrames: List<Int>, outDir: Path) {
         val mesen = mesen2Path()
         val mesenDir = mesen.parent.toFile()

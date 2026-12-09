@@ -12,7 +12,6 @@ import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.LineEvent
 import kotlin.concurrent.thread
 
-/** Opt-in real-device probe. STOP events during running playback are device underflows. */
 object AudioDeviceBenchmark {
     @JvmStatic
     fun main(args: Array<String>) {
@@ -44,7 +43,6 @@ object AudioDeviceBenchmark {
         }
         line.addLineListener(listener)
         val emu = RenderingWorkload.create(region, rewind = true)
-        // Warm the producer before starting the device and prefill 46 ms of silence.
         repeat(150) { RenderingWorkload.runFrame(emu); emu.getAudioSamples() }
         val prefill = ByteArray(minOf(4096, line.bufferSize))
         line.write(prefill, 0, prefill.size)

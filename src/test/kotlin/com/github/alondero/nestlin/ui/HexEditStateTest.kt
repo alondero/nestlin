@@ -6,16 +6,6 @@ import com.natpryce.hamkrest.equalTo
 import com.natpryce.hamkrest.present
 import org.junit.jupiter.api.Test
 
-/**
- * Pure-logic tests for [HexEditState] (issue #170) — the Memory Editor's
- * click-to-select / type-two-nibbles / arrow-navigate state machine, extracted
- * from the JavaFX window so it can be tested without the toolkit.
- *
- * The machine owns no memory: a completed two-nibble edit is returned as a
- * [HexEditState.Poke] for the caller to apply via `Memory.poke`. Everything the
- * UI needs to render (which cell is selected, whether a half-typed nibble is
- * pending) is exposed as read-only state.
- */
 class HexEditStateTest {
 
     @Test
@@ -29,12 +19,12 @@ class HexEditStateTest {
     fun `select sets the address and clears any pending nibble`() {
         val state = HexEditState()
         state.select(0x0076)
-        state.typeHexDigit(0xA) // half-typed
+        state.typeHexDigit(0xA)
         assertThat(state.pendingNibble, equalTo(0xA))
 
         state.select(0x0100)
         assertThat(state.selectedAddress, equalTo(0x0100))
-        assertThat(state.pendingNibble, absent()) // re-selecting abandons the partial edit
+        assertThat(state.pendingNibble, absent())
     }
 
     @Test
@@ -43,14 +33,11 @@ class HexEditStateTest {
         state.select(0x0076)
 
         val firstResult = state.typeHexDigit(0xA)
-        // First nibble is buffered, not committed — no poke yet, partial shown.
         assertThat(firstResult, absent())
         assertThat(state.pendingNibble, equalTo(0xA))
 
         val secondResult = state.typeHexDigit(0x5)
-        // Second nibble completes the byte 0xA5 at the selected address.
         assertThat(secondResult, present(equalTo(HexEditState.Poke(0x0076, 0xA5))))
-        // Pending clears so the next two digits start a fresh byte.
         assertThat(state.pendingNibble, absent())
     }
 

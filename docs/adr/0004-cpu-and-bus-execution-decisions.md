@@ -1,0 +1,38 @@
+# ADR-0004: CPU and bus execution decisions
+
+**Status:** Accepted
+**Date:** 2026-12-09
+**Context:** The CPU core grew from direct opcode evaluation into a bus-cycle-shaped execution model while preserving a large body of timing regressions. Several invariants were previously recorded only in comments scattered across `Cpu.kt`, opcode classes, and DMA code.
+
+## Decision
+
+### Bus-cycle execution and cycle accounting
+
+- CPU execution is modelled as resumable bus activity, not as an instruction that happens instantaneously on fetch. Instruction, interrupt, reset, stall, and OAM-DMA state are explicit state machines so save/load can resume them without inventing missing bus cycles.
+- `Cpu.cycleCount` increments exactly once per `tick`, including paths that dispatch an interrupt, service DMA, or throw while executing a test ROM. The counter is part of observable timing: its parity affects future OAM-DMA alignment and its raw value feeds trace output.
+- The 6502 RESET sequence occupies seven bus cycles. A power reset and a soft reset share the microcoded vector-fetch sequence, but they differ in how much machine state they clear. The program counter is not redirected synchronously; the first post-reset instruction fetch happens after the sequence completes.
+- Dynamic page-cross cycles are discovered by the addressing mode and consumed once by the executing opcode. The shared page-cross flag is reset before each opcode so a bonus cycle cannot leak into a later non-indexed instruction.
+- Stores do not add a page-cross cycle; indexed reads and compatible read-modify-write forms follow the real 6502 cycle table. The indirect JMP page-boundary wrap is hardware behaviour and is implemented deliberately.
+
+### Interrupts and stalls
+
+- Interrupt producer/consumer semantics live behind `InterruptController` and are governed by ADR-0003. NMI precedence, the one-instruction NMI dispatch latency, idle-loop dispatch, and I-flag gating must not be re-implemented inside `Cpu`.
+- `StallSource` is the only CPU back-channel exposed to the bus. Memory and DMA code may request a stall; they may not mutate CPU internals directly.
+- OAM DMA does not reset `OAMADDR`. Source bytes wrap through OAM according to the current address rather than restarting at byte zero.
+- DMC and OAM DMA arbitration pauses only the OAM source-read half-cycle while a DMC read is in progress. OAM writes continue on their normal cadence, and the transfer resumes at the same byte index and phase when the DMC read clears.
+
+### Save-state consequences
+
+- CPU save state includes resumable instruction/interrupt/DMA/reset state in the versions that support it. Versions whose in-flight payload cannot be interpreted by the current state machine are rejected rather than partially restored.
+- `ProcessorStatus.breakCommand` is persisted explicitly because the current `toFlags` path does not preserve it. This is recorded as technical debt rather than a permanent format decision; see the issue filed from the comment audit.
+
+## Consequences
+
+- CPU timing tests should assert bus cycles, ordering, and resumable state rather than treating opcode evaluation as an atomic convenience.
+- Any change that moves cycle accounting out of the single per-tick increment invalidates trace comparisons and DMA alignment tests.
+- Interrupt behaviour belongs in controller tests; CPU tests should use the controller seam rather than poking PPU latches across subsystem boundaries.
+
+## References
+
+- ADR-0003: interrupt-controller boundary and ordering rules.
+- `GoldenLogTest`, `BigNoseHangTest`, `MemoryOamDmaTest`, issue #17, issue #88, issue #190, issue #228, issue #294, and issue #298.

@@ -60,7 +60,7 @@ static int rc_parse_operand_variable(rc_operand_t* self, const char** memaddr, r
     }
     self->type = RC_OPERAND_RECALL;
   }
-  else { /* process named variable when feature is available.*/
+  else {
     return RC_UNKNOWN_VARIABLE_NAME;
   }
 
@@ -108,11 +108,6 @@ static int rc_parse_operand_memory(rc_operand_t* self, const char** memaddr, rc_
 
   size = rc_memref_shared_size(self->size);
   if (size != self->size && self->type == RC_OPERAND_PRIOR) {
-    /* if the shared size differs from the requested size and it's a prior operation, we
-     * have to check to make sure both sizes use the same mask, or the prior value may be
-     * updated when bits outside the mask are modified, which would make it look like the
-     * current value once the mask is applied. if the mask differs, create a new
-     * non-shared record for tracking the prior data. */
     if (rc_memref_mask(size) != rc_memref_mask(self->size))
       size = self->size;
   }
@@ -146,9 +141,8 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
   self->is_combining = 0;
 
   switch (*aux) {
-    case 'h': case 'H': /* hex constant */
+    case 'h': case 'H':
       if (aux[2] == 'x' || aux[2] == 'X') {
-        /* H0x1234 is a typo - either H1234 or 0xH1234 was probably meant */
         return RC_INVALID_CONST_OPERAND;
       }
 
@@ -164,7 +158,7 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
       aux = end;
       break;
 
-    case 'f': case 'F': /* floating point constant */
+    case 'f': case 'F':
       if (isalpha((unsigned char)aux[1])) {
         ret = rc_parse_operand_memory(self, &aux, parse);
 
@@ -174,11 +168,9 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
         break;
       }
       allow_decimal = 1;
-      /* fall through */
-    case 'v': case 'V': /* signed integer constant */
+    case 'v': case 'V':
       ++aux;
-      /* fall through */
-    case '+': case '-': /* signed integer constant */
+    case '+': case '-':
       negative = 0;
       if (*aux == '-') {
         negative = 1;
@@ -191,7 +183,6 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
       value = strtoul(aux, &end, 10);
 
       if (*end == '.' && allow_decimal) {
-        /* custom parser for decimal values to ignore locale */
         unsigned long shift = 1;
         unsigned long fraction = 0;
         double dbl_val;
@@ -201,8 +192,6 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
           return RC_INVALID_FP_OPERAND;
 
         do {
-          /* only keep as many digits as will fit in a 32-bit value to prevent overflow.
-           * float only has around 7 digits of precision anyway. */
           if (shift < 1000000000) {
             fraction *= 10;
             fraction += (*aux - '0');
@@ -212,7 +201,6 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
         } while (*aux >= '0' && *aux <= '9');
 
         if (fraction != 0) {
-          /* non-zero fractional part, convert to double and merge in integer portion */
           const double dbl_fraction = ((double)fraction) / ((double)shift);
           if (negative)
             dbl_val = ((double)(-((long)value))) - dbl_fraction;
@@ -220,7 +208,6 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
             dbl_val = (double)value + dbl_fraction;
         }
         else {
-          /* fractional part is 0, just convert the integer portion */
           if (negative)
             dbl_val = (double)(-((long)value));
           else
@@ -230,7 +217,6 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
         rc_operand_set_float_const(self, dbl_val);
       }
       else {
-        /* not a floating point value, make sure something was read and advance the read pointer */
         if (end == aux)
           return allow_decimal ? RC_INVALID_FP_OPERAND : RC_INVALID_CONST_OPERAND;
 
@@ -245,7 +231,7 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
           rc_operand_set_const(self, (unsigned)value);
       }
       break;
-    case '{': /* variable */
+    case '{':
       ++aux;
       ret = rc_parse_operand_variable(self, &aux, parse);
       if (ret < 0)
@@ -254,8 +240,7 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
       break;
 
     case '0':
-      if (aux[1] == 'x' || aux[1] == 'X') { /* hex integer constant */
-        /* fallthrough */ /* to default */
+      if (aux[1] == 'x' || aux[1] == 'X') {
     default:
         ret = rc_parse_operand_memory(self, &aux, parse);
 
@@ -264,8 +249,7 @@ int rc_parse_operand(rc_operand_t* self, const char** memaddr, rc_parse_state_t*
 
         break;
       }
-      /* fallthrough */ /* to case '1' for case '0' where not '0x' */
-    case '1': case '2': case '3': case '4': case '5': /* unsigned integer constant */
+    case '1': case '2': case '3': case '4': case '5':
     case '6': case '7': case '8': case '9':
       value = strtoul(aux, &end, 10);
       if (end == aux)
@@ -324,7 +308,6 @@ int rc_operands_are_equal(const rc_operand_t* left, const rc_operand_t* right) {
       break;
   }
 
-  /* comparing two memrefs - look for exact matches on type and size */
   if (left->size != right->size || left->value.memref->value.memref_type != right->value.memref->value.memref_type)
     return 0;
 
@@ -356,7 +339,7 @@ int rc_operator_is_modifying(int oper) {
     case RC_OPERATOR_MOD:
     case RC_OPERATOR_ADD:
     case RC_OPERATOR_SUB:
-    case RC_OPERATOR_NONE: /* NONE operator implies "* 1" */
+    case RC_OPERATOR_NONE:
       return 1;
 
     default:
@@ -533,8 +516,6 @@ void rc_operand_addsource(rc_operand_t* self, rc_parse_state_t* parse, uint8_t n
 
   if ((self->type == RC_OPERAND_DELTA || self->type == RC_OPERAND_PRIOR) &&
         self->type == parse->addsource_parent.type) {
-    /* if adding prev(x) and prev(y), just add x and y and take the prev of that.
-     * same for adding prior(x) and prior(y). */
     rc_operand_t modifier;
     memcpy(&modifier, self, sizeof(modifier));
     modifier.type = parse->addsource_parent.type = RC_OPERAND_ADDRESS;
@@ -546,18 +527,15 @@ void rc_operand_addsource(rc_operand_t* self, rc_parse_state_t* parse, uint8_t n
     modified_memref = rc_alloc_modified_memref(parse,
         new_size, &parse->addsource_parent, parse->addsource_oper, self);
 
-    /* the modified memref will contain the combination of modified values, take the current value from that */
     self->type = self->memref_access_type = RC_OPERAND_ADDRESS;
   }
 
   self->value.memref = (rc_memref_t*)modified_memref;
 
-  /* result of an AddSource operation is always a 32-bit integer (even if parent or modifier is a float) */
   self->size = RC_MEMSIZE_32_BITS;
 }
 
 void rc_evaluate_operand(rc_typed_value_t* result, const rc_operand_t* self, rc_eval_state_t* eval_state) {
-  /* step 1: read memory */
   switch (self->type) {
     case RC_OPERAND_CONST:
       result->type = RC_VALUE_TYPE_UNSIGNED;
@@ -570,7 +548,6 @@ void rc_evaluate_operand(rc_typed_value_t* result, const rc_operand_t* self, rc_
       return;
 
     case RC_OPERAND_FUNC:
-      /* this feature was never actualized */
       result->type = RC_VALUE_TYPE_UNSIGNED;
       result->value.u32 = 0;
       return;
@@ -598,10 +575,8 @@ void rc_evaluate_operand(rc_typed_value_t* result, const rc_operand_t* self, rc_
       break;
   }
 
-  /* step 2: convert read memory to desired format */
   rc_transform_memref_value(result, self->size);
 
-  /* step 3: apply logic (BCD/invert) */
   if (result->type == RC_VALUE_TYPE_UNSIGNED)
     result->value.u32 = rc_transform_operand_value(result->value.u32, self);
 }

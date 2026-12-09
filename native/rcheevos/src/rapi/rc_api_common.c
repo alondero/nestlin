@@ -15,7 +15,6 @@
 #define RETROACHIEVEMENTS_IMAGE_HOST_NONSSL "http://media.retroachievements.org"
 rc_api_host_t g_host = { NULL, NULL };
 
-/* --- rc_json --- */
 
 static int rc_json_parse_object(rc_json_iterator_t* iterator, rc_json_field_t* fields, size_t field_count, uint32_t* fields_seen);
 static int rc_json_parse_array(rc_json_iterator_t* iterator, rc_json_field_t* field);
@@ -85,7 +84,7 @@ static int rc_json_parse_field(rc_json_iterator_t* iterator, rc_json_field_t* fi
 
   switch (*iterator->json)
   {
-    case '"': /* quoted string */
+    case '"':
       ++iterator->json;
       if (!rc_json_find_closing_quote(iterator))
         return RC_INVALID_JSON;
@@ -93,11 +92,10 @@ static int rc_json_parse_field(rc_json_iterator_t* iterator, rc_json_field_t* fi
       break;
 
     case '-':
-    case '+': /* signed number */
+    case '+':
       ++iterator->json;
-      /* fallthrough to number */
     case '0': case '1': case '2': case '3': case '4':
-    case '5': case '6': case '7': case '8': case '9': /* number */
+    case '5': case '6': case '7': case '8': case '9':
       while (iterator->json < iterator->end && *iterator->json >= '0' && *iterator->json <= '9')
         ++iterator->json;
 
@@ -107,21 +105,21 @@ static int rc_json_parse_field(rc_json_iterator_t* iterator, rc_json_field_t* fi
       }
       break;
 
-    case '[': /* array */
+    case '[':
       result = rc_json_parse_array(iterator, field);
       if (result != RC_OK)
         return result;
 
       break;
 
-    case '{': /* object */
+    case '{':
       result = rc_json_parse_object(iterator, NULL, 0, &field->array_size);
       if (result != RC_OK)
         return result;
 
       break;
 
-    default: /* non-quoted text [true,false,null] */
+    default:
       if (!isalpha((unsigned char)*iterator->json))
         return RC_INVALID_JSON;
 
@@ -143,7 +141,7 @@ static int rc_json_parse_array(rc_json_iterator_t* iterator, rc_json_field_t* fi
 
   field->array_size = 0;
 
-  if (rc_json_match_char(iterator, ']')) /* empty array */
+  if (rc_json_match_char(iterator, ']'))
     return RC_OK;
 
   do
@@ -214,7 +212,7 @@ static int rc_json_parse_object(rc_json_iterator_t* iterator, rc_json_field_t* f
   if (!rc_json_match_char(iterator, '{'))
     return RC_INVALID_JSON;
 
-  if (rc_json_match_char(iterator, '}')) /* empty object */
+  if (rc_json_match_char(iterator, '}'))
     return RC_OK;
 
   do
@@ -257,11 +255,11 @@ int rc_json_get_object_string_length(const char* json) {
   rc_json_iterator_t iterator;
   memset(&iterator, 0, sizeof(iterator));
   iterator.json = json;
-  iterator.end = json + (1024 * 1024 * 1024); /* arbitrary 1GB limit on JSON response */
+  iterator.end = json + (1024 * 1024 * 1024);
 
   rc_json_parse_object(&iterator, NULL, 0, NULL);
 
-  if (iterator.json == json) /* not JSON */
+  if (iterator.json == json)
     return (int)strlen(json);
 
   return (int)(iterator.json - json);
@@ -273,7 +271,6 @@ static int rc_json_extract_html_error(rc_api_response_t* response, const rc_api_
   iterator.json = server_response->body;
   iterator.end = server_response->body + server_response->body_length;
 
-  /* assume the title contains the most appropriate message to display to the user */
   if (rc_json_find_substring(&iterator, "<title>")) {
     const char* title_start = iterator.json + 7;
     if (rc_json_find_substring(&iterator, "</title>")) {
@@ -283,7 +280,6 @@ static int rc_json_extract_html_error(rc_api_response_t* response, const rc_api_
     }
   }
 
-  /* title not found, return the first line of the response (up to 200 characters) */
   iterator.json = server_response->body;
 
   while (iterator.json < iterator.end && *iterator.json != '\n' &&
@@ -359,24 +355,21 @@ int rc_json_parse_server_response(rc_api_response_t* response, const rc_api_serv
 
   if (server_response->http_status_code == RC_API_SERVER_RESPONSE_CLIENT_ERROR ||
       server_response->http_status_code == RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR) {
-    /* client provided error message is passed as the response body */
     response->error_message = rc_buffer_strncpy(&response->buffer, server_response->body, server_response->body_length);
     response->succeeded = 0;
     return RC_NO_RESPONSE;
   }
 
   if (!server_response->body || !*server_response->body) {
-    /* expect valid HTTP status codes to have bodies that we can extract the message from,
-     * but provide some default messages in case they don't. */
     switch (server_response->http_status_code) {
-      case 504: /* 504 Gateway Timeout */
-      case 522: /* 522 Connection Timed Out */
-      case 524: /* 524 A Timeout Occurred */
+      case 504:
+      case 522:
+      case 524:
         response->error_message = "Request has timed out.";
         break;
 
-      case 521: /* 521 Web Server is Down */
-      case 523: /* 523 Origin is Unreachable */
+      case 521:
+      case 523:
         response->error_message = "Could not connect to server.";
         break;
 
@@ -401,7 +394,6 @@ int rc_json_parse_server_response(rc_api_response_t* response, const rc_api_serv
     rc_json_get_optional_string(&response->error_message, response, &fields[1], "Error", NULL);
     rc_json_get_optional_bool(&response->succeeded, &fields[0], "Success", 1);
 
-    /* Code will be the third field in the fields array, but may not always be present */
     if (field_count > 2 && strcmp(fields[2].name, "Code") == 0) {
       rc_json_get_optional_string(&response->error_code, response, &fields[2], "Code", NULL);
       if (response->error_code != NULL)
@@ -595,7 +587,7 @@ int rc_json_get_optional_array(uint32_t* num_entries, rc_json_field_t* array_fie
   }
 
   memcpy(array_field, field, sizeof(*array_field));
-  ++array_field->value_start; /* skip [ */
+  ++array_field->value_start;
 
   *num_entries = field->array_size;
   return 1;
@@ -690,7 +682,6 @@ int rc_json_get_string(const char** out, rc_buffer_t* buffer, const rc_json_fiel
   }
 
   if (len == 0) {
-    /* simple optimization for empty string - don't allocate space */
     *out = "";
     return 1;
   }
@@ -704,53 +695,46 @@ int rc_json_get_string(const char** out, rc_buffer_t* buffer, const rc_json_fiel
     ++src;
 
     if (*src == '\"') {
-      /* simple optimization for empty string - don't allocate space */
       *out = "";
       return 1;
     }
 
-    *out = dst = (char*)rc_buffer_reserve(buffer, len - 1); /* -2 for quotes, +1 for null terminator */
+    *out = dst = (char*)rc_buffer_reserve(buffer, len - 1);
 
     do {
       if (*src == '\\') {
         ++src;
         if (*src == 'n') {
-          /* newline */
           ++src;
           *dst++ = '\n';
           continue;
         }
 
         if (*src == 'r') {
-          /* carriage return */
           ++src;
           *dst++ = '\r';
           continue;
         }
 
         if (*src == 'u') {
-          /* unicode character */
           uint32_t ucs32_char;
-          if (src + 5 >= field->value_end) /* incomplete unicode character */
+          if (src + 5 >= field->value_end)
             return 0;
 
           ucs32_char = rc_json_decode_hex4(src + 1);
           src += 5;
 
           if (ucs32_char >= 0xD800 && ucs32_char < 0xE000) {
-            /* surrogate lead - look for surrogate tail */
             if (ucs32_char < 0xDC00 && src[0] == '\\' && src[1] == 'u') {
               const uint32_t surrogate = rc_json_decode_hex4(src + 2);
               src += 6;
 
               if (surrogate >= 0xDC00 && surrogate < 0xE000) {
-                /* found a surrogate tail, merge them */
                 ucs32_char = (((ucs32_char - 0xD800) << 10) | (surrogate - 0xDC00)) + 0x10000;
               }
             }
 
             if (!(ucs32_char & 0xFFFF0000)) {
-              /* invalid surrogate pair, fallback to replacement char */
               ucs32_char = 0xFFFD;
             }
           }
@@ -760,20 +744,18 @@ int rc_json_get_string(const char** out, rc_buffer_t* buffer, const rc_json_fiel
         }
 
         if (*src == 't') {
-          /* tab */
           ++src;
           *dst++ = '\t';
           continue;
         }
 
-        /* just an escaped character, fallthrough to normal copy */
       }
 
       *dst++ = *src++;
     } while (*src != '\"');
 
   } else {
-    *out = dst = (char*)rc_buffer_reserve(buffer, len + 1); /* +1 for null terminator */
+    *out = dst = (char*)rc_buffer_reserve(buffer, len + 1);
     memcpy(dst, src, len);
     dst += len;
   }
@@ -863,7 +845,6 @@ int rc_json_get_num(int32_t* out, const rc_json_field_t* field, const char* fiel
     return 0;
   }
 
-  /* assert: string contains only numerals and an optional sign per rc_json_parse_field */
   if (*src == '-') {
     negative = 1;
     ++src;
@@ -921,7 +902,6 @@ int rc_json_get_unum(uint32_t* out, const rc_json_field_t* field, const char* fi
     return 0;
   }
 
-  /* assert: string contains only numerals per rc_json_parse_field */
   while (src < field->value_end && *src != '.') {
     value *= 10;
     value += *src - '0';
@@ -1002,24 +982,19 @@ int rc_json_get_datetime(time_t* out, const rc_json_field_t* field, const char* 
 
   if (field->value_start && *field->value_start == '\"') {
     memset(&tm, 0, sizeof(tm));
-    if (sscanf_s(field->value_start + 1, "%d-%d-%d %d:%d:%d", /* DB format "2013-10-20 22:12:21" */
+    if (sscanf_s(field->value_start + 1, "%d-%d-%d %d:%d:%d",
                  &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour, &tm.tm_min, &tm.tm_sec) == 6 ||
-        /* NOTE: relies on sscanf stopping when it sees a non-digit after the seconds. could be 'Z', '.', '+', or '-' */
-        sscanf_s(field->value_start + 1, "%d-%d-%dT%d:%d:%d", /* ISO format "2013-10-20T22:12:21.000000Z */
+        sscanf_s(field->value_start + 1, "%d-%d-%dT%d:%d:%d",
                  &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour, &tm.tm_min, &tm.tm_sec) == 6) {
-      tm.tm_mon--; /* 0-based */
-      tm.tm_year -= 1900; /* 1900 based */
+      tm.tm_mon--;
+      tm.tm_year -= 1900;
 
-      /* mktime converts a struct tm to a time_t using the local timezone.
-       * the input string is UTC. since timegm is not universally cross-platform,
-       * figure out the offset between UTC and local time by applying the
-       * timezone conversion twice and manually removing the difference */
       {
          time_t local_timet = mktime(&tm);
          time_t skewed_timet, tz_offset;
          struct tm gmt_tm;
          gmtime_s(&gmt_tm, &local_timet);
-         skewed_timet = mktime(&gmt_tm); /* applies local time adjustment second time */
+         skewed_timet = mktime(&gmt_tm);
          tz_offset = skewed_timet - local_timet;
          *out = local_timet - tz_offset;
       }
@@ -1057,7 +1032,6 @@ int rc_json_get_timet(time_t* out, const rc_json_field_t* field, const char* fie
     return 0;
   }
 
-  /* assert: string contains only numerals and an optional sign per rc_json_parse_field */
   if (*src == '-') {
     negative = 1;
     ++src;
@@ -1138,17 +1112,14 @@ void rc_json_extract_filename(rc_json_field_t* field) {
   if (field->value_end && field->value_end > field->value_start) {
     const char* str = field->value_end;
     if (str[-1] == '"') {
-      /* ignore trailing quote */
       field->value_end = --str;
 
       while (str > field->value_start) {
         const char c = *(--str);
         if (c == '.') {
-          /* found an extension. remove it */
           field->value_end = str;
         }
         else if (c == '/' || c == '"') {
-          /* found path separator or opening quote. stop */
           field->value_start = str + 1;
           break;
         }
@@ -1157,14 +1128,12 @@ void rc_json_extract_filename(rc_json_field_t* field) {
   }
 }
 
-/* --- rc_api_request --- */
 
 void rc_api_destroy_request(rc_api_request_t* request)
 {
   rc_buffer_destroy(&request->buffer);
 }
 
-/* --- rc_url_builder --- */
 
 void rc_url_builder_init(rc_api_url_builder_t* builder, rc_buffer_t* buffer, size_t estimated_size) {
   rc_buffer_chunk_t* used_buffer;
@@ -1207,7 +1176,6 @@ static int rc_url_builder_reserve(rc_api_url_builder_t* builder, size_t amount) 
         new_size *= 2;
       } while (1);
 
-      /* rc_buffer_reserve will align to 256 bytes after including the buffer prefix. attempt to account for that */
       if ((remaining - amount) > buffer_prefix_size)
         new_size -= buffer_prefix_size;
 
@@ -1362,7 +1330,6 @@ int rc_api_url_build_dorequest(rc_api_url_builder_t* builder, const char* api, c
   return (builder->result == RC_OK);
 }
 
-/* --- Set Host --- */
 
 static void rc_api_update_host(const char** host, const char* hostname) {
   if (*host != NULL)
@@ -1406,12 +1373,9 @@ void rc_api_set_host(const char* hostname) {
   rc_api_update_host(&g_host.host, hostname);
 
   if (!hostname) {
-    /* also clear out the image hostname */
     rc_api_set_image_host(NULL);
   }
   else if (strcmp(hostname, RETROACHIEVEMENTS_HOST_NONSSL) == 0) {
-    /* if just pointing at the non-HTTPS host, explicitly use the default image host
-     * so it doesn't try to use the web host directly */
     rc_api_set_image_host(RETROACHIEVEMENTS_IMAGE_HOST_NONSSL);
   }
 }
@@ -1420,7 +1384,6 @@ void rc_api_set_image_host(const char* hostname) {
   rc_api_update_host(&g_host.media_host, hostname);
 }
 
-/* --- Fetch Image --- */
 
 int rc_api_init_fetch_image_request(rc_api_request_t* request, const rc_api_fetch_image_request_t* api_params) {
   return rc_api_init_fetch_image_request_hosted(request, api_params, &g_host);
@@ -1436,29 +1399,24 @@ int rc_api_init_fetch_image_request_hosted(rc_api_request_t* request, const rc_a
   rc_url_builder_init(&builder, &request->buffer, 64);
 
   if (host && host->media_host) {
-    /* custom media host provided */
     if (!strstr(host->media_host, "://"))
       rc_url_builder_append(&builder, "http://", 7);
     rc_url_builder_append(&builder, host->media_host, strlen(host->media_host));
   }
   else if (host && host->host) {
     if (strcmp(host->host, RETROACHIEVEMENTS_HOST_NONSSL) == 0) {
-      /* if host specifically set to non-ssl host, and no media host provided, use non-ssl media host */
       rc_url_builder_append(&builder, RETROACHIEVEMENTS_IMAGE_HOST_NONSSL, sizeof(RETROACHIEVEMENTS_IMAGE_HOST_NONSSL) - 1);
     }
     else if (strcmp(host->host, RETROACHIEVEMENTS_HOST) == 0) {
-      /* if host specifically set to ssl host, and no media host provided, use media host */
       rc_url_builder_append(&builder, RETROACHIEVEMENTS_IMAGE_HOST, sizeof(RETROACHIEVEMENTS_IMAGE_HOST) - 1);
     }
     else {
-      /* custom host and no media host provided. assume custom host is also media host */
       if (!strstr(host->host, "://"))
         rc_url_builder_append(&builder, "http://", 7);
       rc_url_builder_append(&builder, host->host, strlen(host->host));
     }
   }
   else {
-    /* no custom host provided */
     rc_url_builder_append(&builder, RETROACHIEVEMENTS_IMAGE_HOST, sizeof(RETROACHIEVEMENTS_IMAGE_HOST) - 1);
   }
 

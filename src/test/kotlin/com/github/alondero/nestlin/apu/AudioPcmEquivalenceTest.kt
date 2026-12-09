@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test
 class AudioPcmEquivalenceTest {
     @Test
     fun `PCM and saved state match the pre-324 pipeline including DMC expansion mute clipping and backlog`() {
-        // Captured before changing production code, with the fixed AudioTestFixture register script.
         val pcm = arrayOf(
             arrayOf("27bfca12b3c1bb6358c3f23191a8a576c66c1742bbc8b7cb35c16b7a8feeef6a",
                 "a6240a6f467ef91e2fb1091fdf00691f27ee887b12f80472ba939b19b8c04a33",

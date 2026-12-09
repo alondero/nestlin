@@ -8,17 +8,6 @@ import java.nio.file.Paths
 import kotlin.io.path.extension
 import kotlin.io.path.readText
 
-/**
- * Lint-as-test: forbids NEW hand-built 16-byte iNES headers in test fixtures.
- *
- * Hand-rolled headers have caused 7+ bug incidents (missing 4-byte magic,
- * 16KB-PRG vs 8KB-CHR unit confusion, NES 2.0 submapper nibble mistakes,
- * signed-byte multiplies). [TestRomBuilder] owns those encodings now; any test
- * that needs a ROM image should use it.
- *
- * Existing offenders are grandfathered in [BASELINE]. The baseline must only
- * SHRINK: migrate a file to TestRomBuilder, then delete its entry here.
- */
 class HeaderConstructionLintTest {
 
     @Test
@@ -44,8 +33,6 @@ class HeaderConstructionLintTest {
                 "New offender(s): $newOffenders"
         )
 
-        // The baseline may only shrink: a baselined file that no longer exists or no
-        // longer matches has been migrated — delete its entry to lock in the progress.
         val stale = BASELINE.filter { it !in offenders }
         assertTrue(
             stale.isEmpty(),
@@ -58,26 +45,16 @@ class HeaderConstructionLintTest {
         root.relativize(file).toString().replace('\\', '/')
 
     companion object {
-        /**
-         * Signatures of hand-built iNES headers, tuned against the existing corpus:
-         * a bare 16-byte array allocation, and byte-wise writing of the "NES" magic.
-         */
         private val RAW_HEADER_PATTERNS = listOf(
             Regex("""ByteArray\(16\)"""),
             Regex("""'N'\.code\.toByte\(\)"""),
         )
 
-        /** This builder and this lint legitimately mention the patterns. */
         private val EXCLUDED = setOf(
             "com/github/alondero/nestlin/testutil/TestRomBuilder.kt",
             "com/github/alondero/nestlin/testutil/HeaderConstructionLintTest.kt",
         )
 
-        /**
-         * Grandfathered files that pre-date TestRomBuilder (snapshot 2026-06-11).
-         * This list must ONLY SHRINK — never add to it. Migrate a file to
-         * TestRomBuilder and delete its entry.
-         */
         private val BASELINE = setOf(
             "com/github/alondero/nestlin/SaveRamTest.kt",
             "com/github/alondero/nestlin/cli/ReplayCommandTest.kt",

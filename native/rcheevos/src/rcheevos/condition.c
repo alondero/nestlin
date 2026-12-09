@@ -27,18 +27,14 @@ static uint8_t rc_condition_determine_comparator(const rc_condition_t* self) {
       break;
 
     default:
-      /* not a comparison. should not be getting compared. but if it is, legacy behavior was to return 1 */
       return RC_PROCESSING_COMPARE_ALWAYS_TRUE;
   }
 
   if ((self->operand1.type == RC_OPERAND_ADDRESS || self->operand1.type == RC_OPERAND_DELTA) &&
-    /* TODO: allow modified memref comparisons */
       self->operand1.value.memref->value.memref_type == RC_MEMREF_TYPE_MEMREF && !rc_operand_is_float(&self->operand1)) {
-    /* left side is an integer memory reference */
     int needs_translate = (self->operand1.size != self->operand1.value.memref->value.size);
 
     if (self->operand2.type == RC_OPERAND_CONST) {
-      /* right side is a constant */
       if (self->operand1.type == RC_OPERAND_ADDRESS)
         return needs_translate ? RC_PROCESSING_COMPARE_MEMREF_TO_CONST_TRANSFORMED : RC_PROCESSING_COMPARE_MEMREF_TO_CONST;
 
@@ -46,14 +42,12 @@ static uint8_t rc_condition_determine_comparator(const rc_condition_t* self) {
     }
     else if ((self->operand2.type == RC_OPERAND_ADDRESS || self->operand2.type == RC_OPERAND_DELTA) &&
              self->operand2.value.memref->value.memref_type == RC_MEMREF_TYPE_MEMREF && !rc_operand_is_float(&self->operand2)) {
-      /* right side is an integer memory reference */
       const int is_same_memref = (self->operand1.value.memref == self->operand2.value.memref);
       needs_translate |= (self->operand2.size != self->operand2.value.memref->value.size);
 
       if (self->operand1.type == RC_OPERAND_ADDRESS) {
         if (self->operand2.type == RC_OPERAND_ADDRESS) {
           if (is_same_memref && !needs_translate) {
-            /* comparing a memref to itself, will evaluate to a constant */
             return rc_test_condition_compare(0, 0, self->oper) ? RC_PROCESSING_COMPARE_ALWAYS_TRUE : RC_PROCESSING_COMPARE_ALWAYS_FALSE;
           }
 
@@ -63,7 +57,6 @@ static uint8_t rc_condition_determine_comparator(const rc_condition_t* self) {
         assert(self->operand2.type == RC_OPERAND_DELTA);
 
         if (is_same_memref) {
-          /* delta comparison is optimized to compare with itself (for detecting change) */
           return needs_translate ? RC_PROCESSING_COMPARE_MEMREF_TO_DELTA_TRANSFORMED : RC_PROCESSING_COMPARE_MEMREF_TO_DELTA;
         }
       }
@@ -72,7 +65,6 @@ static uint8_t rc_condition_determine_comparator(const rc_condition_t* self) {
 
         if (self->operand2.type == RC_OPERAND_ADDRESS) {
           if (is_same_memref) {
-            /* delta comparison is optimized to compare with itself (for detecting change) */
             return needs_translate ? RC_PROCESSING_COMPARE_DELTA_TO_MEMREF_TRANSFORMED : RC_PROCESSING_COMPARE_DELTA_TO_MEMREF;
           }
         }
@@ -81,7 +73,6 @@ static uint8_t rc_condition_determine_comparator(const rc_condition_t* self) {
   }
 
   if (self->operand1.type == RC_OPERAND_CONST && self->operand2.type == RC_OPERAND_CONST) {
-    /* comparing constants will always generate a constant result */
     return rc_test_condition_compare(self->operand1.value.num, self->operand2.value.num, self->oper) ?
         RC_PROCESSING_COMPARE_ALWAYS_TRUE : RC_PROCESSING_COMPARE_ALWAYS_FALSE;
   }
@@ -103,7 +94,6 @@ static int rc_parse_operator(const char** memaddr) {
         (*memaddr) += 2;
         return RC_OPERATOR_NE;
       }
-      /* fall through */
     default:
       return RC_INVALID_OPERATOR;
 
@@ -153,12 +143,11 @@ static int rc_parse_operator(const char** memaddr) {
       ++(*memaddr);
       return RC_OPERATOR_SUB;
 
-    case '\0':/* end of string */
-    case '_': /* next condition */
-    case 'S': /* next condset */
-    case ')': /* end of macro */
-    case '$': /* maximum of values */
-      /* valid condition separator, condition may not have an operator */
+    case '\0':
+    case '_':
+    case 'S':
+    case ')':
+    case '$':
       return RC_OPERATOR_NONE;
   }
 }
@@ -173,15 +162,9 @@ void rc_condition_convert_to_operand(const rc_condition_t* condition, rc_operand
     if (rc_operand_is_float(&condition->operand1) || rc_operand_is_float(&condition->operand2))
       new_size = RC_MEMSIZE_FLOAT;
 
-    /* NOTE: this makes the operand include the modification, but we have to also
-     * leave the modification in the condition so the condition reflects the actual
-     * definition. This doesn't affect the evaluation logic since this method is only
-     * called for combining conditions and Measured, and the Measured handling function
-     * ignores the operator assuming it's been handled by a modified memref chain */
     operand->value.memref = (rc_memref_t*)rc_alloc_modified_memref(parse,
       new_size, &condition->operand1, condition->oper, &condition->operand2);
 
-    /* not actually an address, just a non-delta memref read */
     operand->type = operand->memref_access_type = RC_OPERAND_ADDRESS;
 
     operand->size = new_size;
@@ -225,7 +208,6 @@ void rc_parse_condition_internal(rc_condition_t* self, const char** memaddr, rc_
           self->type = RC_CONDITION_MEASURED;
           break;
 
-      /* e f h j l s u v w x y */
       default:
         parse->offset = RC_INVALID_CONDITION_TYPE;
         return;
@@ -252,16 +234,13 @@ void rc_parse_condition_internal(rc_condition_t* self, const char** memaddr, rc_
   self->oper = (uint8_t)result;
 
   if (self->oper == RC_OPERATOR_NONE) {
-    /* non-modifying statements must have a second operand */
     if (!can_modify) {
-      /* measured does not require a second operand when used in a value */
       if (self->type != RC_CONDITION_MEASURED && !parse->ignore_non_parse_errors) {
         parse->offset = RC_INVALID_OPERATOR;
         return;
       }
     }
 
-    /* provide dummy operand of '1' and no required hits */
     rc_operand_set_const(&self->operand2, 1);
     self->required_hits = 0;
     *memaddr = aux;
@@ -269,12 +248,10 @@ void rc_parse_condition_internal(rc_condition_t* self, const char** memaddr, rc_
   }
 
   if (can_modify && !rc_operator_is_modifying(self->oper)) {
-    /* comparison operators are not valid on modifying statements */
     switch (self->type) {
       case RC_CONDITION_ADD_SOURCE:
       case RC_CONDITION_SUB_SOURCE:
       case RC_CONDITION_ADD_ADDRESS:
-        /* prevent parse errors on legacy achievements where a condition was present before changing the type */
         self->oper = RC_OPERATOR_NONE;
         break;
 
@@ -294,7 +271,6 @@ void rc_parse_condition_internal(rc_condition_t* self, const char** memaddr, rc_
   }
 
   if (self->oper == RC_OPERATOR_NONE) {
-    /* if operator is none, explicitly clear out the right side */
     rc_operand_set_const(&self->operand2, 0);
   }
 
@@ -307,7 +283,6 @@ void rc_parse_condition_internal(rc_condition_t* self, const char** memaddr, rc_
       return;
     }
 
-    /* if operator is none, explicitly clear out the required hits */
     if (self->oper == RC_OPERATOR_NONE)
       self->required_hits = 0;
     else
@@ -324,7 +299,6 @@ void rc_parse_condition_internal(rc_condition_t* self, const char** memaddr, rc_
       return;
     }
 
-    /* if operator is none, explicitly clear out the required hits */
     if (self->oper == RC_OPERATOR_NONE)
       self->required_hits = 0;
     else
@@ -343,13 +317,6 @@ void rc_parse_condition_internal(rc_condition_t* self, const char** memaddr, rc_
 }
 
 void rc_condition_update_parse_state(rc_condition_t* condition, rc_parse_state_t* parse) {
-  /* type of values in the chain are determined by the parent.
-   * the last element of a chain is determined by the operand
-   *
-   * 1   + 1.5 + 1.75 + 1.0 =>   (int)1   +   (int)1   +   (int)1    + (float)1   = (float)4.0
-   * 1.0 + 1.5 + 1.75 + 1.0 => (float)1.0 + (float)1.5 + (float)1.75 + (float)1.0 = (float)5.25
-   * 1.0 + 1.5 + 1.75 + 1   => (float)1.0 + (float)1.5 + (float)1.75 +   (int)1   =   (int)5
-   */
 
   switch (condition->type) {
     case RC_CONDITION_ADD_ADDRESS:
@@ -366,7 +333,6 @@ void rc_condition_update_parse_state(rc_condition_t* condition, rc_parse_state_t
       }
       else {
         rc_operand_t cond_operand;
-        /* type determined by parent */
         const uint8_t new_size = rc_operand_is_float(&parse->addsource_parent) ? RC_MEMSIZE_FLOAT : RC_MEMSIZE_32_BITS;
 
         rc_condition_convert_to_operand(condition, &cond_operand, parse);
@@ -385,11 +351,9 @@ void rc_condition_update_parse_state(rc_condition_t* condition, rc_parse_state_t
       }
       else {
         rc_operand_t cond_operand;
-        /* type determined by parent */
         const uint8_t new_size = rc_operand_is_float(&parse->addsource_parent) ? RC_MEMSIZE_FLOAT : RC_MEMSIZE_32_BITS;
 
         if (parse->addsource_oper == RC_OPERATOR_ADD_ACCUMULATOR && !rc_operand_is_memref(&parse->addsource_parent)) {
-          /* if the previous element was a constant we have to turn it into a memref by adding zero */
           rc_modified_memref_t* memref;
           rc_operand_t zero;
           rc_operand_set_const(&zero, 0);
@@ -399,7 +363,6 @@ void rc_condition_update_parse_state(rc_condition_t* condition, rc_parse_state_t
           parse->addsource_parent.type = RC_OPERAND_ADDRESS;
         }
         else if (parse->addsource_oper == RC_OPERATOR_SUB_PARENT) {
-          /* if the previous element was also a SubSource, we have to insert a 0 and start subtracting from there */
           rc_modified_memref_t* negate;
           rc_operand_t zero;
 
@@ -416,13 +379,11 @@ void rc_condition_update_parse_state(rc_condition_t* condition, rc_parse_state_t
             parse->addsource_parent.value.num = rc_get_modified_memref_value(negate, NULL, NULL);
         }
 
-        /* subtract the condition from the chain */
         parse->addsource_oper = RC_OPERATOR_SUB_ACCUMULATOR;
         rc_condition_convert_to_operand(condition, &cond_operand, parse);
         rc_operand_addsource(&cond_operand, parse, new_size);
         memcpy(&parse->addsource_parent, &cond_operand, sizeof(cond_operand));
 
-        /* indicate the next value can be added to the chain */
         parse->addsource_oper = RC_OPERATOR_ADD_ACCUMULATOR;
       }
 
@@ -434,14 +395,12 @@ void rc_condition_update_parse_state(rc_condition_t* condition, rc_parse_state_t
           condition->oper == RC_OPERATOR_NONE &&
           parse->addsource_parent.type == RC_OPERAND_NONE &&
           parse->indirect_parent.type == RC_OPERAND_NONE) {
-        /* Remembering {recall} without any modifications is a no-op */
         break;
       }
 
       rc_condition_convert_to_operand(condition, &condition->operand1, parse);
 
       if (parse->addsource_parent.type != RC_OPERAND_NONE) {
-        /* type determined by leaf */
         rc_operand_addsource(&condition->operand1, parse, condition->operand1.size);
         condition->operand1.is_combining = 1;
       }
@@ -453,7 +412,6 @@ void rc_condition_update_parse_state(rc_condition_t* condition, rc_parse_state_t
       break;
 
     case RC_CONDITION_MEASURED:
-      /* Measured condition can have modifiers in values */
       if (parse->is_value) {
         switch (condition->oper) {
           case RC_OPERATOR_AND:
@@ -471,11 +429,9 @@ void rc_condition_update_parse_state(rc_condition_t* condition, rc_parse_state_t
         }
       }
 
-      /* fallthrough */ /* to default */
 
     default:
       if (parse->addsource_parent.type != RC_OPERAND_NONE) {
-        /* type determined by leaf */
         if (parse->addsource_oper == RC_OPERATOR_ADD_ACCUMULATOR)
           parse->addsource_oper = RC_OPERATOR_ADD;
 
@@ -502,32 +458,20 @@ static const rc_modified_memref_t* rc_operand_get_modified_memref(const rc_opera
   return (rc_modified_memref_t*)operand->value.memref;
 }
 
-/* rc_condition_update_parse_state will mutate the operand1 to point at the modified memref
- * containing the accumulated result up until that point. this function returns the original
- * unmodified operand1 from parsing the definition.
- */
 const rc_operand_t* rc_condition_get_real_operand1(const rc_condition_t* self) {
   const rc_operand_t* operand = &self->operand1;
   const rc_modified_memref_t* modified_memref;
 
   if (operand->is_combining) {
-    /* operand = "previous + current" - extract current */
     const rc_modified_memref_t* combining_modified_memref = rc_operand_get_modified_memref(operand);
     if (combining_modified_memref)
       operand = &combining_modified_memref->modifier;
   }
 
-  /* modifying operators are merged into an rc_modified_memref_t
-   * if operand1 is a modified memref, assume it's been merged with the right side and
-   * extract the parent which is the actual operand1. */
   modified_memref = rc_operand_get_modified_memref(operand);
   if (modified_memref) {
     if (modified_memref->modifier_type == RC_OPERATOR_INDIRECT_READ) {
-      /* if the modified memref is an indirect read, the parent is the indirect
-       * address and the modifier is the offset. the actual size and address are
-       * stored in the modified memref - use it */
     } else if (rc_operator_is_modifying(self->oper) && self->oper != RC_OPERATOR_NONE) {
-      /* operand = "parent*modifier" - extract parent.modifier will already be in operand2 */
       operand = &modified_memref->parent;
     }
   }
@@ -711,7 +655,6 @@ static int rc_test_condition_compare_delta_to_memref_transformed(rc_condition_t*
 int rc_test_condition(rc_condition_t* self, rc_eval_state_t* eval_state) {
   rc_typed_value_t value1, value2;
 
-  /* use an optimized comparator whenever possible */
   switch (self->optimized_comparator) {
     case RC_PROCESSING_COMPARE_MEMREF_TO_CONST:
       return rc_test_condition_compare_memref_to_const(self);

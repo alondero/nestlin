@@ -5,7 +5,6 @@
 
 RC_BEGIN_C_DECLS
 
-/* user */
 
 typedef struct v1_rc_client_user_t {
   const char* display_name;
@@ -26,7 +25,6 @@ typedef struct v3_rc_client_user_t {
   const char* avatar_url;
 } v3_rc_client_user_t;
 
-/* game */
 
 typedef struct v1_rc_client_game_t {
   uint32_t id;
@@ -45,7 +43,6 @@ typedef struct v3_rc_client_game_t {
   const char* badge_url;
 } v3_rc_client_game_t;
 
-/* subset */
 
 typedef struct v1_rc_client_subset_t {
   uint32_t id;
@@ -64,7 +61,6 @@ typedef struct v3_rc_client_subset_t {
   const char* badge_url;
 } v3_rc_client_subset_t;
 
-/* achievement */
 
 typedef struct v1_rc_client_achievement_t {
   const char* title;
@@ -104,7 +100,6 @@ typedef struct v3_rc_client_achievement_t {
   const char* badge_locked_url;
 } v3_rc_client_achievement_t;
 
-/* achievement list */
 
 typedef struct v1_rc_client_achievement_bucket_t {
   v1_rc_client_achievement_t** achievements;
@@ -144,7 +139,6 @@ typedef struct v3_rc_client_achievement_list_info_t {
   rc_client_destroy_achievement_list_func_t destroy_func;
 } v3_rc_client_achievement_list_info_t;
 
-/* user_game_summary */
 
 typedef struct v1_rc_client_user_game_summary_t {
   uint32_t num_core_achievements;
@@ -168,4 +162,4 @@ typedef struct v5_rc_client_user_game_summary_t {
 
 RC_END_C_DECLS
 
-#endif /* RC_CLIENT_EXTERNAL_CONVERSIONS_H */
+#endif

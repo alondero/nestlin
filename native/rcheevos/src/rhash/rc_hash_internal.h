@@ -6,7 +6,6 @@
 
 RC_BEGIN_C_DECLS
 
-/* hash.c */
 
 void* rc_file_open(const rc_hash_iterator_t* iterator, const char* path);
 void rc_file_seek(const rc_hash_iterator_t* iterator, void* file_handle, int64_t offset, int origin);
@@ -22,7 +21,6 @@ int rc_hash_iterator_error(const rc_hash_iterator_t* iterator, const char* messa
 int rc_hash_iterator_error_formatted(const rc_hash_iterator_t* iterator, const char* format, ...);
 
 
-/* arbitrary limit to prevent allocating and hashing large files */
 #define MAX_BUFFER_SIZE 64 * 1024 * 1024
 
 void rc_hash_merge_callbacks(rc_hash_iterator_t* iterator, const rc_hash_callbacks_t* callbacks);
@@ -49,16 +47,16 @@ const rc_hash_iterator_ext_handler_entry_t* rc_hash_get_iterator_ext_handlers(si
 
 
 typedef struct rc_hash_cdrom_track_t {
-  void* file_handle;        /* the file handle for reading the track data */
-  const rc_hash_filereader_t* file_reader; /* functions to perform raw file I/O */
-  int64_t file_track_offset;/* the offset of the track data within the file */
-  int sector_size;          /* the size of each sector in the track data */
-  int sector_header_size;   /* the offset to the raw data within a sector block */
-  int raw_data_size;        /* the amount of raw data within a sector block */
-  int track_first_sector;   /* the first absolute sector associated to the track (includes pregap) */
-  int track_pregap_sectors; /* the number of pregap sectors */
+  void* file_handle;
+  const rc_hash_filereader_t* file_reader;
+  int64_t file_track_offset;
+  int sector_size;
+  int sector_header_size;
+  int raw_data_size;
+  int track_first_sector;
+  int track_pregap_sectors;
 #ifndef NDEBUG
-  uint32_t track_id;        /* the index of the track */
+  uint32_t track_id;
 #endif
 } rc_hash_cdrom_track_t;
 
@@ -67,7 +65,6 @@ int rc_hash_whole_file(char hash[33], const rc_hash_iterator_t* iterator);
 int rc_hash_buffered_file(char hash[33], uint32_t console_id, const rc_hash_iterator_t* iterator);
 
 #ifndef RC_HASH_NO_ROM
-  /* hash_rom.c */
   int rc_hash_7800(char hash[33], const rc_hash_iterator_t* iterator);
   int rc_hash_arcade(char hash[33], const rc_hash_iterator_t* iterator);
   int rc_hash_arduboy(char hash[33], const rc_hash_iterator_t* iterator);
@@ -82,7 +79,6 @@ int rc_hash_buffered_file(char hash[33], uint32_t console_id, const rc_hash_iter
 #endif
 
 #ifndef RC_HASH_NO_DISC
-  /* hash_disc.c */
   void rc_hash_reset_iterator_disc(rc_hash_iterator_t* iterator);
 
   int rc_hash_3do(char hash[33], const rc_hash_iterator_t* iterator);
@@ -100,18 +96,16 @@ int rc_hash_buffered_file(char hash[33], uint32_t console_id, const rc_hash_iter
 #endif
 
 #ifndef RC_HASH_NO_ENCRYPTED
-  /* hash_encrypted.c */
   void rc_hash_reset_iterator_encrypted(rc_hash_iterator_t* iterator);
 
   int rc_hash_nintendo_3ds(char hash[33], const rc_hash_iterator_t* iterator);
 #endif
 
 #ifndef RC_HASH_NO_ZIP
-  /* hash_zip.c */
   int rc_hash_ms_dos(char hash[33], const rc_hash_iterator_t* iterator);
   int rc_hash_arduboyfx(char hash[33], const rc_hash_iterator_t* iterator);
 #endif
 
 RC_END_C_DECLS
 
-#endif /* RC_HASH_INTERNAL_H */
+#endif

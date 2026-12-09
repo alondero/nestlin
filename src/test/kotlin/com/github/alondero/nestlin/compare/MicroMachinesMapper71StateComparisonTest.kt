@@ -7,28 +7,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Cross-emulator byte-compare regression for Mapper 71 (Camerica / Codemasters)
- * on Micro Machines (USA) (Unl).
- *
- * Pattern mirrors `GxRomStateComparisonTest`. Mapper 71 has no CHR banking and
- * no PRG-RAM, so the high-signal asserts are:
- *  - **Palette RAM** (32 bytes): if PRG banking is wrong, the game's boot
- *    routine uploads a different palette, which is the same failure mode the
- *    GxROM regression test caught.
- *  - **Mapper state**: Nestlin's `prgBank` should stay in the valid 16-bank
- *    range (`[0, 16)`) for a 256 KB ROM. (Mesen2 doesn't expose the BF909x
- *    register through the capturer's JSON, so this is a one-sided assert on
- *    Nestlin — the smoke test already verifies it's monotonic and consistent.)
- *
- * CHR pattern data is identical between correct Mapper 71 implementations
- * (no CHR banking) so it's a weaker signal here, but we still print it for
- * the reviewer. OAM and PPUCTRL are phase-sensitive (Mesen2 captures at
- * scanline 240, Nestlin at 261) so we print them but don't assert — same
- * reasoning as the GxROM test.
- *
- * ROMs come from the NO-INTRO library and skip loudly when absent.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class MicroMachinesMapper71StateComparisonTest {
 
@@ -41,15 +19,8 @@ class MicroMachinesMapper71StateComparisonTest {
             return
         }
 
-        val frameNumber = 120   // Code Masters logo "ABSOLUTELY BRILLIANT!" — clean MATCH
+        val frameNumber = 120
 
-        // KNOWN LIMITATION: state diff at frame >= 270 DIVERGES from Mesen2 — see
-        // MicroMachinesDivergenceSweepTest for the trajectory. Nestlin drifts ~100
-        // CPU cycles/frame ahead of Mesen2 in the boot path; by frame 270 the game
-        // is at a different PC (Nestlin: 0x9C12 in switchable bank 13; Mesen2:
-        // 0xFF71 in fixed bank 15) and writes different values to palette/CHR-RAM.
-        // Frame 120 is the last clean MATCH. Root cause is upstream of Mapper71 —
-        // candidate: PPU NMI/VBlank timing.
 
         val nestlin = NestlinStateCapturer.captureState(romPath, frameNumber)
         val mesen2 = Mesen2StateCapturer.captureState(romPath, frameNumber)
@@ -58,7 +29,6 @@ class MicroMachinesMapper71StateComparisonTest {
         val paletteDiff = firstDiff(nestlin.paletteRam, mesen2.paletteRam)
         val oamDiff = firstDiff(nestlin.oam, mesen2.oam)
 
-        // Pull the live PRG bank Nestlin has after frame 120.
         val nestlinPrgBank = nestlin.mapper?.banks?.get("prgBank") ?: -1
         val nestlinMirroringMode = nestlin.mapper?.registers?.get("firehawkMirrorUpper")
 
@@ -82,8 +52,6 @@ class MicroMachinesMapper71StateComparisonTest {
         Assertions.assertNull(paletteDiff,
             "Palette RAM diverges from Mesen2 — wrong PRG bank executed (mapper 71 regression).\n$report"
         )
-        // The mapper prgBank has to stay in [0, 16) for a 256KB ROM. This
-        // catches the "no modulo" bug class.
         Assertions.assertTrue(nestlinPrgBank in 0..15
         , "Nestlin prgBank=$nestlinPrgBank is out of valid 16-bank range.\n$report")
     }

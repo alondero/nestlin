@@ -10,10 +10,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import javax.imageio.ImageIO
 
-/**
- * Headless smoke test for Mapper 9 (MMC2/Punch-Out!!).
- * Uses NESTLIN_SCREENSHOT_ROMS, NESTLIN_SCREENSHOT_FRAME, NESTLIN_SCREENSHOT_OUTPUT.
- */
 class Mapper9SmokeTest {
 
     companion object {
@@ -69,7 +65,6 @@ class Mapper9SmokeTest {
             nestlin.powerReset()
             nestlin.start()
 
-            // Wait for capture
             Thread.sleep(2000)
             println("Saved: $outputPath")
             println()

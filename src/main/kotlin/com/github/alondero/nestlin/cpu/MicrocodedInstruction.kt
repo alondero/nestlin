@@ -7,14 +7,6 @@ import com.github.alondero.nestlin.toUnsignedInt
 import java.io.DataInput
 import java.io.DataOutput
 
-/**
- * Reusable 6502 instruction sequencer.
- *
- * The object is allocated once by [Cpu] and reset for each opcode. Its fields
- * are the live latches of one instruction; no reads are recorded and no opcode
- * is replayed. Every call to [step] performs one real CPU-bus operation and
- * updates architectural state at the point the 6502 does so.
- */
 internal class MicrocodedInstruction(private val cpu: Cpu) {
     private enum class Mode { IMPLIED, IMMEDIATE, ZERO_PAGE, ZERO_PAGE_INDEXED, ABSOLUTE, ABSOLUTE_INDEXED, INDIRECT_X, INDIRECT_Y }
 
@@ -520,18 +512,17 @@ internal class MicrocodedInstruction(private val cpu: Cpu) {
         complete = false
     }
 
-    /** Consume the obsolete v8 journal so the loader can report a precise error. */
     fun discardLegacy(input: DataInput) {
-        input.readUnsignedByte() // opcode
-        input.readUnsignedShort() // start PC
-        input.readUnsignedByte() // initial SP
-        input.readUnsignedByte() // phase
-        input.readUnsignedShort() // operand low
-        input.readUnsignedShort() // operand high
-        input.readUnsignedShort() // pointer low
-        input.readUnsignedShort() // pointer high
-        input.readInt() // effective address
-        input.readByte() // original value
+        input.readUnsignedByte()
+        input.readUnsignedShort()
+        input.readUnsignedByte()
+        input.readUnsignedByte()
+        input.readUnsignedShort()
+        input.readUnsignedShort()
+        input.readUnsignedShort()
+        input.readUnsignedShort()
+        input.readInt()
+        input.readByte()
         repeat(input.readInt()) {
             input.readUnsignedShort()
             repeat(input.readInt()) { input.readByte() }

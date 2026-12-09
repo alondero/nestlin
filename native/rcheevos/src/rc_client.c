@@ -21,7 +21,7 @@
 #endif
 
 #define RC_CLIENT_UNKNOWN_GAME_ID (uint32_t)-1
-#define RC_CLIENT_RECENT_UNLOCK_DELAY_SECONDS (10 * 60) /* ten minutes */
+#define RC_CLIENT_RECENT_UNLOCK_DELAY_SECONDS (10 * 60)
 #define RC_CLIENT_ACHIEVEMENT_WARNING_ID 101000001
 
 #define RC_MINIMUM_UNPAUSED_FRAMES 20
@@ -92,7 +92,6 @@ static void rc_client_award_achievement_retry(rc_client_scheduled_callback_data_
 static int rc_client_is_award_achievement_pending(const rc_client_t* client, uint32_t achievement_id);
 static void rc_client_submit_leaderboard_entry_retry(rc_client_scheduled_callback_data_t* callback_data, rc_client_t* client, rc_clock_t now);
 
-/* ===== natvis extensions ===== */
 
 typedef struct __rc_client_achievement_state_enum_t { uint8_t value; } __rc_client_achievement_state_enum_t;
 typedef struct __rc_client_achievement_category_enum_t { uint8_t value; } __rc_client_achievement_category_enum_t;
@@ -146,8 +145,6 @@ static void rc_client_natvis_helper(const rc_client_event_t* event, rc_client_t*
   (void)event;
   (void)client;
 
-  /* this code should never be executed. it just ensures these constants get defined for
-   * the natvis VisualStudio extension as they're not used directly in the code. */
   natvis.achievement_type.value = RC_CLIENT_ACHIEVEMENT_TYPE_STANDARD;
   natvis.achievement_type.value = RC_CLIENT_ACHIEVEMENT_TYPE_MISSABLE;
   natvis.achievement_type.value = RC_CLIENT_ACHIEVEMENT_TYPE_PROGRESSION;
@@ -156,7 +153,6 @@ static void rc_client_natvis_helper(const rc_client_event_t* event, rc_client_t*
   natvis.event_type.value = RC_CLIENT_EVENT_TYPE_NONE;
 }
 
-/* ===== Construction/Destruction ===== */
 
 static void rc_client_dummy_event_handler(const rc_client_event_t* event, rc_client_t* client)
 {
@@ -226,7 +222,6 @@ void rc_client_destroy(rc_client_t* client)
   free(client);
 }
 
-/* ===== Logging ===== */
 
 void rc_client_log_message(const rc_client_t* client, const char* message)
 {
@@ -241,9 +236,9 @@ static void rc_client_log_message_va(const rc_client_t* client, const char* form
 
 #ifdef __STDC_SECURE_LIB__
     vsnprintf_s(buffer, sizeof(buffer), _TRUNCATE, format, args);
-#elif __STDC_VERSION__ >= 199901L /* vsnprintf requires c99 */
+#elif __STDC_VERSION__ >= 199901L
     vsnprintf(buffer, sizeof(buffer), format, args);
-#else /* c89 doesn't have a size-limited vsprintf function - assume the buffer is large enough */
+#else
     vsprintf(buffer, format, args);
 #endif
 
@@ -303,7 +298,7 @@ void rc_client_log_message_formatted(const rc_client_t* client, const char* form
   va_end(args);
 }
 
-#endif /* RC_NO_VARIADIC_MACROS */
+#endif
 
 void rc_client_enable_logging(rc_client_t* client, int level, rc_client_message_callback_t callback)
 {
@@ -316,17 +311,11 @@ void rc_client_enable_logging(rc_client_t* client, int level, rc_client_message_
 #endif
 }
 
-/* ===== Common ===== */
 
 static rc_clock_t rc_client_clock_get_now_millisecs(const rc_client_t* client)
 {
 #if defined(__APPLE__) && defined(__MACH__)
  #ifdef CLOCK_MONOTONIC
-  /* clock_gettime() was added to Darwin in iOS 10.0 and macOS 10.12.
-   * On earlier deployment targets (like Leopard 10.5), the symbol doesn't exist
-   * in libSystem causing an "undefined reference to clock_gettime" linker error.
-   * To get the code to use the #else block below, forcibly undefine CLOCK_MONOTONIC
-   * when targeting earlier versions. */
   #include <AvailabilityMacros.h>
   #if (defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN_REQUIRED < 101200)
    #undef CLOCK_MONOTONIC
@@ -343,7 +332,6 @@ static rc_clock_t rc_client_clock_get_now_millisecs(const rc_client_t* client)
   if (clock_gettime(CLOCK_MONOTONIC, &now) < 0)
     return 0;
 
-  /* round nanoseconds to nearest millisecond and add to seconds */
   return ((rc_clock_t)now.tv_sec * 1000 + ((rc_clock_t)now.tv_nsec / 1000000));
 #elif defined(_WIN32)
   static LARGE_INTEGER freq;
@@ -351,12 +339,10 @@ static rc_clock_t rc_client_clock_get_now_millisecs(const rc_client_t* client)
 
   (void)client;
 
-  /* Frequency is the number of ticks per second and is guaranteed to not change. */
   if (!freq.QuadPart) {
     if (!QueryPerformanceFrequency(&freq))
       return 0;
 
-    /* convert to number of ticks per millisecond to simplify later calculations */
     freq.QuadPart /= 1000;
   }
 
@@ -378,11 +364,9 @@ static rc_clock_t rc_client_clock_get_now_millisecs(const rc_client_t* client)
     if (last_timet != 0) {
       const time_t seconds_per_clock_t = (time_t)(((uint64_t)1 << 32) / CLOCKS_PER_SEC);
       if (clock_now < last_clock) {
-        /* clock() has wrapped */
         ++clock_wraps;
       }
       else if (time_now - last_timet > seconds_per_clock_t) {
-        /* it's been long enough that clock() has wrapped and is higher than the last time it was read */
         ++clock_wraps;
       }
     }
@@ -437,7 +421,6 @@ static int rc_client_end_async(rc_client_t* client, rc_client_async_handle_t* as
 {
   int aborted = async_handle->aborted;
 
-  /* if client was destroyed, mutex doesn't exist and we don't need to remove the handle from the collection */
   if (aborted != RC_CLIENT_ASYNC_DESTROYED) {
     size_t i;
 
@@ -477,9 +460,6 @@ static int rc_client_async_handle_valid(rc_client_t* client, rc_client_async_han
   int valid = 0;
   size_t i;
 
-  /* there is a small window of opportunity where the client could have been destroyed before calling
-   * this function, but this function assumes the possibility that the handle has been destroyed, so
-   * we can't check it for RC_CLIENT_ASYNC_DESTROYED before attempting to scan the client data */
   rc_mutex_lock(&client->state.mutex);
 
   for (i = 0; i < sizeof(client->state.async_handles) / sizeof(client->state.async_handles[0]); ++i) {
@@ -586,52 +566,40 @@ static void rc_client_raise_disconnect_events(rc_client_t* client)
 static int rc_client_should_retry(const rc_api_server_response_t* server_response)
 {
   switch (server_response->http_status_code) {
-    case 502: /* 502 Bad Gateway */
-      /* nginx connection pool full */
+    case 502:
       return 1;
 
-    case 503: /* 503 Service Temporarily Unavailable */
-      /* site is in maintenance mode */
+    case 503:
       return 1;
 
-    case 504: /* 504 Gateway Timeout */
-      /* timeout between web server and database server */
+    case 504:
       return 1;
 
-    case 429: /* 429 Too Many Requests */
-      /* too many unlocks occurred at the same time */
+    case 429:
       return 1;
 
-    case 521: /* 521 Web Server is Down */
-      /* cloudfare could not find the server */
+    case 521:
       return 1;
 
-    case 522: /* 522 Connection Timed Out */
-      /* timeout connecting to server from cloudfare */
+    case 522:
       return 1;
 
-    case 523: /* 523 Origin is Unreachable */
-      /* cloudfare cannot find server */
+    case 523:
       return 1;
 
-    case 524: /* 524 A Timeout Occurred */
-      /* connection to server from cloudfare was dropped before request was completed */
+    case 524:
       return 1;
 
-    case 525: /* 525 SSL Handshake Failed */
-      /* web server worker connection pool is exhausted */
+    case 525:
       return 1;
 
     case RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR:
-      /* client provided non-HTTP error (explicitly retryable) */
       return 1;
 
     case RC_API_SERVER_RESPONSE_CLIENT_ERROR:
-      /* client provided non-HTTP error (implicitly non-retryable) */
       return 0;
 
     default:
-      /* assume any error not handled above where no response was received should be retried */
       if (server_response->body_length == 0 || !server_response->body || !server_response->body[0])
         return 1;
 
@@ -665,7 +633,6 @@ static int rc_client_get_image_url(char buffer[], size_t buffer_size, int image_
   return result;
 }
 
-/* ===== User ===== */
 
 static void rc_client_login_callback(const rc_api_server_response_t* server_response, void* callback_data)
 {
@@ -679,19 +646,17 @@ static void rc_client_login_callback(const rc_api_server_response_t* server_resp
   result = rc_client_end_async(client, &login_callback_data->async_handle);
   if (result) {
     if (result != RC_CLIENT_ASYNC_DESTROYED)
-      rc_client_logout(client); /* logout will reset the user state and call the load game callback */
+      rc_client_logout(client);
 
     free(login_callback_data);
     return;
   }
 
   if (client->state.user == RC_CLIENT_USER_STATE_NONE) {
-    /* logout was called */
     if (login_callback_data->callback)
       login_callback_data->callback(RC_ABORTED, "Login aborted", client, login_callback_data->callback_userdata);
 
     free(login_callback_data);
-    /* logout call will immediately abort load game before this callback gets called */
     return;
   }
 
@@ -783,7 +748,6 @@ static rc_client_async_handle_t* rc_client_begin_login(rc_client_t* client,
 
   rc_api_destroy_request(&request);
 
-  /* if the user state has changed, the async operation completed synchronously */
   rc_mutex_lock(&client->state.mutex);
   if (client->state.user != RC_CLIENT_USER_STATE_LOGIN_REQUESTED)
     callback_data = NULL;
@@ -946,13 +910,12 @@ static void rc_client_subset_get_user_game_summary(const rc_client_t* client,
   const uint8_t unlock_bit = (client->state.hardcore) ?
     RC_CLIENT_ACHIEVEMENT_UNLOCKED_HARDCORE : RC_CLIENT_ACHIEVEMENT_UNLOCKED_SOFTCORE;
 
-  rc_mutex_lock((rc_mutex_t*)&client->state.mutex); /* remove const cast for mutex access */
+  rc_mutex_lock((rc_mutex_t*)&client->state.mutex);
 
   for (; achievement < stop; ++achievement) {
     switch (achievement->public_.category) {
       case RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE:
         if (achievement->public_.id >= RC_CLIENT_ACHIEVEMENT_WARNING_ID) {
-          /* ignore warning achievements */
           continue;
         }
 
@@ -996,7 +959,7 @@ static void rc_client_subset_get_user_game_summary(const rc_client_t* client,
     }
   }
 
-  rc_mutex_unlock((rc_mutex_t*)&client->state.mutex); /* remove const cast for mutex access */
+  rc_mutex_unlock((rc_mutex_t*)&client->state.mutex);
 
   if (summary->num_unlocked_achievements == summary->num_core_achievements)
     summary->completed_time = last_unlock_time;
@@ -1178,7 +1141,6 @@ void rc_client_destroy_all_user_progress(rc_client_all_user_progress_t* list)
   free(list);
 }
 
-/* ===== Game ===== */
 
 static void rc_client_free_game(rc_client_game_info_t* game)
 {
@@ -1233,13 +1195,7 @@ static int rc_client_end_load_state(rc_client_load_state_t* load_state)
   rc_mutex_unlock(&load_state->client->state.mutex);
 
   if (aborted) {
-    /* we can't actually free the load_state itself if there are any outstanding requests
-     * or their callbacks will try to use the free'd memory. As they call end_load_state,
-     * the outstanding_requests count will reach zero and the memory will be free'd then. */
     if (remaining_requests == 0) {
-      /* if one of the callbacks called rc_client_load_error, progress will be set to
-       * RC_CLIENT_LOAD_STATE_ABORTED. There's no need to call the callback with RC_ABORTED
-       * in that case, as it will have already been called with something more appropriate. */
       if (load_state->progress != RC_CLIENT_LOAD_GAME_STATE_ABORTED && load_state->callback)
         load_state->callback(RC_ABORTED, "The requested game is no longer active", load_state->client, load_state->callback_userdata);
 
@@ -1271,22 +1227,16 @@ static void rc_client_load_error(rc_client_load_state_t* load_state, int result,
   if (load_state->callback)
     load_state->callback(result, error_message, load_state->client, load_state->callback_userdata);
 
-  /* we can't actually free the load_state itself if there are any outstanding requests
-   * or their callbacks will try to use the free'd memory. as they call end_load_state,
-   * the outstanding_requests count will reach zero and the memory will be free'd then. */
   if (remaining_requests == 0)
     rc_client_free_load_state(load_state);
 }
 
 static void rc_client_load_aborted(rc_client_load_state_t* load_state)
 {
-  /* prevent callback from being called when manually aborted */
   load_state->callback = NULL;
 
-  /* mark the game as no longer being loaded */
   rc_client_load_error(load_state, RC_ABORTED, NULL);
 
-  /* decrement the async counter and potentially free the load_state object */
   rc_client_end_load_state(load_state);
 }
 
@@ -1396,7 +1346,6 @@ static void rc_client_update_legacy_runtime_achievements(rc_client_game_info_t* 
 
     trigger = game->runtime.triggers;
     if (!trigger) {
-      /* malloc failed, no way to report error, just bail */
       game->runtime.trigger_count = 0;
       return;
     }
@@ -1475,17 +1424,14 @@ static uint32_t rc_client_subset_toggle_hardcore_achievements(rc_client_subset_i
 
       if (achievement->public_.state == RC_CLIENT_ACHIEVEMENT_STATE_ACTIVE ||
           achievement->public_.state == RC_CLIENT_ACHIEVEMENT_STATE_INACTIVE) {
-        /* if it's active despite being unlocked, and we're in encore mode, leave it active */
         if (client->state.encore_mode) {
           ++active_count;
           continue;
         }
 
-        /* switch to inactive */
         achievement->public_.state = RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED;
 
         if (achievement->trigger && rc_trigger_state_active(achievement->trigger->state)) {
-          /* hide any active challenge indicators */
           if (achievement->trigger->state == RC_TRIGGER_STATE_PRIMED) {
             rc_client_event_t client_event;
             memset(&client_event, 0, sizeof(client_event));
@@ -1545,7 +1491,6 @@ static void rc_client_update_legacy_runtime_leaderboards(rc_client_game_info_t* 
 
     lboard = game->runtime.lboards;
     if (!lboard) {
-      /* malloc failed. no way to report error, just bail */
       game->runtime.lboard_count = 0;
       return;
     }
@@ -1664,7 +1609,6 @@ static void rc_client_deactivate_leaderboards(rc_client_game_info_t* game, rc_cl
 
         case RC_CLIENT_LEADERBOARD_STATE_TRACKING:
           rc_client_release_leaderboard_tracker(client->game, leaderboard);
-          /* fallthrough */ /* to default */
         default:
           leaderboard->public_.state = RC_CLIENT_LEADERBOARD_STATE_INACTIVE;
           break;
@@ -1779,11 +1723,6 @@ static void rc_client_log_active_assets(rc_client_t* client)
   }
 }
 
-/* NOTE: address validation uses the read_memory callback to make sure the client
- *       will return data for the requested address. As such, this function must
- *       respect the `client->state.allow_background_memory_reads setting. Use
- *       rc_client_queue_activate_game to dispatch this function to the do_frame loop/
- */
 static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_start_session_response_t *start_session_response)
 {
   rc_client_t* client = load_state->client;
@@ -1794,12 +1733,10 @@ static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_s
   rc_mutex_unlock(&client->state.mutex);
 
   if (load_state->progress != RC_CLIENT_LOAD_GAME_STATE_DONE) {
-    /* previous load state was aborted */
     if (load_state->callback)
       load_state->callback(RC_ABORTED, "The requested game is no longer active", client, load_state->callback_userdata);
   }
   else if (!start_session_response && client->state.spectator_mode == RC_CLIENT_SPECTATOR_MODE_OFF) {
-    /* unlocks not available - assume malloc failed */
     if (load_state->callback)
       load_state->callback(RC_INVALID_STATE, "Unlock arrays were not allocated", client, load_state->callback_userdata);
   }
@@ -1811,7 +1748,6 @@ static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_s
           start_session_response->num_unlocks, RC_CLIENT_ACHIEVEMENT_UNLOCKED_SOFTCORE);
     }
 
-    /* make the loaded game active if another game is not aleady being loaded. */
     rc_mutex_lock(&client->state.mutex);
     if (client->state.load == load_state) {
       client->game = load_state->game;
@@ -1823,7 +1759,6 @@ static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_s
     rc_mutex_unlock(&client->state.mutex);
 
     if (load_state->progress != RC_CLIENT_LOAD_GAME_STATE_ABORTED) {
-      /* if a change media request is pending, kick it off */
       rc_client_pending_media_t* pending_media;
 
       rc_mutex_lock(&load_state->client->state.mutex);
@@ -1832,9 +1767,6 @@ static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_s
       rc_mutex_unlock(&load_state->client->state.mutex);
 
       if (pending_media) {
-        /* rc_client_check_pending_media will fail if it can't find the game in client->game or
-         * client->state.load->game. since we've detached the load_state, this has to occur after
-         * we've made the game active. */
         if (pending_media->hash) {
           rc_client_begin_change_media(client, pending_media->hash,
             pending_media->callback, pending_media->callback_userdata);
@@ -1854,10 +1786,7 @@ static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_s
       rc_mutex_unlock(&client->state.mutex);
     }
 
-    /* if the game is still being loaded, make sure all the required memory addresses are accessible
-     * so we can mark achievements as unsupported before loading them into the runtime. */
     if (load_state->progress != RC_CLIENT_LOAD_GAME_STATE_ABORTED) {
-      /* ASSERT: client->game must be set before calling this function so the read_memory callback can query the console_id */
       rc_client_validate_addresses(load_state->game, client);
 
       rc_mutex_lock(&client->state.mutex);
@@ -1866,12 +1795,10 @@ static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_s
       rc_mutex_unlock(&client->state.mutex);
     }
 
-    /* if the game is still being loaded, load any active acheivements/leaderboards into the runtime */
     if (load_state->progress != RC_CLIENT_LOAD_GAME_STATE_ABORTED) {
       rc_client_activate_achievements(load_state->game, client);
       rc_client_activate_leaderboards(load_state->game, client);
 
-      /* detach the load state to indicate that loading is fully complete */
       rc_mutex_lock(&client->state.mutex);
       if (client->state.load == load_state)
         client->state.load = NULL;
@@ -1880,16 +1807,13 @@ static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_s
       rc_mutex_unlock(&client->state.mutex);
     }
 
-    /* one last sanity check to make sure the game is still being loaded. */
     if (load_state->progress == RC_CLIENT_LOAD_GAME_STATE_ABORTED) {
-      /* game has been unloaded, or another game is being loaded over the top of this game */
       if (load_state->callback)
         load_state->callback(RC_ABORTED, "The requested game is no longer active", client, load_state->callback_userdata);
     }
     else {
       if (load_state->hash->hash[0] != '[') {
         if (load_state->client->state.spectator_mode != RC_CLIENT_SPECTATOR_MODE_LOCKED) {
-          /* schedule the periodic ping */
           rc_client_scheduled_callback_data_t* callback_data = (rc_client_scheduled_callback_data_t*)
             rc_buffer_alloc(&load_state->game->buffer, sizeof(rc_client_scheduled_callback_data_t));
 
@@ -1914,7 +1838,6 @@ static void rc_client_activate_game(rc_client_load_state_t* load_state, rc_api_s
       if (load_state->callback)
         load_state->callback(RC_OK, NULL, client, load_state->callback_userdata);
 
-      /* detach the game object so it doesn't get freed by free_load_state */
       load_state->game = NULL;
     }
   }
@@ -1977,7 +1900,6 @@ static void rc_client_start_session_callback(const rc_api_server_response_t* ser
     rc_client_load_error(load_state, result, error_message);
   }
   else if (outstanding_requests < 0) {
-    /* previous load state was aborted, load_state was free'd */
   }
   else if (outstanding_requests == 0 && load_state->client->state.allow_background_memory_reads) {
     rc_client_activate_game(load_state, &start_session_response);
@@ -1990,7 +1912,6 @@ static void rc_client_start_session_callback(const rc_api_server_response_t* ser
       rc_client_load_error(load_state, RC_OUT_OF_MEMORY, rc_error_str(RC_OUT_OF_MEMORY));
     }
     else {
-      /* safer to parse the response again than to try to copy it */
       rc_api_process_start_session_response(load_state->start_session_response, server_response->body);
     }
 
@@ -2056,7 +1977,6 @@ static void rc_client_copy_achievements(rc_client_load_state_t* load_state,
 
   stop = achievement_definitions + num_achievements;
 
-  /* if not testing unofficial, filter them out */
   if (!load_state->client->state.unofficial_enabled) {
     for (read = achievement_definitions; read < stop; ++read) {
       if (read->category != RC_ACHIEVEMENT_CATEGORY_CORE)
@@ -2069,21 +1989,18 @@ static void rc_client_copy_achievements(rc_client_load_state_t* load_state,
       return;
   }
 
-  /* preallocate space for achievements */
-  size = 24 /* assume average title length of 24 */
-      + 48 /* assume average description length of 48 */
-      + sizeof(rc_trigger_t) + sizeof(rc_condset_t) * 2 /* trigger container */
-      + sizeof(rc_condition_t) * 8 /* assume average trigger length of 8 conditions */
+  size = 24
+      + 48
+      + sizeof(rc_trigger_t) + sizeof(rc_condset_t) * 2
+      + sizeof(rc_condition_t) * 8
       + sizeof(rc_client_achievement_info_t);
   buffer = &load_state->game->buffer;
   rc_buffer_reserve(buffer, size * num_achievements);
 
-  /* allocate the achievement array */
   size = sizeof(rc_client_achievement_info_t) * num_achievements;
   achievement = achievements = (rc_client_achievement_info_t*)rc_buffer_alloc(buffer, size);
   memset(achievements, 0, size);
 
-  /* copy the achievement data */
   for (read = achievement_definitions; read < stop; ++read) {
     if (read->category != RC_ACHIEVEMENT_CATEGORY_CORE && !load_state->client->state.unofficial_enabled)
       continue;
@@ -2097,7 +2014,7 @@ static void rc_client_copy_achievements(rc_client_load_state_t* load_state,
       RC_CLIENT_ACHIEVEMENT_CATEGORY_UNOFFICIAL : RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE;
     achievement->public_.rarity = read->rarity;
     achievement->public_.rarity_hardcore = read->rarity_hardcore;
-    achievement->public_.type = read->type; /* assert: mapping is 1:1 */
+    achievement->public_.type = read->type;
     achievement->public_.badge_url = rc_buffer_strcpy(buffer, read->badge_url);
     achievement->public_.badge_locked_url = rc_buffer_strcpy(buffer, read->badge_locked_url);
 
@@ -2116,7 +2033,6 @@ static void rc_client_copy_achievements(rc_client_load_state_t* load_state,
       achievement->public_.bucket = RC_CLIENT_ACHIEVEMENT_BUCKET_UNSUPPORTED;
     }
     else {
-      /* populate the item, using the communal memrefs pool */
       rc_reset_parse_state(&preparse.parse, rc_buffer_reserve(buffer, trigger_size));
       rc_preparse_reserve_memrefs(&preparse, load_state->game->runtime.memrefs);
       achievement->trigger = RC_ALLOC(rc_trigger_t, &preparse.parse);
@@ -2209,23 +2125,20 @@ static void rc_client_copy_leaderboards(rc_client_load_state_t* load_state,
   if (num_leaderboards == 0)
     return;
 
-  /* preallocate space for achievements */
-  size = 24 /* assume average title length of 24 */
-      + 48 /* assume average description length of 48 */
-      + sizeof(rc_lboard_t) /* lboard container */
-      + (sizeof(rc_trigger_t) + sizeof(rc_condset_t) * 2) * 3 /* start/submit/cancel */
-      + (sizeof(rc_value_t) + sizeof(rc_condset_t)) /* value */
-      + sizeof(rc_condition_t) * 4 * 4 /* assume average of 4 conditions in each start/submit/cancel/value */
+  size = 24
+      + 48
+      + sizeof(rc_lboard_t)
+      + (sizeof(rc_trigger_t) + sizeof(rc_condset_t) * 2) * 3
+      + (sizeof(rc_value_t) + sizeof(rc_condset_t))
+      + sizeof(rc_condition_t) * 4 * 4
       + sizeof(rc_client_leaderboard_info_t);
   rc_buffer_reserve(&load_state->game->buffer, size * num_leaderboards);
 
-  /* allocate the achievement array */
   size = sizeof(rc_client_leaderboard_info_t) * num_leaderboards;
   buffer = &load_state->game->buffer;
   leaderboard = leaderboards = (rc_client_leaderboard_info_t*)rc_buffer_alloc(buffer, size);
   memset(leaderboards, 0, size);
 
-  /* copy the achievement data */
   read = leaderboard_definitions;
   stop = read + num_leaderboards;
   do {
@@ -2242,9 +2155,8 @@ static void rc_client_copy_leaderboards(rc_client_load_state_t* load_state,
 
     ptr = strstr(memaddr, "VAL:");
     if (ptr != NULL) {
-      /* calculate the DJB2 hash of the VAL portion of the string*/
       uint32_t hash = 5381;
-      ptr += 4; /* skip 'VAL:' */
+      ptr += 4;
       while (*ptr && (ptr[0] != ':' || ptr[1] != ':'))
          hash = (hash << 5) + hash + *ptr++;
       leaderboard->value_djb2 = hash;
@@ -2261,7 +2173,6 @@ static void rc_client_copy_leaderboards(rc_client_load_state_t* load_state,
       leaderboard->public_.state = RC_CLIENT_LEADERBOARD_STATE_DISABLED;
     }
     else {
-      /* populate the item, using the communal memrefs pool */
       rc_reset_parse_state(&preparse.parse, rc_buffer_reserve(buffer, lboard_size));
       rc_preparse_reserve_memrefs(&preparse, load_state->game->runtime.memrefs);
       leaderboard->lboard = RC_ALLOC(rc_lboard_t, &preparse.parse);
@@ -2314,7 +2225,6 @@ static void rc_client_fetch_game_sets_callback(const rc_api_server_response_t* s
     rc_client_load_error(load_state, result, error_message);
   }
   else if (outstanding_requests < 0) {
-    /* previous load state was aborted, load_state was free'd */
   }
   else if (fetch_game_sets_response.id == 0) {
     load_state->hash->game_id = 0;
@@ -2325,12 +2235,10 @@ static void rc_client_fetch_game_sets_callback(const rc_api_server_response_t* s
     rc_client_subset_info_t* first_subset = NULL;
     uint32_t set_index;
 
-    /* hash exists outside the load state - always update it */
     load_state->hash->game_id = fetch_game_sets_response.id;
     RC_CLIENT_LOG_INFO_FORMATTED(load_state->client, "Identified game: %u \"%s\" (%s)", load_state->hash->game_id, fetch_game_sets_response.title, load_state->hash->hash);
 
     if (load_state->hash->hash[0] != '[') {
-      /* not [NO HASH] or [SUBSETxx] */
       load_state->game->public_.id = load_state->hash->game_id;
       load_state->game->public_.hash = load_state->hash->hash;
     }
@@ -2341,17 +2249,14 @@ static void rc_client_fetch_game_sets_callback(const rc_api_server_response_t* s
         fetch_game_sets_response.id, fetch_game_sets_response.console_id, load_state->game->public_.console_id);
     }
 
-    /* kick off the start session request while we process the game data */
     rc_client_begin_load_state(load_state, RC_CLIENT_LOAD_GAME_STATE_STARTING_SESSION, 1);
     if (load_state->client->state.spectator_mode != RC_CLIENT_SPECTATOR_MODE_OFF) {
-      /* we can't unlock achievements without a session, lock spectator mode for the game */
       load_state->client->state.spectator_mode = RC_CLIENT_SPECTATOR_MODE_LOCKED;
     }
     else {
       rc_client_begin_start_session(load_state);
     }
 
-    /* process the game data */
     next_subset = &first_subset;
     for (set_index = 0; set_index < fetch_game_sets_response.num_sets; ++set_index) {
       rc_api_achievement_set_definition_t* set = &fetch_game_sets_response.sets[set_index];
@@ -2385,7 +2290,6 @@ static void rc_client_fetch_game_sets_callback(const rc_api_server_response_t* s
     } else {
       load_state->subset = first_subset;
 
-      /* core set */
       rc_mutex_lock(&load_state->client->state.mutex);
       load_state->game->public_.title = rc_buffer_strcpy(&load_state->game->buffer, fetch_game_sets_response.title);
       load_state->game->subsets = first_subset;
@@ -2409,7 +2313,6 @@ static void rc_client_fetch_game_sets_callback(const rc_api_server_response_t* s
 
     outstanding_requests = rc_client_end_load_state(load_state);
     if (outstanding_requests < 0) {
-      /* previous load state was aborted, load_state was free'd */
     }
     else if (outstanding_requests == 0) {
       if (load_state->client->state.allow_background_memory_reads)
@@ -2455,7 +2358,6 @@ static int rc_client_attach_load_state(rc_client_t* client, rc_client_load_state
     rc_mutex_unlock(&client->state.mutex);
   }
   else if (client->state.load != load_state) {
-    /* previous load was aborted */
     if (load_state->callback)
       load_state->callback(RC_ABORTED, "The requested game is no longer active", client, load_state->callback_userdata);
 
@@ -2479,7 +2381,7 @@ static void rc_client_external_load_state_callback(int result, const char* error
       RC_CLIENT_LOG_VERBOSE(client, "Load aborted during external loading");
     }
 
-    rc_client_unload_game(client); /* unload the game from the external client */
+    rc_client_unload_game(client);
     rc_client_free_load_state(load_state);
     return;
   }
@@ -2496,12 +2398,10 @@ static void rc_client_external_load_state_callback(int result, const char* error
   rc_mutex_unlock(&client->state.mutex);
 
   if (load_state->progress != RC_CLIENT_LOAD_GAME_STATE_DONE) {
-    /* previous load state was aborted */
     if (load_state->callback)
       load_state->callback(RC_ABORTED, "The requested game is no longer active", client, load_state->callback_userdata);
   }
   else {
-    /* keep partial game object for media_hash management */
     if (client->state.external_client) {
       const rc_client_game_t* info = rc_client_get_game_info(client);
       load_state->game->public_.console_id = info->console_id;
@@ -2544,14 +2444,12 @@ static void rc_client_process_resolved_hash(rc_client_load_state_t* load_state)
     char hash[33];
 
     if (rc_hash_iterate(hash, &load_state->hash_iterator)) {
-      /* found another hash to try */
       load_state->hash_console_id = load_state->hash_iterator.consoles[load_state->hash_iterator.index - 1];
       rc_client_load_game(load_state, hash, NULL);
       return;
     }
 
     if (load_state->tried_hashes[1]) {
-      /* multiple hashes were tried, create a CSV */
       size_t i;
       size_t count = 0;
       char* ptr;
@@ -2577,7 +2475,6 @@ static void rc_client_process_resolved_hash(rc_client_load_state_t* load_state)
 
       load_state->game->public_.console_id = RC_CONSOLE_UNKNOWN;
     } else {
-      /* only a single hash was tried, capture it */
       load_state->game->public_.console_id = load_state->hash_console_id;
       load_state->game->public_.hash = load_state->hash->hash;
 
@@ -2593,11 +2490,11 @@ static void rc_client_process_resolved_hash(rc_client_load_state_t* load_state)
       }
     }
 
-    rc_hash_destroy_iterator(&load_state->hash_iterator); /* done with this now */
+    rc_hash_destroy_iterator(&load_state->hash_iterator);
 #else
     load_state->game->public_.console_id = RC_CONSOLE_UNKNOWN;
     load_state->game->public_.hash = load_state->hash->hash;
-#endif /* RC_CLIENT_SUPPORTS_HASH */
+#endif
 
     if (load_state->hash->game_id == 0) {
 #ifdef RC_CLIENT_SUPPORTS_EXTERNAL
@@ -2613,7 +2510,6 @@ static void rc_client_process_resolved_hash(rc_client_load_state_t* load_state)
           rc_client_load_error(load_state, RC_NO_GAME_LOADED, "Unknown game");
           return;
         }
-        /* no external method specifically for unknown game, just pass the hash through to begin_load_game below */
       }
       else {
 #endif
@@ -2630,7 +2526,7 @@ static void rc_client_process_resolved_hash(rc_client_load_state_t* load_state)
     }
   }
 
-  if (load_state->hash->hash[0] != '[') { /* not [NO HASH] or [SUBSETxx] */
+  if (load_state->hash->hash[0] != '[') {
     load_state->game->public_.id = load_state->hash->game_id;
     load_state->game->public_.hash = load_state->hash->hash;
   }
@@ -2662,7 +2558,7 @@ void rc_client_load_unknown_game(rc_client_t* client, const char* tried_hashes)
   rc_client_initialize_unknown_game(game);
   game->public_.console_id = RC_CONSOLE_UNKNOWN;
 
-  if (strlen(tried_hashes) == 32) { /* only one hash tried, add it to the list */
+  if (strlen(tried_hashes) == 32) {
     rc_client_game_hash_t* game_hash = rc_client_find_game_hash(client, tried_hashes);
     game_hash->game_id = 0;
     game->public_.hash = game_hash->hash;
@@ -2695,7 +2591,6 @@ static void rc_client_begin_fetch_game_sets(rc_client_load_state_t* load_state)
       break;
 
     case RC_CLIENT_USER_STATE_LOGIN_REQUESTED:
-      /* do nothing, this function will be called again after login completes */
       return;
 
     default:
@@ -2707,7 +2602,7 @@ static void rc_client_begin_fetch_game_sets(rc_client_load_state_t* load_state)
   fetch_game_sets_request.username = client->user.username;
   fetch_game_sets_request.api_token = client->user.token;
 
-  if (load_state->hash->is_unknown) /* lookup failed, but client provided a mapping */
+  if (load_state->hash->is_unknown)
     fetch_game_sets_request.game_id = load_state->hash->game_id;
   else
     fetch_game_sets_request.game_hash = load_state->hash->hash;
@@ -2756,14 +2651,11 @@ static void rc_client_identify_game_callback(const rc_api_server_response_t* ser
     rc_client_load_error(load_state, result, error_message);
   }
   else {
-    /* hash exists outside the load state - always update it */
     load_state->hash->game_id = resolve_hash_response.game_id;
     RC_CLIENT_LOG_INFO_FORMATTED(client, "Identified game: %u (%s)", load_state->hash->game_id, load_state->hash->hash);
 
-    /* have to call end_load_state after updating hash in case the load_state gets free'd */
     outstanding_requests = rc_client_end_load_state(load_state);
     if (outstanding_requests < 0) {
-      /* previous load state was aborted, load_state was free'd */
     }
     else {
       rc_client_process_resolved_hash(load_state);
@@ -2802,7 +2694,6 @@ rc_client_game_hash_t* rc_client_find_game_hash(rc_client_t* client, const char*
 
 void rc_client_add_game_hash(rc_client_t* client, const char* hash, uint32_t game_id)
 {
-  /* store locally, even if passing to external client */
   rc_client_game_hash_t* game_hash = rc_client_find_game_hash(client, hash);
   game_hash->game_id = game_id;
 
@@ -2865,8 +2756,6 @@ static rc_client_async_handle_t* rc_client_load_game(rc_client_load_state_t* loa
 #ifdef RC_CLIENT_SUPPORTS_EXTERNAL
   else if (load_state->hash->game_id == RC_CLIENT_UNKNOWN_GAME_ID &&
            client->state.external_client && client->state.external_client->add_game_hash) {
-    /* if an add_game_hash external handler exists, do the identification locally, then
-     * pass the resulting game_id/hash to the external client */
     rc_api_resolve_hash_request_t resolve_hash_request;
     rc_api_request_t request;
     int result;
@@ -2908,7 +2797,6 @@ static void rc_client_abort_load_in_progress(rc_client_t* client)
 
   load_state = client->state.load;
   if (load_state) {
-    /* this mimics rc_client_abort_async without nesting the lock */
     load_state->async_handle.aborted = RC_CLIENT_ASYNC_ABORTED;
 
     client->state.load = NULL;
@@ -3004,8 +2892,6 @@ rc_client_async_handle_t* rc_client_begin_identify_and_load_game(rc_client_t* cl
   rc_client_abort_load_in_progress(client);
 
 #ifdef RC_CLIENT_SUPPORTS_EXTERNAL
-  /* if a add_game_hash handler exists, do the identification locally, then pass the
-   * resulting game_id/hash to the external client */
   if (client->state.external_client && !client->state.external_client->add_game_hash) {
     if (client->state.external_client->begin_identify_and_load_game)
       return client->state.external_client->begin_identify_and_load_game(client, console_id, file_path, data, data_size, callback, callback_userdata);
@@ -3040,7 +2926,6 @@ rc_client_async_handle_t* rc_client_begin_identify_and_load_game(rc_client_t* cl
   load_state->callback = callback;
   load_state->callback_userdata = callback_userdata;
 
-  /* initialize the iterator */
   rc_hash_initialize_iterator(&load_state->hash_iterator, file_path, data, data_size);
   rc_hash_merge_callbacks(&load_state->hash_iterator, &client->callbacks.hash);
   load_state->hash_iterator.userdata = load_state;
@@ -3050,7 +2935,6 @@ rc_client_async_handle_t* rc_client_begin_identify_and_load_game(rc_client_t* cl
   if (!load_state->hash_iterator.callbacks.error_message)
     load_state->hash_iterator.callbacks.error_message = rc_client_log_hash_message_error;
 
-  /* calculate the hash */
   if (console_id == RC_CONSOLE_UNKNOWN) {
     if (!rc_hash_iterate(hash, &load_state->hash_iterator)) {
       rc_client_load_error(load_state, RC_INVALID_STATE, "hash generation failed");
@@ -3060,10 +2944,8 @@ rc_client_async_handle_t* rc_client_begin_identify_and_load_game(rc_client_t* cl
     load_state->hash_console_id = load_state->hash_iterator.consoles[load_state->hash_iterator.index - 1];
   }
   else {
-    /* ASSERT: hash_iterator->index and hash_iterator->consoles[0] will be 0 from calloc */
     load_state->hash_console_id = console_id;
 
-    /* prevent initializing the iterator so it won't try other consoles in rc_client_process_resolved_hash */
     load_state->hash_iterator.index = 0;
 
     if (!rc_hash_generate(hash, console_id, &load_state->hash_iterator)) {
@@ -3075,7 +2957,7 @@ rc_client_async_handle_t* rc_client_begin_identify_and_load_game(rc_client_t* cl
   return rc_client_load_game(load_state, hash, file_path);
 }
 
-#endif /* RC_CLIENT_SUPPORTS_HASH */
+#endif
 
 int rc_client_get_load_game_state(const rc_client_t* client)
 {
@@ -3143,25 +3025,6 @@ void rc_client_unload_game(rc_client_t* client)
   if (!client)
     return;
 
-  /* Nestlin local change (issue #273): bail early on a bare client.
-   *
-   * The downstream `rc_mutex_lock(&client->state.mutex)` walks
-   * `client->state.scheduled_callbacks` unconditionally; on a client
-   * whose only state is the freshly-zeroed `rc_client_create` defaults,
-   * the linked list head may not be in the state the walk assumes,
-   * SIGABRTing the JVM. Nestlin's flow guarantees `unload_game` is
-   * always called as part of `destroy`, even when no `prepare_game` has
-   * ever succeeded — see `ra_facade.c:ra_facade_destroy` →
-   * `rc_client_destroy_internal` → `rc_client_unload_game`. The
-   * production shutdown path (`NativeRetroAchievementsService.shutdown`)
-   * also calls `ra_facade_destroy` on unprepared clients when the user
-   * quits without enabling RA, so a bare-client safe guard is a
-   * release-blocking fix, not just a smoke-runner workaround.
-   *
-   * The contract we keep: if no game was ever loaded
-   * (`client->game == NULL` and `client->state.load == NULL`), there
-   * is nothing to unload. `rc_client_destroy` will still tear down
-   * the mutex + state via its own cleanup path. */
   if (client->game == NULL && client->state.load == NULL)
     return;
 
@@ -3169,7 +3032,6 @@ void rc_client_unload_game(rc_client_t* client)
   if (client->state.external_client && client->state.external_client->unload_game) {
     client->state.external_client->unload_game();
 
-    /* a game object may have been allocated to manage hashes */
     game = client->game;
     client->game = NULL;
     if (game != NULL)
@@ -3185,10 +3047,8 @@ void rc_client_unload_game(rc_client_t* client)
   client->game = NULL;
 
   if (client->state.load) {
-    /* this mimics rc_client_abort_async without nesting the lock */
     client->state.load->async_handle.aborted = RC_CLIENT_ASYNC_ABORTED;
 
-    /* if the game is still being loaded, let the load process clean it up */
     if (client->state.load->game == game)
       game = NULL;
 
@@ -3210,7 +3070,6 @@ void rc_client_unload_game(rc_client_t* client)
       if (!next)
         break;
 
-      /* remove rich presence ping scheduled event for game */
       if (next->callback == rc_client_ping && next->related_id == game->public_.id) {
         *last = next->next;
         continue;
@@ -3270,13 +3129,11 @@ static void rc_client_identify_changed_media_callback(const rc_api_server_respon
   if (async_aborted) {
     if (async_aborted != RC_CLIENT_ASYNC_DESTROYED) {
       RC_CLIENT_LOG_VERBOSE(client, "Media change aborted");
-      /* if lookup succeeded, still capture the new hash */
       if (result == RC_OK)
         load_state->hash->game_id = resolve_hash_response.game_id;
     }
   }
   else if (client->game != load_state->game) {
-    /* loaded game changed. return success regardless of result */
     load_state->callback(RC_ABORTED, "The requested game is no longer active", client, load_state->callback_userdata);
   }
   else if (error_message) {
@@ -3305,13 +3162,12 @@ static rc_client_async_handle_t* rc_client_begin_change_media_internal(rc_client
   rc_api_request_t request;
   int result;
 
-  if (game_hash->game_id != RC_CLIENT_UNKNOWN_GAME_ID || /* previously looked up */
-      game_hash->hash[0] == '[') { /* internal use - don't try to look up */
+  if (game_hash->game_id != RC_CLIENT_UNKNOWN_GAME_ID ||
+      game_hash->hash[0] == '[') {
     rc_client_change_media_internal(client, game_hash, callback, callback_userdata);
     return NULL;
   }
 
-  /* call the server to make sure the hash is valid for the loaded game */
   memset(&resolve_hash_request, 0, sizeof(resolve_hash_request));
   resolve_hash_request.game_hash = game_hash->hash;
 
@@ -3339,7 +3195,6 @@ static rc_client_async_handle_t* rc_client_begin_change_media_internal(rc_client
 
   rc_api_destroy_request(&request);
 
-  /* if handle is no longer valid, the async operation completed synchronously */
   return rc_client_async_handle_valid(client, async_handle) ? async_handle : NULL;
 }
 
@@ -3352,7 +3207,6 @@ static rc_client_game_info_t* rc_client_check_pending_media(rc_client_t* client,
   if (client->state.load) {
     game = client->state.load->game;
     if (!game || game->public_.console_id == 0) {
-      /* still waiting for game data */
       pending_media = client->state.load->pending_media;
       if (pending_media)
         rc_client_free_pending_media(pending_media);
@@ -3398,7 +3252,6 @@ static rc_client_game_info_t* rc_client_check_pending_media(rc_client_t* client,
     return NULL;
   }
 
-  /* still waiting for game data - don't call callback - it's queued */
   if (pending_media)
     return NULL;
 
@@ -3444,7 +3297,6 @@ rc_client_async_handle_t* rc_client_begin_identify_and_change_media(rc_client_t*
   if (game == NULL)
     return NULL;
 
-  /* check to see if we've already hashed this file */
   path_djb2 = rc_djb2(file_path);
   rc_mutex_lock(&client->state.mutex);
   for (media_hash = game->media_hash; media_hash; media_hash = media_hash->next) {
@@ -3465,9 +3317,6 @@ rc_client_async_handle_t* rc_client_begin_identify_and_change_media(rc_client_t*
       result = rc_hash_generate_from_file(hash, game->public_.console_id, file_path);
 
     if (!result) {
-      /* when changing discs, if the disc is not supported by the system, allow it. this is
-       * primarily for games that support user-provided audio CDs, but does allow using discs
-       * from other systems for games that leverage user-provided discs. */
       strcpy_s(hash, sizeof(hash), "[NO HASH]");
     }
 
@@ -3505,7 +3354,7 @@ rc_client_async_handle_t* rc_client_begin_identify_and_change_media(rc_client_t*
   return rc_client_begin_change_media_internal(client, game, game_hash, callback, callback_userdata);
 }
 
-#endif /* RC_CLIENT_SUPPORTS_HASH */
+#endif
 
 rc_client_async_handle_t* rc_client_begin_change_media(rc_client_t* client, const char* hash,
     rc_client_callback_t callback, void* callback_userdata)
@@ -3539,7 +3388,6 @@ rc_client_async_handle_t* rc_client_begin_change_media(rc_client_t* client, cons
   if (game == NULL)
     return NULL;
 
-  /* check to see if we've already hashed this file. */
   game_hash = rc_client_find_game_hash(client, hash);
   return rc_client_begin_change_media_internal(client, game, game_hash, callback, callback_userdata);
 }
@@ -3579,7 +3427,6 @@ int rc_client_game_get_image_url(const rc_client_game_t* game, char buffer[], si
   return rc_client_get_image_url(buffer, buffer_size, RC_IMAGE_TYPE_GAME, game->badge_name);
 }
 
-/* ===== Subsets ===== */
 
 const rc_client_subset_t* rc_client_get_subset_info(rc_client_t* client, uint32_t subset_id)
 {
@@ -3661,7 +3508,6 @@ void rc_client_destroy_subset_list(rc_client_subset_list_t* list)
     free(list);
 }
 
-/* ===== Fetch Game Hashes ===== */
 
 typedef struct rc_client_fetch_hash_library_callback_data_t {
   rc_client_t* client;
@@ -3773,7 +3619,6 @@ void rc_client_destroy_hash_library(rc_client_hash_library_t* list)
   free(list);
 }
 
-/* ===== Fetch Game Titles ===== */
 
 typedef struct rc_client_fetch_game_titles_callback_data_t {
   rc_client_t* client;
@@ -3813,7 +3658,6 @@ static void rc_client_fetch_game_titles_callback(const rc_api_server_response_t*
     const rc_api_game_title_entry_t* stop;
     size_t list_size;
 
-    /* calculate string buffer size */
     for (src = titles_response.entries, stop = src + titles_response.num_entries; src < stop; ++src) {
       if (src->title)
         strings_size += strlen(src->title) + 1;
@@ -3925,7 +3769,6 @@ void rc_client_destroy_game_title_list(rc_client_game_title_list_t* list)
   free(list);
 }
 
-/* ===== Fetch Games List ===== */
 
 typedef struct rc_client_fetch_game_list_callback_data_t {
   rc_client_t* client;
@@ -3966,7 +3809,6 @@ static void rc_client_fetch_game_list_callback(const rc_api_server_response_t* s
     size_t list_size;
     uint32_t i;
 
-    /* calculate string buffer size */
     for (src = list_response.entries, stop = src + list_response.num_entries; src < stop; ++src) {
       if (src->name)
         strings_size += strlen(src->name) + 1;
@@ -4112,7 +3954,6 @@ void rc_client_destroy_game_list(rc_client_game_list_t* list)
   free(list);
 }
 
-/* ===== Achievements ===== */
 
 static void rc_client_update_achievement_display_information(rc_client_t* client, rc_client_achievement_info_t* achievement, time_t recent_unlock_time)
 {
@@ -4125,7 +3966,6 @@ static void rc_client_update_achievement_display_information(rc_client_t* client
   achievement->public_.measured_progress[0] = '\0';
 
   if (achievement->public_.state == RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED) {
-    /* achievement unlocked */
     if (achievement->public_.unlock_time >= recent_unlock_time) {
       new_bucket = RC_CLIENT_ACHIEVEMENT_BUCKET_RECENTLY_UNLOCKED;
     } else {
@@ -4136,21 +3976,17 @@ static void rc_client_update_achievement_display_information(rc_client_t* client
     }
   }
   else {
-    /* active achievement */
     new_bucket = (achievement->public_.category == RC_CLIENT_ACHIEVEMENT_CATEGORY_UNOFFICIAL) ?
         RC_CLIENT_ACHIEVEMENT_BUCKET_UNOFFICIAL : RC_CLIENT_ACHIEVEMENT_BUCKET_LOCKED;
 
     if (achievement->trigger) {
       if (achievement->trigger->measured_target) {
         if (achievement->trigger->measured_value == RC_MEASURED_UNKNOWN) {
-          /* value hasn't been initialized yet, leave progress string empty */
         }
         else if (achievement->trigger->measured_value == 0) {
-          /* value is 0, leave progress string empty. update progress to 0.0 */
           achievement->public_.measured_percent = 0.0;
         }
         else {
-          /* clamp measured value at target (can't get more than 100%) */
           new_measured_value = (achievement->trigger->measured_value > achievement->trigger->measured_target) ?
               achievement->trigger->measured_target : achievement->trigger->measured_value;
 
@@ -4577,12 +4413,9 @@ const rc_client_achievement_t* rc_client_get_next_achievement_info(rc_client_t* 
       const rc_client_achievement_info_t* start = subset->achievements;
       const rc_client_achievement_info_t* stop = start + subset->public_.num_achievements;
       if (after == NULL || (after >= start && after <= stop)) {
-        /* found a subset containing the provided achievement. look for the next
-         * achievement matching the requested bucket */
         uint32_t index = after ? (uint32_t)(after - start) + 1 : 0;
         do {
           if (index >= subset->public_.num_achievements) {
-            /* done with this subset. find the next active subset with achievements */
             do {
               subset = subset->next;
               if (!subset)
@@ -4592,7 +4425,6 @@ const rc_client_achievement_t* rc_client_get_next_achievement_info(rc_client_t* 
             index = 0;
           }
 
-          /* found an achievement. check to see if it matches the requested bucket. */
           achievement_info = &subset->achievements[index];
           rc_client_update_achievement_display_information(client, achievement_info, recent_unlock_time);
           if (achievement_info->public_.bucket == bucket)
@@ -4650,7 +4482,6 @@ typedef struct rc_client_award_achievement_callback_data_t
 
 static int rc_client_is_award_achievement_pending(const rc_client_t* client, uint32_t achievement_id)
 {
-  /* assume lock already held */
   rc_client_scheduled_callback_data_t* scheduled_callback = client->state.scheduled_callbacks;
   for (; scheduled_callback; scheduled_callback = scheduled_callback->next)
   {
@@ -4690,19 +4521,15 @@ static void rc_client_award_achievement_callback(const rc_api_server_response_t*
 
   if (error_message) {
     if (award_achievement_response.response.error_message && !rc_client_should_retry(server_response)) {
-      /* actual error from server */
       RC_CLIENT_LOG_ERR_FORMATTED(ach_data->client, "Error awarding achievement %u: %s", ach_data->id, error_message);
       rc_client_raise_server_error_event(ach_data->client, "award_achievement", ach_data->id, result, award_achievement_response.response.error_message);
     }
     else if (ach_data->retry_count++ == 0) {
-      /* first retry is immediate */
       RC_CLIENT_LOG_ERR_FORMATTED(ach_data->client, "Error awarding achievement %u: %s, retrying immediately", ach_data->id, error_message);
       rc_client_award_achievement_server_call(ach_data);
       return;
     }
     else {
-      /* double wait time between each attempt until we hit a maximum delay of two minutes */
-      /* 1s -> 2s -> 4s -> 8s -> 16s -> 32s -> 64s -> 120s -> 120s -> 120s ...*/
       const uint32_t delay = (ach_data->retry_count > 8) ? 120 : (1 << (ach_data->retry_count - 2));
       RC_CLIENT_LOG_ERR_FORMATTED(ach_data->client, "Error awarding achievement %u: %s, retrying in %u seconds", ach_data->id, error_message, delay);
 
@@ -4736,7 +4563,6 @@ static void rc_client_award_achievement_callback(const rc_api_server_response_t*
     }
     else {
       if (award_achievement_response.response.error_message) {
-        /* previously unlocked achievements are returned as a success with an error message */
         RC_CLIENT_LOG_INFO_FORMATTED(ach_data->client, "Achievement %u: %s", ach_data->id, award_achievement_response.response.error_message);
       }
       else if (ach_data->retry_count) {
@@ -4821,13 +4647,11 @@ static void rc_client_award_achievement(rc_client_t* client, rc_client_achieveme
     if (achievement->unlock_time_softcore == 0)
       achievement->unlock_time_softcore = achievement->unlock_time_hardcore;
 
-    /* adjust score now - will get accurate score back from server */
     client->user.score += achievement->public_.points;
   }
   else {
     achievement->public_.unlock_time = achievement->unlock_time_softcore = time(NULL);
 
-    /* adjust score now - will get accurate score back from server */
     client->user.score_softcore += achievement->public_.points;
   }
 
@@ -4848,13 +4672,11 @@ static void rc_client_award_achievement(rc_client_t* client, rc_client_achieveme
     return;
   }
 
-  /* can't unlock unofficial achievements on the server */
   if (achievement->public_.category != RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE) {
     RC_CLIENT_LOG_INFO_FORMATTED(client, "Unlocked unofficial achievement %u: %s", achievement->public_.id, achievement->public_.title);
     return;
   }
 
-  /* don't actually unlock achievements when spectating */
   if (client->state.spectator_mode != RC_CLIENT_SPECTATOR_MODE_OFF) {
     RC_CLIENT_LOG_INFO_FORMATTED(client, "Spectated achievement %u: %s", achievement->public_.id, achievement->public_.title);
     return;
@@ -4871,7 +4693,7 @@ static void rc_client_award_achievement(rc_client_t* client, rc_client_achieveme
   callback_data->hardcore = client->state.hardcore;
   callback_data->unlock_time = client->callbacks.get_time_millisecs(client);
 
-  if (client->game) /* may be NULL if this gets called while unloading the game (from another thread - events are raised outside the lock) */
+  if (client->game)
     callback_data->game_hash = client->game->public_.hash;
 
   RC_CLIENT_LOG_INFO_FORMATTED(client, "Awarding achievement %u: %s", achievement->public_.id, achievement->public_.title);
@@ -4904,7 +4726,6 @@ static void rc_client_reset_achievements(rc_client_t* client)
     rc_client_subset_reset_achievements(subset);
 }
 
-/* ===== Leaderboards ===== */
 
 static rc_client_leaderboard_info_t* rc_client_subset_get_leaderboard_info(const rc_client_subset_info_t* subset, uint32_t id)
 {
@@ -5237,18 +5058,14 @@ void rc_client_allocate_leaderboard_tracker(rc_client_game_info_t* game, rc_clie
       continue;
 
     if (tracker->raw_value != leaderboard->value) {
-      /* if the value comes from tracking hits, we can't assume the trackers started in the
-       * same frame, so we can't share the tracker */
       if (tracker->value_from_hits)
         continue;
 
-      /* value has changed. prepare an update event */
       tracker->raw_value = leaderboard->value;
       tracker->pending_events |= RC_CLIENT_LEADERBOARD_TRACKER_PENDING_EVENT_UPDATE;
       game->pending_events |= RC_CLIENT_GAME_PENDING_EVENT_LEADERBOARD_TRACKER;
     }
 
-    /* attach to the existing tracker */
     ++tracker->reference_count;
     tracker->pending_events &= ~RC_CLIENT_LEADERBOARD_TRACKER_PENDING_EVENT_HIDE;
     leaderboard->tracker = tracker;
@@ -5269,7 +5086,6 @@ void rc_client_allocate_leaderboard_tracker(rc_client_game_info_t* game, rc_clie
     *next = available_tracker;
   }
 
-  /* update the claimed tracker */
   available_tracker->reference_count = 1;
   available_tracker->value_djb2 = leaderboard->value_djb2;
   available_tracker->format = leaderboard->format;
@@ -5392,19 +5208,15 @@ static void rc_client_submit_leaderboard_entry_callback(const rc_api_server_resp
 
   if (error_message) {
     if (submit_lboard_entry_response.response.error_message && !rc_client_should_retry(server_response)) {
-      /* actual error from server */
       RC_CLIENT_LOG_ERR_FORMATTED(lboard_data->client, "Error submitting leaderboard entry %u: %s", lboard_data->id, error_message);
       rc_client_raise_server_error_event(lboard_data->client, "submit_lboard_entry", lboard_data->id, result, submit_lboard_entry_response.response.error_message);
     }
     else if (lboard_data->retry_count++ == 0) {
-      /* first retry is immediate */
       RC_CLIENT_LOG_ERR_FORMATTED(lboard_data->client, "Error submitting leaderboard entry %u: %s, retrying immediately", lboard_data->id, error_message);
       rc_client_submit_leaderboard_entry_server_call(lboard_data);
       return;
     }
     else {
-      /* double wait time between each attempt until we hit a maximum delay of two minutes */
-      /* 1s -> 2s -> 4s -> 8s -> 16s -> 32s -> 64s -> 120s -> 120s -> 120s ...*/
       const uint32_t delay = (lboard_data->retry_count > 8) ? 120 : (1 << (lboard_data->retry_count - 2));
       RC_CLIENT_LOG_ERR_FORMATTED(lboard_data->client, "Error submitting leaderboard entry %u: %s, retrying in %u seconds", lboard_data->id, error_message, delay);
 
@@ -5430,12 +5242,10 @@ static void rc_client_submit_leaderboard_entry_callback(const rc_api_server_resp
     }
   }
   else {
-    /* raise event for scoreboard */
     if (lboard_data->retry_count < 2) {
       rc_client_raise_scoreboard_event(lboard_data, &submit_lboard_entry_response);
     }
 
-    /* not currently doing anything with the response */
     if (lboard_data->retry_count) {
       RC_CLIENT_LOG_INFO_FORMATTED(lboard_data->client, "Leaderboard %u submission %d completed after %u attempts",
           lboard_data->id, lboard_data->score, lboard_data->retry_count);
@@ -5494,7 +5304,6 @@ static void rc_client_submit_leaderboard_entry(rc_client_t* client, rc_client_le
     return;
   }
 
-  /* don't actually submit leaderboard entries when spectating */
   if (client->state.spectator_mode != RC_CLIENT_SPECTATOR_MODE_OFF) {
     RC_CLIENT_LOG_INFO_FORMATTED(client, "Spectated %s (%d) for leaderboard %u: %s",
         leaderboard->public_.tracker_value, leaderboard->value, leaderboard->public_.id, leaderboard->public_.title);
@@ -5535,7 +5344,6 @@ static void rc_client_subset_reset_leaderboards(rc_client_game_info_t* game, rc_
 
       case RC_CLIENT_LEADERBOARD_STATE_TRACKING:
         rc_client_release_leaderboard_tracker(game, leaderboard);
-        /* fallthrough */ /* to default */
       default:
         leaderboard->public_.state = RC_CLIENT_LEADERBOARD_STATE_ACTIVE;
         rc_reset_lboard(lboard);
@@ -5727,7 +5535,6 @@ int rc_client_leaderboard_entry_get_user_image_url(const rc_client_leaderboard_e
   return rc_client_get_image_url(buffer, buffer_size, RC_IMAGE_TYPE_USER, entry->user);
 }
 
-/* ===== Rich Presence ===== */
 
 static void rc_client_ping_callback(const rc_api_server_response_t* server_response, void* callback_data)
 {
@@ -5750,9 +5557,6 @@ static void rc_client_ping(rc_client_scheduled_callback_data_t* callback_data, r
   char buffer[256];
   int result;
 
-  /* if no frames have been processed since the last ping, the emulator is idle. let the
-   * server session expire. it will be resumed/restarted once frames start getting
-   * processed again. */
   if (client->state.frames_processed != client->state.frames_at_last_ping) {
     client->state.frames_at_last_ping = client->state.frames_processed;
 
@@ -5774,9 +5578,6 @@ static void rc_client_ping(rc_client_scheduled_callback_data_t* callback_data, r
       rc_mutex_unlock(&client->state.mutex);
     }
 
-    /* there's a miniscule chance the game will be changed out while we're waiting for the lock.
-     * if that happens, discard this ping. the new game will have scheduled its own ping.
-     * don't reschedule this one. */
     if (!client->game || client->game->public_.id != api_params.game_id) {
       return;
     }
@@ -5834,7 +5635,6 @@ size_t rc_client_get_rich_presence_message(rc_client_t* client, char buffer[], s
 
   if (result == 0) {
     result = snprintf(buffer, buffer_size, "Playing %s", client->game->public_.title);
-    /* snprintf will return the amount of space needed, we want to return the number of chars written */
     if ((size_t)result >= buffer_size)
       return (buffer_size - 1);
   }
@@ -5842,7 +5642,6 @@ size_t rc_client_get_rich_presence_message(rc_client_t* client, char buffer[], s
   return result;
 }
 
-/* ===== Processing ===== */
 
 void rc_client_set_event_handler(rc_client_t* client, rc_client_event_handler_t handler)
 {
@@ -5885,7 +5684,6 @@ void rc_client_set_allow_background_memory_reads(rc_client_t* client, int allowe
 
 static void rc_client_invalidate_processing_memref(rc_client_t* client)
 {
-  /* if processing_memref is not set, this occurred following a pointer chain. ignore it. */
   if (!client->state.processing_memref)
     return;
 
@@ -5903,8 +5701,6 @@ static uint32_t rc_client_peek_le(uint32_t address, uint32_t num_bytes, void* ud
   uint32_t value = 0;
   uint32_t num_read = 0;
 
-  /* if we know the address is out of range, and it's part of a pointer chain
-   * (processing_memref is null), don't bother processing it. */
   if (address > client->game->max_valid_address && !client->state.processing_memref)
     return 0;
 
@@ -5926,8 +5722,6 @@ static uint32_t rc_client_peek(uint32_t address, uint32_t num_bytes, void* ud)
   uint8_t buffer[4];
   uint32_t num_read = 0;
 
-  /* if we know the address is out of range, and it's part of a pointer chain
-   * (processing_memref is null), don't bother processing it. */
   if (address > client->game->max_valid_address && !client->state.processing_memref)
     return 0;
 
@@ -6013,7 +5807,6 @@ static void rc_client_update_memref_values(rc_client_t* client) {
       if (memref->value.type == RC_VALUE_TYPE_NONE)
         continue;
 
-      /* if processing_memref is set, and the memory read fails, all dependent achievements will be disabled */
       client->state.processing_memref = memref;
 
       value = rc_peek_value(memref->address, memref->value.size, client->state.legacy_peek, client);
@@ -6022,7 +5815,6 @@ static void rc_client_update_memref_values(rc_client_t* client) {
         rc_update_memref_value(&memref->value, value);
       }
       else {
-        /* if the peek function cleared the processing_memref, the memref was invalidated */
         invalidated_memref = 1;
       }
     }
@@ -6066,22 +5858,17 @@ static void rc_client_do_frame_process_achievements(rc_client_t* client, rc_clie
     old_state = trigger->state;
     new_state = rc_evaluate_trigger(trigger, client->state.legacy_peek, client, NULL);
 
-    /* trigger->state doesn't actually change to RESET - RESET just serves as a notification.
-     * we don't care about that particular notification, so look at the actual state. */
     if (new_state == RC_TRIGGER_STATE_RESET)
       new_state = trigger->state;
 
-    /* if the measured value changed and the achievement hasn't triggered, show a progress indicator */
     if (trigger->measured_value != old_measured_value && old_measured_value != RC_MEASURED_UNKNOWN &&
         trigger->measured_value <= trigger->measured_target &&
         trigger->measured_target != 0 &&
         rc_trigger_state_active(new_state) && new_state != RC_TRIGGER_STATE_WAITING) {
 
-      /* only show a popup for the achievement closest to triggering */
       float progress = (float)trigger->measured_value / (float)trigger->measured_target;
 
       if (trigger->measured_as_percent) {
-        /* if reporting the measured value as a percentage, only show the popup if the percentage changes */
         const uint32_t old_percent = (uint32_t)(((unsigned long long)old_measured_value * 100) / trigger->measured_target);
         const uint32_t new_percent = (uint32_t)(((unsigned long long)trigger->measured_value * 100) / trigger->measured_target);
         if (old_percent == new_percent)
@@ -6097,15 +5884,12 @@ static void rc_client_do_frame_process_achievements(rc_client_t* client, rc_clie
       }
     }
 
-    /* if the state hasn't changed, there won't be any events raised */
     if (new_state == old_state)
       continue;
 
-    /* raise a CHALLENGE_INDICATOR_HIDE event when changing from PRIMED to anything else */
     if (old_state == RC_TRIGGER_STATE_PRIMED)
       achievement->pending_events |= RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_CHALLENGE_INDICATOR_HIDE;
 
-    /* raise events for each of the possible new states */
     if (new_state == RC_TRIGGER_STATE_TRIGGERED)
       achievement->pending_events |= RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_TRIGGERED;
     else if (new_state == RC_TRIGGER_STATE_PRIMED)
@@ -6117,7 +5901,6 @@ static void rc_client_do_frame_process_achievements(rc_client_t* client, rc_clie
 
 static void rc_client_hide_progress_tracker(rc_client_t* client, rc_client_game_info_t* game)
 {
-  /* ASSERT: this should only be called if the mutex is held */
 
   if (game->progress_tracker.hide_callback &&
       game->progress_tracker.hide_callback->when &&
@@ -6149,7 +5932,6 @@ static void rc_client_progress_tracker_timer_elapsed(rc_client_scheduled_callbac
 
 static void rc_client_do_frame_update_progress_tracker(rc_client_t* client, rc_client_game_info_t* game)
 {
-  /* ASSERT: this should only be called if the mutex is held */
 
   if (!game->progress_tracker.hide_callback) {
     game->progress_tracker.hide_callback = (rc_client_scheduled_callback_data_t*)
@@ -6203,18 +5985,15 @@ static void rc_client_raise_achievement_events(rc_client_t* client, rc_client_su
     if (achievement->pending_events == RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_NONE)
       continue;
 
-    /* kick off award achievement request first */
     if (achievement->pending_events & RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_TRIGGERED) {
       rc_client_award_achievement(client, achievement);
       client->game->pending_events |= RC_CLIENT_GAME_PENDING_EVENT_UPDATE_ACTIVE_ACHIEVEMENTS;
     }
 
-    /* update display state */
     if (recent_unlock_time == 0)
       recent_unlock_time = time(NULL) - RC_CLIENT_RECENT_UNLOCK_DELAY_SECONDS;
     rc_client_update_achievement_display_information(client, achievement, recent_unlock_time);
 
-    /* raise events */
     client_event.achievement = &achievement->public_;
 
     if (achievement->pending_events & RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_CHALLENGE_INDICATOR_HIDE) {
@@ -6231,7 +6010,6 @@ static void rc_client_raise_achievement_events(rc_client_t* client, rc_client_su
       client->callbacks.event_handler(&client_event, client);
     }
 
-    /* clear pending flags */
     achievement->pending_events = RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_NONE;
   }
 }
@@ -6278,7 +6056,7 @@ static void rc_client_do_frame_process_leaderboards(rc_client_t* client, rc_clie
     new_state = rc_evaluate_lboard(lboard, &leaderboard->value, client->state.legacy_peek, client, NULL);
 
     switch (new_state) {
-      case RC_LBOARD_STATE_STARTED: /* leaderboard is running */
+      case RC_LBOARD_STATE_STARTED:
         if (old_state != RC_LBOARD_STATE_STARTED) {
           leaderboard->public_.state = RC_CLIENT_LEADERBOARD_STATE_TRACKING;
           leaderboard->pending_events |= RC_CLIENT_LEADERBOARD_PENDING_EVENT_STARTED;
@@ -6331,13 +6109,11 @@ static void rc_client_raise_leaderboard_tracker_events(rc_client_t* client, rc_c
 
     client_event.leaderboard_tracker = &tracker->public_;
 
-    /* update display text for new trackers or updated trackers */
     if (tracker->pending_events & (RC_CLIENT_LEADERBOARD_TRACKER_PENDING_EVENT_SHOW | RC_CLIENT_LEADERBOARD_TRACKER_PENDING_EVENT_UPDATE))
       rc_format_value(tracker->public_.display, sizeof(tracker->public_.display), tracker->raw_value, tracker->format);
 
     if (tracker->pending_events & RC_CLIENT_LEADERBOARD_TRACKER_PENDING_EVENT_HIDE) {
       if (tracker->pending_events & RC_CLIENT_LEADERBOARD_TRACKER_PENDING_EVENT_SHOW) {
-        /* request to show and hide in the same frame - ignore the event */
       }
       else {
         client_event.type = RC_CLIENT_EVENT_LEADERBOARD_TRACKER_HIDE;
@@ -6377,7 +6153,6 @@ static void rc_client_raise_leaderboard_events(rc_client_t* client, rc_client_su
       client->callbacks.event_handler(&client_event, client);
     }
     else if (leaderboard->pending_events & RC_CLIENT_LEADERBOARD_PENDING_EVENT_SUBMITTED) {
-      /* kick off submission request before raising event */
       rc_client_submit_leaderboard_entry(client, leaderboard);
 
       client_event.type = RC_CLIENT_EVENT_LEADERBOARD_SUBMITTED;
@@ -6405,15 +6180,12 @@ static void rc_client_reset_pending_events(rc_client_t* client)
 
 static void rc_client_subset_raise_pending_events(rc_client_t* client, rc_client_subset_info_t* subset)
 {
-  /* raise any pending achievement events */
   if (subset->pending_events & RC_CLIENT_SUBSET_PENDING_EVENT_ACHIEVEMENT)
     rc_client_raise_achievement_events(client, subset);
 
-  /* raise any pending leaderboard events */
   if (subset->pending_events & RC_CLIENT_SUBSET_PENDING_EVENT_LEADERBOARD)
     rc_client_raise_leaderboard_events(client, subset);
 
-  /* raise mastery event if pending */
   if (subset->mastery == RC_CLIENT_MASTERY_STATE_PENDING)
     rc_client_raise_mastery_event(client, subset);
 }
@@ -6422,18 +6194,15 @@ static void rc_client_raise_pending_events(rc_client_t* client, rc_client_game_i
 {
   rc_client_subset_info_t* subset;
 
-  /* raise tracker events before leaderboard events so formatted values are updated for leaderboard events */
   if (game->pending_events & RC_CLIENT_GAME_PENDING_EVENT_LEADERBOARD_TRACKER)
     rc_client_raise_leaderboard_tracker_events(client, game);
 
   for (subset = game->subsets; subset; subset = subset->next)
     rc_client_subset_raise_pending_events(client, subset);
 
-  /* raise progress tracker events after achievement events so formatted values are updated for tracker event */
   if (game->pending_events & RC_CLIENT_GAME_PENDING_EVENT_PROGRESS_TRACKER)
     rc_client_raise_progress_tracker_events(client, game);
 
-  /* if any achievements were unlocked, resync the active achievements list */
   if (game->pending_events & RC_CLIENT_GAME_PENDING_EVENT_UPDATE_ACTIVE_ACHIEVEMENTS) {
     rc_mutex_lock(&client->state.mutex);
     rc_client_update_active_achievements(game);
@@ -6491,14 +6260,11 @@ void rc_client_do_frame(rc_client_t* client)
     ++client->state.frames_processed;
   }
 
-  /* we've processed a frame. if there's a pause delay in effect, process it */
   if (client->state.unpaused_frame_decay > 0) {
     client->state.unpaused_frame_decay--;
 
     if (client->state.unpaused_frame_decay == 0 &&
         client->state.required_unpaused_frames > RC_MINIMUM_UNPAUSED_FRAMES) {
-      /* the full decay has elapsed and a penalty still exists.
-       * lower the penalty and reset the decay counter */
       client->state.required_unpaused_frames >>= 1;
 
       if (client->state.required_unpaused_frames <= RC_MINIMUM_UNPAUSED_FRAMES)
@@ -6535,11 +6301,9 @@ void rc_client_idle(rc_client_t* client)
       scheduled_callback = client->state.scheduled_callbacks;
       if (scheduled_callback) {
         if (scheduled_callback->when > now) {
-          /* not time for next callback yet, ignore it */
           scheduled_callback = NULL;
         }
         else {
-          /* remove the callback from the queue while we process it. callback can requeue if desired */
           client->state.scheduled_callbacks = scheduled_callback->next;
           scheduled_callback->next = NULL;
         }
@@ -6585,7 +6349,6 @@ static void rc_client_reschedule_callback(rc_client_t* client,
   rc_client_scheduled_callback_data_t** last;
   rc_client_scheduled_callback_data_t* next;
 
-  /* ASSERT: this should only be called if the mutex is held */
 
   callback->when = when;
 
@@ -6595,30 +6358,25 @@ static void rc_client_reschedule_callback(rc_client_t* client,
 
     if (next == callback) {
       if (when == 0) {
-        /* request to unschedule the callback */
         *last = next->next;
         next->next = NULL;
         break;
       }
 
       if (!next->next) {
-         /* end of list, just append it */
          break;
       }
 
       if (when < next->next->when) {
-        /* already in the correct place */
         break;
       }
 
-      /* remove from current position - will insert later */
       *last = next->next;
       next->next = NULL;
       continue;
     }
 
     if (!next || (when < next->when && when != 0)) {
-      /* insert here */
       callback->next = next;
       *last = callback;
       break;
@@ -6667,7 +6425,6 @@ void rc_client_reset(rc_client_t* client)
 
   game_hash = rc_client_find_game_hash(client, client->game->public_.hash);
   if (game_hash && game_hash->game_id != client->game->public_.id) {
-    /* current media is not for loaded game. unload game */
     RC_CLIENT_LOG_WARN_FORMATTED(client, "Disabling runtime. Reset with non-game media loaded: %u (%s)",
         (game_hash->game_id == RC_CLIENT_UNKNOWN_GAME_ID) ? 0 : game_hash->game_id, game_hash->hash);
     rc_client_unload_game(client);
@@ -6702,15 +6459,12 @@ int rc_client_can_pause(rc_client_t* client, uint32_t* frames_remaining)
   if (frames_remaining)
     *frames_remaining = 0;
 
-  /* pause is always allowed in softcore */
   if (!rc_client_get_hardcore_enabled(client))
     return 1;
 
-  /* a full decay means we haven't processed any frames since the last time this was called. */
   if (client->state.unpaused_frame_decay == client->state.required_unpaused_frames * RC_PAUSE_DECAY_MULTIPLIER)
     return 1;
 
-  /* if less than RC_MINIMUM_UNPAUSED_FRAMES have been processed, don't allow the pause */
   if (client->state.unpaused_frame_decay > client->state.required_unpaused_frames * (RC_PAUSE_DECAY_MULTIPLIER - 1)) {
     if (frames_remaining) {
       *frames_remaining = client->state.unpaused_frame_decay -
@@ -6719,17 +6473,12 @@ int rc_client_can_pause(rc_client_t* client, uint32_t* frames_remaining)
     return 0;
   }
 
-  /* we're going to allow the emulator to pause. calculate how many frames are needed before the next
-   * pause will be allowed. */
 
   if (client->state.unpaused_frame_decay > 0) {
-    /* The user has paused within the decay window. Require a longer
-     * run of unpaused frames before allowing the next pause */
-    if (client->state.required_unpaused_frames < 5 * 60) /* don't make delay longer then 5 seconds */
+    if (client->state.required_unpaused_frames < 5 * 60)
       client->state.required_unpaused_frames += RC_MINIMUM_UNPAUSED_FRAMES;
   }
 
-  /* require multiple unpaused_frames windows to decay the penalty */
   client->state.unpaused_frame_decay = client->state.required_unpaused_frames * RC_PAUSE_DECAY_MULTIPLIER;
 
   return 1;
@@ -6794,7 +6543,6 @@ static void rc_client_subset_before_deserialize_progress(rc_client_subset_info_t
   rc_client_leaderboard_info_t* leaderboard;
   rc_client_leaderboard_info_t* leaderboard_stop;
 
-  /* flag any visible challenge indicators to be hidden */
   achievement = subset->achievements;
   achievement_stop = achievement + subset->public_.num_achievements;
   for (; achievement < achievement_stop; ++achievement) {
@@ -6806,7 +6554,6 @@ static void rc_client_subset_before_deserialize_progress(rc_client_subset_info_t
     }
   }
 
-  /* flag any visible trackers to be hidden */
   leaderboard = subset->leaderboards;
   leaderboard_stop = leaderboard + subset->public_.num_leaderboards;
   for (; leaderboard < leaderboard_stop; ++leaderboard) {
@@ -6826,7 +6573,6 @@ static void rc_client_subset_after_deserialize_progress(rc_client_game_info_t* g
   rc_client_leaderboard_info_t* leaderboard;
   rc_client_leaderboard_info_t* leaderboard_stop;
 
-  /* flag any challenge indicators that should be shown */
   achievement = subset->achievements;
   achievement_stop = achievement + subset->public_.num_achievements;
   for (; achievement < achievement_stop; ++achievement) {
@@ -6835,7 +6581,6 @@ static void rc_client_subset_after_deserialize_progress(rc_client_game_info_t* g
       continue;
 
     if (trigger->state == RC_TRIGGER_STATE_PRIMED) {
-      /* if it's already shown, just keep it. otherwise flag it to be shown */
       if (achievement->pending_events & RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_CHALLENGE_INDICATOR_HIDE) {
         achievement->pending_events &= ~RC_CLIENT_ACHIEVEMENT_PENDING_EVENT_CHALLENGE_INDICATOR_HIDE;
       }
@@ -6844,11 +6589,8 @@ static void rc_client_subset_after_deserialize_progress(rc_client_game_info_t* g
         subset->pending_events |= RC_CLIENT_SUBSET_PENDING_EVENT_ACHIEVEMENT;
       }
     }
-    /* ASSERT: only active achievements are serialized, so we don't have to worry about
-     *         deserialization deactiving them. */
   }
 
-  /* flag any trackers that need to be shown */
   leaderboard = subset->leaderboards;
   leaderboard_stop = leaderboard + subset->public_.num_leaderboards;
   for (; leaderboard < leaderboard_stop; ++leaderboard) {
@@ -6862,7 +6604,6 @@ static void rc_client_subset_after_deserialize_progress(rc_client_game_info_t* g
       leaderboard->value = (int)lboard->value.value.value;
       leaderboard->public_.state = RC_CLIENT_LEADERBOARD_STATE_TRACKING;
 
-      /* if it's already being tracked, just update tracker. otherwise, allocate one */
       if (leaderboard->pending_events & RC_CLIENT_LEADERBOARD_PENDING_EVENT_FAILED) {
         leaderboard->pending_events &= ~RC_CLIENT_LEADERBOARD_PENDING_EVENT_FAILED;
         rc_client_update_leaderboard_tracker(game, leaderboard);
@@ -6872,7 +6613,6 @@ static void rc_client_subset_after_deserialize_progress(rc_client_game_info_t* g
       }
     }
     else if (leaderboard->pending_events & RC_CLIENT_LEADERBOARD_PENDING_EVENT_FAILED) {
-      /* deallocate the tracker (don't actually raise the failed event) */
       leaderboard->pending_events &= ~RC_CLIENT_LEADERBOARD_PENDING_EVENT_FAILED;
       leaderboard->public_.state = RC_CLIENT_LEADERBOARD_STATE_ACTIVE;
       rc_client_release_leaderboard_tracker(game, leaderboard);
@@ -6928,7 +6668,6 @@ int rc_client_deserialize_progress_sized(rc_client_t* client, const uint8_t* ser
   return result;
 }
 
-/* ===== Toggles ===== */
 
 static void rc_client_enable_hardcore(rc_client_t* client)
 {
@@ -6938,7 +6677,6 @@ static void rc_client_enable_hardcore(rc_client_t* client)
     rc_client_toggle_hardcore_achievements(client->game, client, RC_CLIENT_ACHIEVEMENT_UNLOCKED_HARDCORE);
     rc_client_activate_leaderboards(client->game, client);
 
-    /* disable processing until the client acknowledges the reset event by calling rc_runtime_reset() */
     RC_CLIENT_LOG_INFO(client, "Hardcore enabled, waiting for reset");
     client->game->waiting_for_reset = 1;
   }
@@ -6988,10 +6726,8 @@ void rc_client_set_hardcore_enabled(rc_client_t* client, int enabled)
 
   rc_mutex_unlock(&client->state.mutex);
 
-  /* events must be raised outside of lock */
   if (changed && client->game) {
     if (enabled) {
-      /* if enabling hardcore, notify client that a reset is requested */
       if (client->game->waiting_for_reset) {
         rc_client_event_t client_event;
         memset(&client_event, 0, sizeof(client_event));
@@ -7000,7 +6736,6 @@ void rc_client_set_hardcore_enabled(rc_client_t* client, int enabled)
       }
     }
     else {
-      /* if disabling hardcore, leaderboards will be deactivated. raise events for hiding trackers */
       rc_client_raise_pending_events(client, client->game);
     }
   }
@@ -7130,7 +6865,6 @@ void rc_client_set_host(rc_client_t* client, const char* hostname)
   if (client->state.host.host && hostname && strcmp(hostname, client->state.host.host) == 0)
     return;
 
-  /* clear out any previously specified host information */
   memset(&client->state.host, 0, sizeof(client->state.host));
 
   if (hostname && (!hostname[0] || strcmp(hostname, rc_api_default_host()) == 0)) {
@@ -7167,8 +6901,6 @@ size_t rc_client_get_user_agent_clause(rc_client_t* client, char buffer[], size_
 
   result = snprintf(buffer, buffer_size, "rcheevos/" RCHEEVOS_VERSION_STRING);
 
-  /* some implementations of snprintf will fill the buffer without null terminating.
-   * make sure the buffer is null terminated */
   buffer[buffer_size - 1] = '\0';
   return result;
 }

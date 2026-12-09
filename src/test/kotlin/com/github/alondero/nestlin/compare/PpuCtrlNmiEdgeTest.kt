@@ -8,13 +8,6 @@ import java.nio.file.Paths
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 
-/**
- * Test for PPUCTRL bit-7 edge-triggered NMI.
- *
- * H2: Game writes $A8 to $2000 *after* VBlank flag is already set, expecting
- * immediate NMI. Without bit-7 edge re-trigger, first NMI is delayed by up to
- * a frame, and downstream init code times out / corrupts state.
- */
 @org.junit.jupiter.api.Tag("externalRom")
 class PpuCtrlNmiEdgeTest {
 
@@ -64,10 +57,6 @@ class PpuCtrlNmiEdgeTest {
         assertThat("generateNmi() should be true after writing $80",
             nestlin.memory.ppuAddressedMemory.controller.generateNmi(), equalTo(true))
 
-        // === ASSERTION: Edge re-trigger should set nmiOccurred = true ===
-        // If edge re-trigger works: nmiOccurred should be true after writing $80
-        // (because VBlank was already set when bit-7 transitioned 0→1)
-        // If edge re-trigger doesn't work: nmiOccurred stays false
         assertThat("nmiOccurred should be re-triggered when bit-7 goes high while VBlank set",
             nestlin.memory.ppuAddressedMemory.nmiOccurred, equalTo(true))
 

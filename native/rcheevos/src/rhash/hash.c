@@ -16,7 +16,6 @@
 const char* rc_path_get_filename(const char* path);
 static int rc_hash_from_file(char hash[33], uint32_t console_id, const rc_hash_iterator_t* iterator);
 
-/* ===================================================== */
 
 static rc_hash_message_callback_deprecated g_error_message_callback = NULL;
 static rc_hash_message_callback_deprecated g_verbose_message_callback = NULL;
@@ -40,9 +39,9 @@ static void rc_hash_dispatch_message_va(const rc_hash_message_callback_func call
 
 #ifdef __STDC_SECURE_LIB__
   vsprintf_s(buffer, sizeof(buffer), format, args);
-#elif __STDC_VERSION__ >= 199901L /* vsnprintf requires c99 */
+#elif __STDC_VERSION__ >= 199901L
   vsnprintf(buffer, sizeof(buffer), format, args);
-#else /* c89 doesn't have a size-limited vsprintf function - assume the buffer is large enough */
+#else
   vsprintf(buffer, format, args);
 #endif
 
@@ -124,7 +123,6 @@ void rc_hash_iterator_verbose_formatted(const rc_hash_iterator_t* iterator, cons
   }
 }
 
-/* ===================================================== */
 
 static struct rc_hash_filereader g_filereader_funcs;
 static struct rc_hash_filereader* g_filereader = NULL;
@@ -132,15 +130,12 @@ static struct rc_hash_filereader* g_filereader = NULL;
 #if defined(WINVER) && WINVER >= 0x0500
 static void* filereader_open(const char* path)
 {
-  /* Windows requires using wchar APIs for Unicode paths */
-  /* Note that MultiByteToWideChar will only be defined for >= Windows 2000 */
   wchar_t* wpath;
   int wpath_length;
   FILE* fp;
 
-  /* Calculate wpath length from path */
   wpath_length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
-  if (wpath_length == 0) /* 0 indicates error (this is likely from invalid UTF-8) */
+  if (wpath_length == 0)
     return NULL;
 
   wpath = (wchar_t*)malloc(wpath_length * sizeof(wchar_t));
@@ -153,7 +148,6 @@ static void* filereader_open(const char* path)
   }
 
  #if defined(__STDC_SECURE_LIB__)
-  /* have to use _SH_DENYNO because some cores lock the file while its loaded */
   fp = _wfsopen(wpath, L"rb", _SH_DENYNO);
  #else
   fp = _wfopen(wpath, L"rb");
@@ -162,23 +156,22 @@ static void* filereader_open(const char* path)
   free(wpath);
   return fp;
 }
-#else /* !WINVER >= 0x0500 */
+#else
 static void* filereader_open(const char* path)
 {
  #if defined(__STDC_SECURE_LIB__)
   #if defined(WINVER)
-   /* have to use _SH_DENYNO because some cores lock the file while its loaded */
    return _fsopen(path, "rb", _SH_DENYNO);
-  #else /* !WINVER */
+  #else
    FILE *fp;
    fopen_s(&fp, path, "rb");
    return fp;
   #endif
- #else /* !__STDC_SECURE_LIB__ */
+ #else
   return fopen(path, "rb");
  #endif
 }
-#endif /* WINVER >= 0x0500 */
+#endif
 
 static void filereader_seek(void* file_handle, int64_t offset, int origin)
 {
@@ -212,7 +205,6 @@ static void filereader_close(void* file_handle)
   fclose((FILE*)file_handle);
 }
 
-/* for unit tests - normally would call rc_hash_init_custom_filereader(NULL) */
 void rc_hash_reset_filereader(void)
 {
   g_filereader = NULL;
@@ -220,14 +212,12 @@ void rc_hash_reset_filereader(void)
 
 void rc_hash_init_custom_filereader(struct rc_hash_filereader* reader)
 {
-  /* initialize with defaults first */
   g_filereader_funcs.open = filereader_open;
   g_filereader_funcs.seek = filereader_seek;
   g_filereader_funcs.tell = filereader_tell;
   g_filereader_funcs.read = filereader_read;
   g_filereader_funcs.close = filereader_close;
 
-  /* hook up any provided custom handlers */
   if (reader) {
     if (reader->open)
       g_filereader_funcs.open = reader->open;
@@ -289,7 +279,6 @@ int64_t rc_file_size(const rc_hash_iterator_t* iterator, const char* path)
 {
   int64_t size = 0;
 
-  /* don't use rc_file_open to avoid log statements */
   if (!iterator->callbacks.filereader.open) {
     rc_hash_iterator_error(iterator, "No callback registered for opening files");
   } else {
@@ -304,7 +293,6 @@ int64_t rc_file_size(const rc_hash_iterator_t* iterator, const char* path)
   return size;
 }
 
-/* ===================================================== */
 
 const char* rc_path_get_filename(const char* path)
 {
@@ -354,7 +342,6 @@ int rc_path_compare_extension(const char* path, const char* ext)
   return 1;
 }
 
-/* ===================================================== */
 
 void rc_hash_byteswap16(uint8_t* buffer, const uint8_t* stop)
 {
@@ -388,7 +375,6 @@ int rc_hash_finalize(const rc_hash_iterator_t* iterator, md5_state_t* md5, char 
 
   md5_finish(md5, digest);
 
-  /* NOTE: sizeof(hash) is 4 because it's still treated like a pointer, despite specifying a size */
   snprintf(hash, 33, "%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x",
     digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7],
     digest[8], digest[9], digest[10], digest[11], digest[12], digest[13], digest[14], digest[15]
@@ -494,7 +480,7 @@ static int rc_hash_file_from_buffer(char hash[33], uint32_t console_id, const rc
 
   result = rc_hash_from_file(hash, console_id, &buffered_file_iterator);
 
-  buffered_file_iterator.path = NULL; /* prevent attempt to free static "memory stream" string */
+  buffered_file_iterator.path = NULL;
   rc_hash_destroy_iterator(&buffered_file_iterator);
   return result;
 }
@@ -544,8 +530,6 @@ static int rc_hash_from_buffer(char hash[33], uint32_t console_id, const rc_hash
 
 #ifndef RC_HASH_NO_ROM
     case RC_CONSOLE_ARCADE:
-      /* .neo (Geolith Neo Geo cart) files carry the ROM data; other arcade
-       * formats are archives, which aren't hashed from a buffer. */
       return rc_hash_neogeo_cart(hash, iterator);
 
     case RC_CONSOLE_ARDUBOY:
@@ -561,7 +545,7 @@ static int rc_hash_from_buffer(char hash[33], uint32_t console_id, const rc_hash
     case RC_CONSOLE_NINTENDO:
       return rc_hash_nes(hash, iterator);
 
-    case RC_CONSOLE_PC_ENGINE: /* NOTE: does not support PCEngine CD */
+    case RC_CONSOLE_PC_ENGINE:
       return rc_hash_pce(hash, iterator);
 
     case RC_CONSOLE_SUPER_CASSETTEVISION:
@@ -678,15 +662,12 @@ static int rc_hash_path_is_absolute(const char* path)
   if (!path[0])
     return 0;
 
-  /* "/path/to/file" or "\path\to\file" */
   if (path[0] == '/' || path[0] == '\\')
     return 1;
 
-  /* "C:\path\to\file" */
   if (path[1] == ':' && path[2] == '\\')
     return 1;
 
-  /* "scheme:/path/to/file" */
   while (*path) {
     if (path[0] == ':' && path[1] == '/')
       return 1;
@@ -717,7 +698,6 @@ static const char* rc_hash_get_first_item_from_playlist(const rc_hash_iterator_t
 
   ptr = start = buffer;
   do {
-    /* ignore empty and commented lines */
     while (*ptr == '#' || *ptr == '\r' || *ptr == '\n') {
       while (*ptr && *ptr != '\n')
         ++ptr;
@@ -725,26 +705,21 @@ static const char* rc_hash_get_first_item_from_playlist(const rc_hash_iterator_t
         ++ptr;
     }
 
-    /* find and extract the current line */
     start = ptr;
     while (*ptr && *ptr != '\n')
       ++ptr;
     next = ptr;
 
-    /* remove trailing whitespace - especially '\r' */
     while (ptr > start && isspace((unsigned char)ptr[-1]))
       --ptr;
 
-    /* if we found a non-empty line, break out of the loop to process it */
     file_len = ptr - start;
     if (file_len)
       break;
 
-    /* did we reach the end of the file? */
     if (!*next)
       return NULL;
 
-    /* if the line only contained whitespace, keep searching */
     ptr = next + 1;
   } while (1);
 
@@ -781,7 +756,7 @@ static int rc_hash_generate_from_playlist(char hash[33], uint32_t console_id, co
   memset(&first_file_iterator, 0, sizeof(first_file_iterator));
   memcpy(&first_file_iterator.callbacks, &iterator->callbacks, sizeof(iterator->callbacks));
   first_file_iterator.userdata = iterator->userdata;
-  first_file_iterator.path = disc_path; /* rc_hash_destory_iterator will free */
+  first_file_iterator.path = disc_path;
 
   result = rc_hash_from_file(hash, console_id, &first_file_iterator);
 
@@ -826,11 +801,9 @@ static int rc_hash_from_file(char hash[33], uint32_t console_id, const rc_hash_i
     case RC_CONSOLE_WASM4:
     case RC_CONSOLE_WONDERSWAN:
     case RC_CONSOLE_ZX_SPECTRUM:
-      /* generic whole-file hash - don't buffer */
       return rc_hash_whole_file(hash, iterator);
 
     case RC_CONSOLE_MEGA_DRIVE:
-      /* generic whole-file hash with m3u support - don't buffer */
       if (rc_path_compare_extension(path, "m3u"))
         return rc_hash_generate_from_playlist(hash, console_id, iterator);
 
@@ -843,7 +816,6 @@ static int rc_hash_from_file(char hash[33], uint32_t console_id, const rc_hash_i
     case RC_CONSOLE_PC_ENGINE:
     case RC_CONSOLE_SUPER_CASSETTEVISION:
     case RC_CONSOLE_SUPER_NINTENDO:
-      /* additional logic whole-file hash - buffer then call rc_hash_generate_from_buffer */
       return rc_hash_buffered_file(hash, console_id, iterator);
 
     case RC_CONSOLE_AMSTRAD_PC:
@@ -851,7 +823,6 @@ static int rc_hash_from_file(char hash[33], uint32_t console_id, const rc_hash_i
     case RC_CONSOLE_COMMODORE_64:
     case RC_CONSOLE_MSX:
     case RC_CONSOLE_PC8800:
-      /* generic whole-file hash with m3u support - don't buffer */
       if (rc_path_compare_extension(path, "m3u"))
         return rc_hash_generate_from_playlist(hash, console_id, iterator);
 
@@ -867,8 +838,6 @@ static int rc_hash_from_file(char hash[33], uint32_t console_id, const rc_hash_i
 
 #ifndef RC_HASH_NO_ROM
     case RC_CONSOLE_ARCADE:
-      /* .neo files (Geolith Neo Geo cart format) contain the actual ROM data,
-       * so are content-hashed. Everything else (.zip/.7z) hashes by filename. */
       if (rc_path_compare_extension(path, "neo"))
         return rc_hash_neogeo_cart(hash, iterator);
 
@@ -1036,23 +1005,18 @@ static void rc_hash_initialize_iterator_bin(rc_hash_iterator_t* iterator, int da
   (void)data;
 
   if (iterator->buffer_size == 0) {
-    /* raw bin file may be a CD track. if it's more than 32MB, try a CD hash. */
     const int64_t size = rc_file_size(iterator, iterator->path);
     if (size > 32 * 1024 * 1024) {
-      iterator->consoles[0] = RC_CONSOLE_3DO; /* 4DO supports directly opening the bin file */
-      iterator->consoles[1] = RC_CONSOLE_PLAYSTATION; /* PCSX ReARMed supports directly opening the bin file*/
-      iterator->consoles[2] = RC_CONSOLE_PLAYSTATION_2; /* PCSX2 supports directly opening the bin file*/
-      iterator->consoles[3] = RC_CONSOLE_SEGA_CD; /* Genesis Plus GX supports directly opening the bin file*/
+      iterator->consoles[0] = RC_CONSOLE_3DO;
+      iterator->consoles[1] = RC_CONSOLE_PLAYSTATION;
+      iterator->consoles[2] = RC_CONSOLE_PLAYSTATION_2;
+      iterator->consoles[3] = RC_CONSOLE_SEGA_CD;
 
-      /* fallback to megadrive which just does a full hash. */
       iterator->consoles[4] = RC_CONSOLE_MEGA_DRIVE;
       return;
     }
   }
 
-  /* bin is associated with MegaDrive, Sega32X, Atari 2600, Watara Supervision, MegaDuck,
-   * Fairchild Channel F, Arcadia 2001, Interton VC 4000, and Super Cassette Vision.
-   * Since they all use the same hashing algorithm, only specify one of them */
   iterator->consoles[0] = RC_CONSOLE_MEGA_DRIVE;
 }
 
@@ -1062,7 +1026,7 @@ static void rc_hash_initialize_iterator_chd(rc_hash_iterator_t* iterator, int da
   iterator->consoles[0] = RC_CONSOLE_PLAYSTATION;
   iterator->consoles[1] = RC_CONSOLE_PLAYSTATION_2;
   iterator->consoles[2] = RC_CONSOLE_DREAMCAST;
-  iterator->consoles[3] = RC_CONSOLE_SEGA_CD; /* ASSERT: handles both Sega CD and Saturn */
+  iterator->consoles[3] = RC_CONSOLE_SEGA_CD;
   iterator->consoles[4] = RC_CONSOLE_PSP;
   iterator->consoles[5] = RC_CONSOLE_PC_ENGINE_CD;
   iterator->consoles[6] = RC_CONSOLE_3DO;
@@ -1076,7 +1040,7 @@ static void rc_hash_initialize_iterator_cue(rc_hash_iterator_t* iterator, int da
   iterator->consoles[0] = RC_CONSOLE_PLAYSTATION;
   iterator->consoles[1] = RC_CONSOLE_PLAYSTATION_2;
   iterator->consoles[2] = RC_CONSOLE_DREAMCAST;
-  iterator->consoles[3] = RC_CONSOLE_SEGA_CD; /* ASSERT: handles both Sega CD and Saturn */
+  iterator->consoles[3] = RC_CONSOLE_SEGA_CD;
   iterator->consoles[4] = RC_CONSOLE_PC_ENGINE_CD;
   iterator->consoles[5] = RC_CONSOLE_3DO;
   iterator->consoles[6] = RC_CONSOLE_PCFX;
@@ -1098,34 +1062,25 @@ static void rc_hash_initialize_iterator_dsk(rc_hash_iterator_t* iterator, int da
 
   (void)data;
 
-  if (size == 512 * 9 * 80) { /* 360KB */
-    /* FAT-12 3.5" DD (512 byte sectors, 9 sectors per track, 80 tracks per side */
-    /* FAT-12 5.25" DD double-sided (512 byte sectors, 9 sectors per track, 80 tracks per side */
+  if (size == 512 * 9 * 80) {
     iterator->consoles[0] = RC_CONSOLE_MSX;
   }
-  else if (size == 512 * 9 * 80 * 2) { /* 720KB */
-    /* FAT-12 3.5" DD double-sided (512 byte sectors, 9 sectors per track, 80 tracks per side */
+  else if (size == 512 * 9 * 80 * 2) {
     iterator->consoles[0] = RC_CONSOLE_MSX;
   }
-  else if (size == 512 * 9 * 40) { /* 180KB */
-    /* FAT-12 5.25" DD (512 byte sectors, 9 sectors per track, 40 tracks per side */
+  else if (size == 512 * 9 * 40) {
     iterator->consoles[0] = RC_CONSOLE_MSX;
 
-    /* AMSDOS 3" - 40 tracks */
     iterator->consoles[1] = RC_CONSOLE_AMSTRAD_PC;
   }
-  else if (size == 256 * 16 * 35) { /* 140KB */
-    /* Apple II new format - 256 byte sectors, 16 sectors per track, 35 tracks per side */
+  else if (size == 256 * 16 * 35) {
     iterator->consoles[0] = RC_CONSOLE_APPLE_II;
   }
-  else if (size == 256 * 13 * 35) { /* 113.75KB */
-    /* Apple II old format - 256 byte sectors, 13 sectors per track, 35 tracks per side */
+  else if (size == 256 * 13 * 35) {
     iterator->consoles[0] = RC_CONSOLE_APPLE_II;
   }
 
-  /* once a best guess has been identified, make sure the others are added as fallbacks */
 
-  /* check MSX first, as Apple II isn't supported by RetroArch, and RAppleWin won't use the iterator */
   rc_hash_iterator_append_console(iterator, RC_CONSOLE_MSX);
   rc_hash_iterator_append_console(iterator, RC_CONSOLE_AMSTRAD_PC);
   rc_hash_iterator_append_console(iterator, RC_CONSOLE_ZX_SPECTRUM);
@@ -1138,7 +1093,7 @@ static void rc_hash_initialize_iterator_iso(rc_hash_iterator_t* iterator, int da
   iterator->consoles[0] = RC_CONSOLE_PLAYSTATION_2;
   iterator->consoles[1] = RC_CONSOLE_PSP;
   iterator->consoles[2] = RC_CONSOLE_3DO;
-  iterator->consoles[3] = RC_CONSOLE_SEGA_CD; /* ASSERT: handles both Sega CD and Saturn */
+  iterator->consoles[3] = RC_CONSOLE_SEGA_CD;
   iterator->consoles[4] = RC_CONSOLE_GAMECUBE;
   iterator->consoles[5] = RC_CONSOLE_WII;
 }
@@ -1148,20 +1103,14 @@ static void rc_hash_initialize_iterator_m3u(rc_hash_iterator_t* iterator, int da
 
   (void)data;
 
-  /* temporarily set the iterator path to the m3u file so we can extract the
-   * path of the first disc. rc_hash_get_first_item_from_playlist will return
-   * an allocated string or NULL, so rc_hash_destroy_iterator won't get tripped
-   * up by the non-allocted value we're about to assign.
-   */
   first_file_path = rc_hash_get_first_item_from_playlist(iterator);
-  if (!first_file_path) /* did not find a disc */
+  if (!first_file_path)
     return;
 
-  /* release the m3u path and replace with the first file path */
   free((void*)iterator->path);
-  iterator->path = first_file_path; /* assert: already malloc'd; don't need to strdup */
+  iterator->path = first_file_path;
 
-  iterator->buffer = NULL; /* ignore buffer; assume it's the m3u contents */
+  iterator->buffer = NULL;
 
   rc_hash_initialize_iterator_from_path(iterator, iterator->path);
 }
@@ -1176,15 +1125,12 @@ static void rc_hash_initialize_iterator_nib(rc_hash_iterator_t* iterator, int da
 static void rc_hash_initialize_iterator_rom(rc_hash_iterator_t* iterator, int data) {
   (void)data;
 
-  /* rom is associated with MSX, Thomson TO-8, and Fairchild Channel F.
-   * Since they all use the same hashing algorithm, only specify one of them */
   iterator->consoles[0] = RC_CONSOLE_MSX;
 }
 
 static void rc_hash_initialize_iterator_tap(rc_hash_iterator_t* iterator, int data) {
   (void)data;
 
-  /* also Oric and ZX Spectrum, but all are full file hashes */
   iterator->consoles[0] = RC_CONSOLE_COMMODORE_64;
 }
 
@@ -1193,7 +1139,7 @@ static const rc_hash_iterator_ext_handler_entry_t rc_hash_iterator_ext_handlers[
   { "3ds", rc_hash_initialize_iterator_single, RC_CONSOLE_NINTENDO_3DS },
   { "3dsx", rc_hash_initialize_iterator_single, RC_CONSOLE_NINTENDO_3DS },
   { "7z", rc_hash_initialize_iterator_single, RC_CONSOLE_ARCADE },
-  { "83g", rc_hash_initialize_iterator_single, RC_CONSOLE_TI83 }, /* http://tibasicdev.wikidot.com/file-extensions */
+  { "83g", rc_hash_initialize_iterator_single, RC_CONSOLE_TI83 },
   { "83p", rc_hash_initialize_iterator_single, RC_CONSOLE_TI83 },
   { "a26", rc_hash_initialize_iterator_single, RC_CONSOLE_ATARI_2600 },
   { "a78", rc_hash_initialize_iterator_single, RC_CONSOLE_ATARI_7800 },
@@ -1228,19 +1174,19 @@ static const rc_hash_iterator_ext_handler_entry_t rc_hash_iterator_ext_handlers[
   { "hex", rc_hash_initialize_iterator_single, RC_CONSOLE_ARDUBOY },
   { "iso", rc_hash_initialize_iterator_iso, 0 },
   { "jag", rc_hash_initialize_iterator_single, RC_CONSOLE_ATARI_JAGUAR },
-  { "k7", rc_hash_initialize_iterator_single, RC_CONSOLE_THOMSONTO8 }, /* tape */
+  { "k7", rc_hash_initialize_iterator_single, RC_CONSOLE_THOMSONTO8 },
   { "lnx", rc_hash_initialize_iterator_single, RC_CONSOLE_ATARI_LYNX },
   { "m3u", rc_hash_initialize_iterator_m3u, 0 },
-  { "m5", rc_hash_initialize_iterator_single, RC_CONSOLE_THOMSONTO8 }, /* cartridge */
-  { "m7", rc_hash_initialize_iterator_single, RC_CONSOLE_THOMSONTO8 }, /* cartridge */
+  { "m5", rc_hash_initialize_iterator_single, RC_CONSOLE_THOMSONTO8 },
+  { "m7", rc_hash_initialize_iterator_single, RC_CONSOLE_THOMSONTO8 },
   { "md", rc_hash_initialize_iterator_single, RC_CONSOLE_MEGA_DRIVE },
   { "min", rc_hash_initialize_iterator_single, RC_CONSOLE_POKEMON_MINI },
   { "mx1", rc_hash_initialize_iterator_single, RC_CONSOLE_MSX },
   { "mx2", rc_hash_initialize_iterator_single, RC_CONSOLE_MSX },
   { "n64", rc_hash_initialize_iterator_single, RC_CONSOLE_NINTENDO_64 },
   { "ndd", rc_hash_initialize_iterator_single, RC_CONSOLE_NINTENDO_64 },
-  { "nds", rc_hash_initialize_iterator_single, RC_CONSOLE_NINTENDO_DS }, /* handles both DS and DSi */
-  { "neo", rc_hash_initialize_iterator_single, RC_CONSOLE_ARCADE }, /* Geolith Neo Geo cart format */
+  { "nds", rc_hash_initialize_iterator_single, RC_CONSOLE_NINTENDO_DS },
+  { "neo", rc_hash_initialize_iterator_single, RC_CONSOLE_ARCADE },
   { "nes", rc_hash_initialize_iterator_single, RC_CONSOLE_NINTENDO },
   { "ngc", rc_hash_initialize_iterator_single, RC_CONSOLE_NEOGEO_POCKET },
   { "nib", rc_hash_initialize_iterator_nib, 0 },
@@ -1250,7 +1196,7 @@ static const rc_hash_iterator_ext_handler_entry_t rc_hash_iterator_ext_handlers[
   { "pzx", rc_hash_initialize_iterator_single, RC_CONSOLE_ZX_SPECTRUM },
   { "ri", rc_hash_initialize_iterator_single, RC_CONSOLE_MSX },
   { "rom", rc_hash_initialize_iterator_rom, 0 },
-  { "sap", rc_hash_initialize_iterator_single, RC_CONSOLE_THOMSONTO8 }, /* disk */
+  { "sap", rc_hash_initialize_iterator_single, RC_CONSOLE_THOMSONTO8 },
   { "scl", rc_hash_initialize_iterator_single, RC_CONSOLE_ZX_SPECTRUM },
   { "sfc", rc_hash_initialize_iterator_single, RC_CONSOLE_SUPER_NINTENDO },
   { "sg", rc_hash_initialize_iterator_single, RC_CONSOLE_SG1000 },
@@ -1297,7 +1243,6 @@ static void rc_hash_initialize_iterator_from_path(rc_hash_iterator_t* iterator, 
   const char* ext = rc_path_get_extension(path);
   size_t index;
 
-  /* lowercase the extension as we copy it into the search object */
   memset(&search, 0, sizeof(search));
   for (index = 0; index < sizeof(search.ext) - 1; ++index) {
     const int c = (int)ext[index];
@@ -1307,7 +1252,6 @@ static void rc_hash_initialize_iterator_from_path(rc_hash_iterator_t* iterator, 
     search.ext[index] = tolower(c);
   }
 
-  /* find the handler for the extension */
   handler = (const rc_hash_iterator_ext_handler_entry_t*)
     bsearch(&search, handlers, num_handlers, sizeof(*handler), rc_hash_iterator_find_handler);
   if (handler) {
@@ -1324,7 +1268,6 @@ static void rc_hash_initialize_iterator_from_path(rc_hash_iterator_t* iterator, 
   else {
     rc_hash_iterator_error_formatted(iterator, "No console mapping specified for %s file extension - trying full file hash", ext);
 
-    /* if we didn't match the extension, default to something that does a whole file hash */
     if (!iterator->consoles[0])
       iterator->consoles[0] = RC_CONSOLE_GAMEBOY;
   }
@@ -1406,7 +1349,7 @@ int rc_hash_generate_from_file(char hash[33], uint32_t console_id, const char* p
 
   result = rc_hash_from_file(hash, console_id, &iterator);
 
-  iterator.path = NULL; /* prevent free. we didn't strdup */
+  iterator.path = NULL;
 
   rc_hash_destroy_iterator(&iterator);
 

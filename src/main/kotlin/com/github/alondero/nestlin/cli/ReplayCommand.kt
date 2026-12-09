@@ -18,42 +18,20 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import javax.imageio.ImageIO
 
-/**
- * Headless `replay` command: boot a ROM cold, replay an FM2 input log deterministically, and emit
- * a reproducible fingerprint of the resulting machine state plus a PNG of the frame reached.
- *
- * This is the agentic core of issue #62 ("replay-as-test"). The whole point is that an agent — or
- * CI — can run *one* command with a ROM and a shared `.fm2` and either:
- *
- *  - **record** the state the bug lands in (no `--expect-*`): prints the hashes and writes a PNG so
- *    a human can confirm "yes, that's the freeze the user reported", then commits the hash; or
- *  - **verify** against a previously-recorded hash (`--expect-state` / `--expect-frame`): exits 0 on
- *    a byte-identical reproduction, 1 with a diff line otherwise — a regression gate.
- *
- * Determinism comes entirely from [MoviePlayer]/[runOneFrame]: throttling off, cold boot, input
- * latched once per frame. No wall clock, no threads, no display — so the same (ROM, FM2) pair lands
- * in byte-identical state on every machine, which is what makes the printed hash a durable contract.
- */
 object ReplayCommand {
 
-    /** Exit codes are part of the CLI contract — CI and agents branch on them. */
     const val EXIT_OK = 0
     const val EXIT_MISMATCH = 1
     const val EXIT_USAGE = 2
-    const val EXIT_ERROR = 3   // the emulator threw mid-replay (crash, unimplemented mapper, …)
+    const val EXIT_ERROR = 3
 
     data class Options(
         val romPath: Path,
         val moviePath: Path,
-        /** Where to write the captured frame. Null → `<movie>.png` beside the movie. */
         val pngPath: Path?,
-        /** Replay only the first N input rows (capture a mid-movie frame). Null → whole movie. */
         val frameLimit: Int?,
-        /** Expected `state=` hash; presence switches the command into verify mode. */
         val expectState: String?,
-        /** Expected `frame=` hash; presence switches the command into verify mode. */
         val expectFrame: String?,
-        /** Verify the ROM's FM2 checksum matches the movie's `romChecksum` before replaying. */
         val verifyChecksum: Boolean,
     )
 
@@ -63,20 +41,12 @@ object ReplayCommand {
         val stateHash: String,
         val frameHash: String,
         val pngPath: Path,
-        /** null in record mode; true/false in verify mode. */
         val matched: Boolean?,
     )
 
-    /**
-     * Run the command, writing human-readable progress/result lines to [out]. Returns an [Outcome]
-     * carrying the exit code so the caller (`main`) can `System.exit` and tests can assert on it
-     * without parsing stdout.
-     */
     fun run(opts: Options, out: Appendable): Outcome {
         val movie = Fm2Format.read(Files.readString(opts.moviePath))
 
-        // Fail fast — and distinctly (EXIT_USAGE, not EXIT_MISMATCH) — if the ROM on disk isn't the
-        // one the movie was recorded against. Replaying the wrong ROM produces a meaningless hash.
         if (opts.verifyChecksum && movie.romChecksum.isNotEmpty()) {
             val image = opts.romPath.load() ?: return usage(out, "Could not load ROM: ${opts.romPath}")
             val actual = Fm2Format.romChecksum(image)
@@ -91,11 +61,6 @@ object ReplayCommand {
 
         val playedFrames = opts.frameLimit?.coerceAtMost(movie.length) ?: movie.length
 
-        // A throw here (unimplemented mapper, a crash partway through replay) is itself a
-        // reproduction signal — surface it as a clean EXIT_ERROR with a one-line message rather
-        // than letting a stack trace escape `main`. A *hang*, by contrast, does not throw: it
-        // replays to the end and lands in a frozen frame, which is a normal EXIT_OK whose PNG/hash
-        // reveal the bug. That asymmetry is intentional.
         val frame: Frame
         val stateHash: String
         try {
@@ -126,24 +91,13 @@ object ReplayCommand {
         return Outcome(exit, playedFrames, stateHash, frameHash, pngPath, matched)
     }
 
-    /**
-     * Boot cold and replay, returning the [Frame] reached. The frame object is mutated in place by
-     * the PPU and never reallocated, so holding the reference and reading it once replay has stopped
-     * yields the final frame's pixels. We re-derive the booted machine in [stateHash] rather than
-     * threading the [Nestlin] out, keeping this method's single responsibility "produce the frame".
-     */
     private fun replay(opts: Options, movie: Movie): Frame {
         val nestlin = boot(opts.romPath)
         val captured = FrameCapture().also { nestlin.addFrameListener(it) }
         replayInto(nestlin, movie, opts.frameLimit)
-        return captured.last ?: Frame() // a 0-frame movie yields a blank frame rather than crashing
+        return captured.last ?: Frame()
     }
 
-    /**
-     * Re-run the replay to serialise the final save state. A second cold boot is cheap relative to
-     * the clarity of not carrying mutable emulator state across the frame-capture and hashing steps;
-     * determinism guarantees both runs land identically.
-     */
     private fun stateHash(opts: Options, movie: Movie): String {
         val nestlin = boot(opts.romPath)
         replayInto(nestlin, movie, opts.frameLimit)
@@ -154,27 +108,13 @@ object ReplayCommand {
 
     private fun boot(romPath: Path): Nestlin = Nestlin().apply {
         config.speedThrottlingEnabled = false
-        // Headless replay never rewinds — skip the per-frame savestate capture overhead.
         config.rewindEnabled = false
-        // Issue #266: route the boot through the coordinator so the
-        // load + powerReset + battery-restore + service-prepare sequence
-        // is the same one the UI uses. For the CLI the coordinator's
-        // hooks are no-ops, so the observable behavior is byte-identical
-        // to the previous direct `load + powerReset` chain — replay
-        // fingerprints and PNG output are preserved exactly. The
-        // coordinator is constructed fresh per boot because the CLI is
-        // stateless: there's no "active game" to share with a longer-lived
-        // coordinator instance.
         GameSessionCoordinator(this, NoOpRetroAchievementsService).loadRom(romPath)
     }
 
-    /** Replay [movie], honouring an optional [frameLimit] (first N input rows). */
     private fun replayInto(nestlin: Nestlin, movie: Movie, frameLimit: Int?) {
         val rows = if (frameLimit != null) movie.inputs.take(frameLimit) else movie.inputs
         for (input in rows) {
-            // Same per-row ordering as MoviePlayer.replayInto (issue #125): commands
-            // first via the shared MovieInput.applyCommands helper, then latch input,
-            // then step one frame.
             input.applyCommands(nestlin)
             nestlin.getController1().setButtonBitmap(input.controller1)
             nestlin.getController2().setButtonBitmap(input.controller2)
@@ -182,7 +122,6 @@ object ReplayCommand {
         }
     }
 
-    /** Compare against the expected hashes; null when no expectation was supplied (record mode). */
     private fun verify(opts: Options, stateHash: String, frameHash: String, out: Appendable): Boolean? {
         if (opts.expectState == null && opts.expectFrame == null) return null
         var ok = true
@@ -209,7 +148,6 @@ object ReplayCommand {
         return parent.resolve("$name.png")
     }
 
-    /** Single-slot frame listener that keeps the most recently completed frame. */
     private class FrameCapture : FrameListener {
         var last: Frame? = null
         override fun frameUpdated(frame: Frame) { last = frame }

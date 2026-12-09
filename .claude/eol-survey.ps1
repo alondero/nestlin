@@ -3,7 +3,6 @@ $exclude = @('\.git\','\.gradle\','build\','node_modules\','\.worktree','\.claud
 
 $root = (Get-Location).Path
 
-# Collect unique file paths across all patterns
 $fileList = New-Object System.Collections.Generic.HashSet[string]
 foreach ($pat in $patterns) {
     Get-ChildItem -Recurse -File -Filter $pat -ErrorAction SilentlyContinue | ForEach-Object {

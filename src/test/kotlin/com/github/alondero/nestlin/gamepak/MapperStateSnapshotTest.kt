@@ -4,15 +4,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * Unit tests for [MapperStateSnapshot]'s equality contract (issue #99).
- *
- * `equals`/`hashCode` are hand-written (not data-class-generated) because [ByteArray]
- * fields need content comparison, not reference identity. The regression this guards
- * against: two snapshots with identical banking registers but divergent CHR-RAM or
- * PRG-RAM comparing as equal, which would silently green-light any future
- * `assertThat(mapper.snapshot(), equalTo(expected))` RAM round-trip assertion.
- */
 class MapperStateSnapshotTest {
 
     private fun snapshot(
@@ -28,7 +19,6 @@ class MapperStateSnapshotTest {
         prgRam = prgRam
     )
 
-    // ---- chrRam ----
 
     @Test
     fun `snapshots with identical chrRam contents are equal`() {
@@ -53,7 +43,6 @@ class MapperStateSnapshotTest {
         assertThat(b == a, equalTo(false))
     }
 
-    // ---- prgRam ----
 
     @Test
     fun `snapshots with identical prgRam contents are equal`() {
@@ -78,7 +67,6 @@ class MapperStateSnapshotTest {
         assertThat(b == a, equalTo(false))
     }
 
-    // ---- both null (the current case for mappers that don't expose RAM) ----
 
     @Test
     fun `snapshots with both RAM fields null are equal`() {
@@ -86,14 +74,13 @@ class MapperStateSnapshotTest {
         assertThat(snapshot().hashCode() == snapshot().hashCode(), equalTo(true))
     }
 
-    // ---- non-RAM fields still gate equality ----
 
     @Test
     fun `snapshots differing only by banks are not equal`() {
         val a = snapshot(chrRam = byteArrayOf(0, 1, 2))
         val b = MapperStateSnapshot(
             mapperId = 1, type = "TEST",
-            banks = mapOf("prg" to 1),   // differs
+            banks = mapOf("prg" to 1),
             registers = mapOf("ctrl" to 0), irqState = null,
             chrRam = byteArrayOf(0, 1, 2), prgRam = null
         )

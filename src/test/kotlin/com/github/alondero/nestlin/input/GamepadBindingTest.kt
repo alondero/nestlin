@@ -4,15 +4,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * The Controller Configuration screen needs to bind gamepad inputs that JInput reports
- * as buttons, axes (analog sticks), or POV hats. [GamepadBinding] is the sealed type
- * that unifies those three sources so the editor and runtime can treat them uniformly.
- *
- * Storage is a single canonical string so [GamepadConfig] can keep its JSON shape friendly
- * to gson (a `Map<String, String>` of `storageKey -> NES button name`) and to round-trip
- * through `input.json` without bespoke serializers.
- */
 class GamepadBindingTest {
 
     @Test
@@ -23,8 +14,6 @@ class GamepadBindingTest {
 
     @Test
     fun `axis storage key encodes component and sign`() {
-        // X-axis positive (right), Y-axis negative (up), and the lowercase-normalised form
-        // — the matching layer in GamepadInput normalises both before lookup.
         val right = GamepadBinding.Axis("x", AxisDirection.POSITIVE)
         val up = GamepadBinding.Axis("y", AxisDirection.NEGATIVE)
         assertThat(right.storageKey, equalTo("axis:x:pos"))
@@ -33,7 +22,6 @@ class GamepadBindingTest {
 
     @Test
     fun `pov storage key encodes component and direction name`() {
-        // The 8 cardinal+intercardinal compass directions, plus center (off).
         val n = GamepadBinding.Pov("pov", PovDirection.N)
         val ne = GamepadBinding.Pov("pov", PovDirection.NE)
         val center = GamepadBinding.Pov("pov", PovDirection.CENTER)

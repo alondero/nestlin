@@ -7,10 +7,6 @@ import com.github.alondero.nestlin.ppu.Frame
 import org.junit.jupiter.api.Test
 import java.nio.file.Paths
 
-/**
- * Detailed VBlank timing debug test.
- * Watches PPU state at exact cycle when VBlank should be set.
- */
 @org.junit.jupiter.api.Tag("externalRom")
 class KirbyVBlankTest {
 
@@ -22,7 +18,6 @@ class KirbyVBlankTest {
             load(romPath)
         }
 
-        // Trace first 500 instructions
         nestlin.cpu.enableInstructionTrace(500)
 
         var frameCount = 0
@@ -31,7 +26,6 @@ class KirbyVBlankTest {
             override fun frameUpdated(frame: Frame) {
                 frameCount++
 
-                // Check VBlank state at each frame
                 val status = nestlin.memory.ppuAddressedMemory.status
                 val nmiOccurred = nestlin.memory.ppuAddressedMemory.nmiOccurred
 
@@ -64,7 +58,6 @@ class KirbyVBlankTest {
 
         nestlin.cpu.enableInstructionTrace(2000)
 
-        // Custom run loop to check PPU state periodically
         nestlin.powerReset()
 
         try {
@@ -80,7 +73,6 @@ class KirbyVBlankTest {
                 nestlin.cpu.tick()
                 cycles++
 
-                // Every 10000 cycles, check state
                 if (cycles % 10000 == 0) {
                     val pc = nestlin.cpu.registers.programCounter.toUnsignedInt()
                     val status = nestlin.memory.ppuAddressedMemory.status.register.toUnsignedInt()
@@ -109,7 +101,6 @@ class KirbyVBlankTest {
             load(romPath)
         }
 
-        // Get PPU private fields for monitoring
         val ppuClass = nestlin.ppu.javaClass
         val cycleField = ppuClass.getDeclaredField("cycle")
         cycleField.isAccessible = true
@@ -120,7 +111,6 @@ class KirbyVBlankTest {
 
         nestlin.addFrameListener(object : FrameListener {
             override fun frameUpdated(frame: Frame) {
-                // Frame completed
             }
         })
 
@@ -143,7 +133,6 @@ class KirbyVBlankTest {
                 val scanline = scanlineField.getInt(nestlin.ppu)
                 val cycle = cycleField.getInt(nestlin.ppu)
 
-                // Check at scanline 241, cycle 1 (where VBlank should be set)
                 if (scanline == 241 && cycle == 1) {
                     val status = nestlin.memory.ppuAddressedMemory.status.register.toUnsignedInt()
                     val nmiOccurred = nestlin.memory.ppuAddressedMemory.nmiOccurred
@@ -155,10 +144,8 @@ class KirbyVBlankTest {
                     System.err.println("  CPU PC: ${String.format("%04X", nestlin.cpu.registers.programCounter.toUnsignedInt())}")
                 }
 
-                // At cycle 341 of scanline 261, frame ends
                 if (scanline == 261 && cycle == 341) {
                     frameNum++
-                    // Check status just before frame ends
                     val status = nestlin.memory.ppuAddressedMemory.status.register.toUnsignedInt()
                     System.err.println("Frame $frameNum ending: status=${String.format("%02X", status)} nmiOccurred=${nestlin.memory.ppuAddressedMemory.nmiOccurred}")
                 }
@@ -179,7 +166,6 @@ class KirbyVBlankTest {
             load(romPath)
         }
 
-        // Use reflection to track scanline/cycle at VBlank set time
         val ppuClass = nestlin.ppu.javaClass
         val cycleField = ppuClass.getDeclaredField("cycle")
         cycleField.isAccessible = true
@@ -190,7 +176,6 @@ class KirbyVBlankTest {
 
         nestlin.addFrameListener(object : FrameListener {
             override fun frameUpdated(frame: Frame) {
-                // Check if NMI just occurred for this frame
                 val nmiNow = nestlin.memory.ppuAddressedMemory.nmiOccurred
                 val scanline = scanlineField.getInt(nestlin.ppu)
                 val cycle = cycleField.getInt(nestlin.ppu)

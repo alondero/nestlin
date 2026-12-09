@@ -13,7 +13,6 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.Locale
 
-/** Manual dispatch benchmark and baseline/candidate fingerprints. See docs/PERFORMANCE.md. */
 object OpcodeBenchmark {
     private const val LOOKUP_REPEATS = 64
     private var checksum = 0L
@@ -41,7 +40,6 @@ object OpcodeBenchmark {
         val arrayBytes = LongArray(samples)
         fun measureMap() = counters.measure { lookupMap(trace, map) }
         fun measureArray() = counters.measure { lookupArray(trace, table) }
-        // Alternate order to avoid always giving one lookup the warmer host/JIT.
         repeat(warmup + samples) { i ->
             val first = if (i % 2 == 0) measureMap() else measureArray()
             val second = if (i % 2 == 0) measureArray() else measureMap()
@@ -63,8 +61,6 @@ object OpcodeBenchmark {
         val emu = nestest()
         val initial = save(emu)
         val recorded = emu.cpu.enableInstructionTrace(trace.size)
-        // Capture at most the reference trace's instruction count, or stop on CPU
-        // idle. Finish the last instruction's bus cycles without pinning an opcode mapping.
         while ((!emu.cpu.idle || emu.cpu.executionInFlight) &&
             (emu.cpu.getInstructionCount() < trace.size || emu.cpu.executionInFlight)) {
             check(emu.cpu.cycleCount < 100_000) {
@@ -95,7 +91,6 @@ object OpcodeBenchmark {
             }
         }
         report("cpu-nestest cycles=$cycles", times, cpuTimes, bytes, executed.toLong(), counters)
-        // Run correctness evidence separately: tracing, hashing and copies are never timed.
         fingerprint("nestest", nestest(), cycles = cycles)
         fingerprint("NTSC-mixed-render", mixed(Region.NTSC), frames = 120)
         fingerprint("PAL-mixed-render", mixed(Region.PAL), frames = 120)
@@ -125,31 +120,30 @@ object OpcodeBenchmark {
         repeat(7) { stepCpuCycle() }
     }
 
-    /** A synthetic game-style kernel: indexed loads/stores, ALU, stack, branches and unofficial RMW. */
     private fun mixed(region: Region): Nestlin = RenderingWorkload.create(region).apply {
         val program = intArrayOf(
-            0xA2, 0x0F,             // LDX #15
-            0xA0, 0x03,             // LDY #3
-            0xB5, 0x40,             // LDA $40,X
-            0x18,                   // CLC
-            0x69, 0x03,             // ADC #3
-            0x95, 0x40,             // STA $40,X
-            0xA7, 0x40,             // LAX $40
-            0x07, 0x41,             // SLO $41
-            0x67, 0x42,             // RRA $42
-            0xC7, 0x43,             // DCP $43
-            0xE7, 0x44,             // ISC $44
-            0x87, 0x45,             // SAX $45
-            0x48, 0x68,             // PHA / PLA
-            0x49, 0xA5,             // EOR #$A5
-            0x2A,                   // ROL A
-            0xB9, 0xFF, 0x03,       // LDA $03FF,Y (page crossing)
-            0x99, 0xFF, 0x04,       // STA $04FF,Y (dummy read)
-            0xE6, 0x46,             // INC $46
-            0x20, 0x80, 0x02,       // JSR $0280
-            0xCA,                   // DEX
-            0xD0, 0xDA,             // BNE $0204
-            0x4C, 0x00, 0x02,       // JMP $0200
+            0xA2, 0x0F,
+            0xA0, 0x03,
+            0xB5, 0x40,
+            0x18,
+            0x69, 0x03,
+            0x95, 0x40,
+            0xA7, 0x40,
+            0x07, 0x41,
+            0x67, 0x42,
+            0xC7, 0x43,
+            0xE7, 0x44,
+            0x87, 0x45,
+            0x48, 0x68,
+            0x49, 0xA5,
+            0x2A,
+            0xB9, 0xFF, 0x03,
+            0x99, 0xFF, 0x04,
+            0xE6, 0x46,
+            0x20, 0x80, 0x02,
+            0xCA,
+            0xD0, 0xDA,
+            0x4C, 0x00, 0x02,
         )
         program.forEachIndexed { i, byte -> cpu.memory[0x0200 + i] = byte.toByte() }
         intArrayOf(0xC8, 0x88, 0x60).forEachIndexed { i, byte -> cpu.memory[0x0280 + i] = byte.toByte() }
@@ -221,7 +215,7 @@ object OpcodeBenchmark {
             val nanos = System.nanoTime() - start
             val cpu = cpuNanos() - beforeCpu
             val allocated = bytes() - beforeBytes
-            checksum += value // consume results outside the measured section
+            checksum += value
             return Measurement(nanos, cpu, allocated, value)
         }
     }
@@ -229,10 +223,8 @@ object OpcodeBenchmark {
     private data class Measurement(val nanos: Long, val cpuNanos: Long, val bytes: Long, val checksum: Long)
 
     private fun report(name: String, times: LongArray, cpuTimes: LongArray, bytes: LongArray, operations: Long, counters: Counters) {
-        // Only wall-clock quantiles need sorting; CPU time and allocation use arithmetic means.
         times.sort()
         val allocation = if (counters.allocation) String.format(Locale.ROOT, "%.3f", bytes.sum().toDouble() / times.size / operations) else "unavailable"
-        // Aggregate CPU time: Windows thread CPU counters can quantize individual short samples to zero.
         val cpu = if (counters.cpuTime) String.format(Locale.ROOT, "%.3f", cpuTimes.sum().toDouble() / times.size / operations) else "unavailable"
         println(String.format(Locale.ROOT,
             "%s wall-median=%.3fns/instruction wall-p95=%.3fns/instruction cpu-mean=%sns/instruction bytes/instruction=%s",

@@ -16,7 +16,6 @@ class CheatCodeTest {
         assertThat(eight.address, equalTo(0x94A7))
         assertThat(eight.value, equalTo(2))
         assertThat(eight.compare, equalTo(3))
-        // The third letter's high bit is unused, even if it suggests a different length.
         assertThat(CheatCode.parse("GOISIP").address, equalTo(six.address))
         assertThat(CheatCode.parse("GOISIP").value, equalTo(six.value))
     }

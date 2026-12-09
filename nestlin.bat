@@ -1,6 +1,4 @@
 @echo off
-REM Build and run Nestlin NES emulator
-REM Usage: nestlin.bat <path-to-rom>
 
 if "%1"=="" (
     echo Usage: %0 ^<path-to-rom^>

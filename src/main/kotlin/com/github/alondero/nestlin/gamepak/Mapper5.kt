@@ -4,92 +4,53 @@ import com.github.alondero.nestlin.toUnsignedInt
 import java.io.DataInput
 import java.io.DataOutput
 
-/**
- * Mapper 5 (MMC5/ExROM) - Nintendo's most feature-rich discrete mapper.
- *
- * Key features:
- * - Extended PRG RAM at $6000-$7FFF (8KB)
- * - Extended RAM (exRAM) at $5C00-$5FFF (8KB) with special PPU access
- * - Multi-mode PRG banking (4 modes via $5000 bits 6-7)
- * - CHR banking with 8KB or 4KB granularity
- * - Fill mode for fast nametable filling
- * - Hardware 8x8 multiplier at $5205-$5206
- * - Scanline IRQ via A12 edge detection
- *
- * Games: Castlevania III, Ultima VI, Just Breed, etc.
- */
 class Mapper5(private val gamePak: GamePak) : Mapper {
 
     private val programRom = gamePak.programRom
     private val chrRom = gamePak.chrRom
     private val chrMemory: ChrMemory = ChrMemory.default(chrRom)
 
-    // PRG bank count (8KB units)
     val prgBankCount = programRom.size / 0x2000
 
-    // PRG banks (8KB each)
-    private var prgBank8000 = 0    // $8000-$9FFF
-    private var prgBankA000 = 1    // $A000-$BFFF
-    private var prgBankC000 = 2    // $C000-$DFFF
-    // $E000-$FFFF always last bank (fixed)
+    private var prgBank8000 = 0
+    private var prgBankA000 = 1
+    private var prgBankC000 = 2
 
-    // PRG RAM at $6000-$7FFF (8KB)
     private val prgRam = ByteArray(0x2000)
     private var prgRamEnabled = true
     override var batteryDirty: Boolean = false
     override fun batteryBackedRam(): ByteArray? = prgRam
 
-    // exRAM at $5C00-$5FFF (8KB) - for fill mode and ExGrafix
     private val exRam = ByteArray(0x400)
     private var exRamEnabled = false
 
-    // MMC5 control register ($5000)
-    // Bit 0: Fill mode enable
-    // Bit 1: ExRAM enable ($5C00-$5FFF access)
-    // Bit 2: PRG RAM write protect
-    // Bit 3: PRG RAM chip enable (0: disable, 1: enable)
-    // Bit 6-7: PRG banking mode
     private var control = 0
 
-    // PRG banking mode (bits 6-7 of $5000)
-    // 0: 32KB mode (same bank at $8000 and $A000)
-    // 1: Fix $8000 to bank 0, switch at $A000
-    // 2: Fix $E000 to last bank, switch at $8000
-    // 3: All switchable
     private var prgMode = 3
 
-    // CHR banking mode (bit 6 of $5000)
-    // 0: 8KB CHR mode
-    // 1: 4KB CHR mode
     private var chrMode8k = true
 
-    // CHR bank number ($5001, bits 0-2)
     private var chrBank = 0
 
-    // Fill mode registers
     private var fillModeEnabled = false
     private var fillTile = 0
     private var fillPalette = 0
     private var fillAttribute = 0
 
-    // Scanline IRQ registers
     private var irqEnabled = false
     private var irqLatch = 0
     private var irqCounter = 0
     private var irqPending = false
-    private var irqEnablePending = false  // MMC5 IRQ is level-sensitive, not edge-triggered like MMC3
+    private var irqEnablePending = false
 
-    // Hardware multiplier at $5205/$5206
     private var multiplicand = 0
     private var multiplier = 0
 
     override fun cpuRead(address: Int): Byte {
-        // exRAM at $5C00-$5FFF
         if (address in 0x5C00..0x5FFF) {
             return if (exRamEnabled) exRam[address - 0x5C00] else 0
         }
 
-        // PRG RAM at $6000-$7FFF
         if (address in 0x6000..0x7FFF) {
             return if (prgRamEnabled) prgRam[address - 0x6000] else 0
         }
@@ -102,33 +63,32 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
         return when (address and 0xE000) {
             0x8000 -> {
                 val bank = when (prgMode) {
-                    0 -> (prgBank8000 and 0xFE)  // 32KB mode: use even bank
-                    1 -> 0                        // Fixed bank 0
-                    2 -> prgBank8000              // Switchable
-                    else -> prgBank8000           // All switchable
+                    0 -> (prgBank8000 and 0xFE)
+                    1 -> 0
+                    2 -> prgBank8000
+                    else -> prgBank8000
                 }
                 programRom[(bank * bankSize + offset) % programRom.size]
             }
             0xA000 -> {
                 val bank = when (prgMode) {
-                    0 -> ((prgBank8000 and 0xFE) + 1)  // 32KB mode: use odd bank
-                    1 -> prgBankA000                    // Switchable
-                    2 -> (prgBankCount - 1)             // Fixed last bank
-                    else -> prgBankA000                   // All switchable
+                    0 -> ((prgBank8000 and 0xFE) + 1)
+                    1 -> prgBankA000
+                    2 -> (prgBankCount - 1)
+                    else -> prgBankA000
                 }
                 programRom[(bank * bankSize + (address - 0xA000)) % programRom.size]
             }
             0xC000 -> {
                 val bank = when (prgMode) {
-                    0 -> (prgBankCount - 2)         // Second-to-last in 32KB mode
-                    1 -> (prgBankCount - 2)          // Fixed second-to-last
-                    2 -> prgBankC000                 // Switchable
-                    else -> prgBankC000              // All switchable
+                    0 -> (prgBankCount - 2)
+                    1 -> (prgBankCount - 2)
+                    2 -> prgBankC000
+                    else -> prgBankC000
                 }
                 programRom[(bank * bankSize + (address - 0xC000)) % programRom.size]
             }
             0xE000 -> {
-                // Always last bank (MMC5 convention)
                 programRom[((prgBankCount - 1) * bankSize + (address - 0xE000)) % programRom.size]
             }
             else -> 0
@@ -138,7 +98,6 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
     override fun cpuWrite(address: Int, value: Byte) {
         val valueInt = value.toUnsignedInt()
 
-        // exRAM at $5C00-$5FFF
         if (address in 0x5C00..0x5FFF) {
             if (exRamEnabled) {
                 exRam[address - 0x5C00] = value
@@ -146,16 +105,14 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
             return
         }
 
-        // PRG RAM at $6000-$7FFF
         if (address in 0x6000..0x7FFF) {
-            if (prgRamEnabled && (control and 0x04) == 0) {  // Bit 2: write protect
+            if (prgRamEnabled && (control and 0x04) == 0) {
                 prgRam[address - 0x6000] = value
                 batteryDirty = true
             }
             return
         }
 
-        // $5000-$500F: MMC5 control registers
         if (address in 0x5000..0x500F) {
             when (address) {
                 0x5000 -> {
@@ -167,9 +124,7 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
                     prgMode = (valueInt shr 6) and 0x03
                     chrMode8k = (valueInt and 0x40) == 0
 
-                    // Fill mode was just enabled - reset fill counter
                     if (!oldExRamEnabled && exRamEnabled) {
-                        // exRAM became enabled
                     }
                 }
                 0x5001 -> {
@@ -184,15 +139,11 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
                 0x5004 -> {
                     fillAttribute = valueInt
                 }
-                // $5005-$500F: Other MMC5 registers (expansion audio, etc.)
-                // For now, just acknowledge writes
             }
             return
         }
 
-        // Multiplier registers at $5203-$5206
         if (address == 0x5203) {
-            // Multiplicand low (write triggers multiply with $5204)
             multiplicand = valueInt
             return
         }
@@ -201,28 +152,18 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
             return
         }
 
-        // Scanline IRQ registers at $5000-$5003
         if (address in 0x5000..0x5003) {
-            // Already handled above
         }
 
-        // Bank select/data at $8000-$9FFF
         if (address in 0x8000..0x9FFF) {
-            // $8000-$9FFF is bank select for PRG and CHR
-            // Even addresses: bank number to select
             if ((address and 0x01) == 0) {
-                // Even: bank number
                 val bankNum = valueInt and 0x7F
                 prgBank8000 = bankNum
             } else {
-                // Odd: actually this might be CHR bank select in some modes
-                // MMC5 uses $8000-$83FF for bank select in 8KB CHR mode
-                // $8000-$87FF for 4KB CHR mode low
             }
             return
         }
 
-        // Bank data at $A000-$BFFF and $C000-$DFFF
         if (address in 0xA000..0xBFFF) {
             if ((address and 0x01) == 0) {
                 prgBankA000 = valueInt and 0x7F
@@ -237,9 +178,7 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
             return
         }
 
-        // $E000-$FFFF: fixed last bank, but can trigger IRQ operations
         if (address in 0xE000..0xFFFF) {
-            // MMC5 IRQ is controlled via $5000-$5003, not here
         }
     }
 
@@ -251,11 +190,9 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
         }
 
         return if (chrMode8k) {
-            // 8KB CHR mode: $0000-$1FFF is one 8KB bank
             val bankBase = chrBank * 0x2000
             chrRom[(bankBase + maskedAddress) % chrRom.size]
         } else {
-            // 4KB CHR mode: $0000-$0FFF is R0, $1000-$1FFF is R1
             val bankSize = 0x1000
             if (maskedAddress < 0x1000) {
                 chrRom[(chrBank * bankSize + maskedAddress) % chrRom.size]
@@ -269,7 +206,6 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
         if (chrRom.isEmpty()) {
             chrMemory.write(address and 0x1FFF, value)
         }
-        // CHR ROM is read-only
     }
 
     override fun currentMirroring(): Mapper.MirroringMode {
@@ -282,7 +218,6 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
     override fun notifyA12Edge(rising: Boolean) {
         if (!rising) return
 
-        // MMC5 scanline IRQ: counter decrements on each A12 rising edge
         if (irqCounter == 0) {
             irqCounter = irqLatch
         } else {
@@ -383,7 +318,6 @@ class Mapper5(private val gamePak: GamePak) : Mapper {
             irqState = mapOf(
                 "irqPending" to irqPending
             ),
-            // Snapshot chrRam for debug display: extract via the peek seam.
             chrRam = chrMemory.snapshotBytes(),
             prgRam = prgRam.copyOf()
         )

@@ -1,8 +1,8 @@
 #include "rc_internal.h"
 
-#include <stdlib.h> /* malloc/realloc */
-#include <string.h> /* memcpy */
-#include <math.h>   /* INFINITY/NAN */
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
 
 #define MEMREF_PLACEHOLDER_ADDRESS 0xFFFFFFFF
 
@@ -41,12 +41,10 @@ rc_memref_t* rc_alloc_memref(rc_parse_state_t* parse, uint32_t address, uint8_t 
     } while (1);
   }
 
-  /* no match found, find a place to put the new entry */
   memref_list = &parse->memrefs->memrefs;
   while (memref_list->count == memref_list->capacity && memref_list->next)
     memref_list = memref_list->next;
 
-  /* create a new entry */
   if (memref_list->count < memref_list->capacity) {
     memref = &memref_list->items[memref_list->count++];
   } else {
@@ -64,8 +62,6 @@ rc_memref_t* rc_alloc_memref(rc_parse_state_t* parse, uint32_t address, uint8_t 
 
     memref = memref_list->items;
 
-    /* in preparse mode, don't count this memory, we'll do a single allocation once we have
-     * the final total */
     if (!parse->buffer)
       parse->offset = old_offset;
   }
@@ -118,12 +114,10 @@ rc_modified_memref_t* rc_alloc_modified_memref(rc_parse_state_t* parse, uint8_t 
     } while (1);
   }
 
-  /* no match found, find a place to put the new entry */
   modified_memref_list = &parse->memrefs->modified_memrefs;
   while (modified_memref_list->count == modified_memref_list->capacity && modified_memref_list->next)
     modified_memref_list = modified_memref_list->next;
 
-  /* create a new entry */
   if (modified_memref_list->count < modified_memref_list->capacity) {
     modified_memref = &modified_memref_list->items[modified_memref_list->count++];
   } else {
@@ -141,8 +135,6 @@ rc_modified_memref_t* rc_alloc_modified_memref(rc_parse_state_t* parse, uint8_t 
 
     modified_memref = modified_memref_list->items;
 
-    /* in preparse mode, don't count this memory, we'll do a single allocation once we have
-     * the final total */
     if (!parse->buffer)
       parse->offset = old_offset;
   }
@@ -249,7 +241,6 @@ int rc_parse_memref(const char** memaddr, uint8_t* size, uint32_t* address) {
 
     aux += 2;
     switch (*aux++) {
-      /* ordered by estimated frequency in case compiler doesn't build a jump table */
       case 'h': case 'H': *size = RC_MEMSIZE_8_BITS; break;
       case ' ':           *size = RC_MEMSIZE_16_BITS; break;
       case 'x': case 'X': *size = RC_MEMSIZE_32_BITS; break;
@@ -270,20 +261,15 @@ int rc_parse_memref(const char** memaddr, uint8_t* size, uint32_t* address) {
       case 'i': case 'I': *size = RC_MEMSIZE_16_BITS_BE; break;
       case 'j': case 'J': *size = RC_MEMSIZE_24_BITS_BE; break;
 
-      /* case 'v': case 'V': */
-      /* case 'y': case 'Y': 64 bit? */
-      /* case 'z': case 'Z': 128 bit? */
 
       case '0':
-        if (*aux == 'x') /* user mistyped an extra 0x: 0x0xabcd */
+        if (*aux == 'x')
           return RC_INVALID_MEMORY_OPERAND;
-        /* fallthrough */
 
       case '1': case '2': case '3': case '4':
       case '5': case '6': case '7': case '8': case '9':
       case 'a': case 'b': case 'c': case 'd': case 'e': case 'f':
       case 'A': case 'B': case 'C': case 'D': case 'E': case 'F':
-        /* legacy support - addresses without a size prefix are assumed to be 16-bit */
         aux--;
         *size = RC_MEMSIZE_16_BITS;
         break;
@@ -324,23 +310,19 @@ int rc_parse_memref(const char** memaddr, uint8_t* size, uint32_t* address) {
 }
 
 static float rc_build_float(uint32_t mantissa_bits, int32_t exponent, int sign) {
-  /* 32-bit float has a 23-bit mantissa and 8-bit exponent */
   const uint32_t implied_bit = 1 << 23;
   const uint32_t mantissa = mantissa_bits | implied_bit;
   double dbl = ((double)mantissa) / ((double)implied_bit);
 
   if (exponent > 127) {
-    /* exponent above 127 is a special number */
     if (mantissa_bits == 0) {
-      /* infinity */
-#ifdef INFINITY /* INFINITY and NAN #defines require C99 */
+#ifdef INFINITY
       dbl = (double)INFINITY;
 #else
       dbl = -log(0.0);
 #endif
     }
     else {
-      /* NaN */
 #ifdef NAN
       dbl = NAN;
 #else
@@ -349,7 +331,6 @@ static float rc_build_float(uint32_t mantissa_bits, int32_t exponent, int sign) 
     }
   }
   else if (exponent > 0) {
-    /* exponent from 1 to 127 is a number greater than 1 */
     while (exponent > 30) {
       dbl *= (double)(1 << 30);
       exponent -= 30;
@@ -357,11 +338,8 @@ static float rc_build_float(uint32_t mantissa_bits, int32_t exponent, int sign) 
     dbl *= (double)((long long)1 << exponent);
   }
   else if (exponent < 0) {
-    /* exponent from -1 to -127 is a number less than 1 */
 
     if (exponent == -127) {
-      /* exponent -127 (all exponent bits were zero) is a denormalized value
-       * (no implied leading bit) with exponent -126 */
       dbl = ((double)mantissa_bits) / ((double)implied_bit);
       exponent = 126;
     } else {
@@ -375,14 +353,12 @@ static float rc_build_float(uint32_t mantissa_bits, int32_t exponent, int sign) 
     dbl /= (double)((long long)1 << exponent);
   }
   else {
-    /* exponent of 0 requires no adjustment */
   }
 
   return (sign) ? (float)-dbl : (float)dbl;
 }
 
 static void rc_transform_memref_float(rc_typed_value_t* value) {
-  /* decodes an IEEE 754 float */
   const uint32_t mantissa = (value->value.u32 & 0x7FFFFF);
   const int32_t exponent = (int32_t)((value->value.u32 >> 23) & 0xFF) - 127;
   const int sign = (value->value.u32 & 0x80000000);
@@ -391,7 +367,6 @@ static void rc_transform_memref_float(rc_typed_value_t* value) {
 }
 
 static void rc_transform_memref_float_be(rc_typed_value_t* value) {
-  /* decodes an IEEE 754 float in big endian format */
   const uint32_t mantissa = ((value->value.u32 & 0xFF000000) >> 24) |
                             ((value->value.u32 & 0x00FF0000) >> 8) |
                             ((value->value.u32 & 0x00007F00) << 8);
@@ -404,7 +379,6 @@ static void rc_transform_memref_float_be(rc_typed_value_t* value) {
 
 static void rc_transform_memref_double32(rc_typed_value_t* value)
 {
-  /* decodes the four most significant bytes of an IEEE 754 double into a float */
   const uint32_t mantissa = (value->value.u32 & 0x000FFFFF) << 3;
   const int32_t exponent = (int32_t)((value->value.u32 >> 20) & 0x7FF) - 1023;
   const int sign = (value->value.u32 & 0x80000000);
@@ -414,7 +388,6 @@ static void rc_transform_memref_double32(rc_typed_value_t* value)
 
 static void rc_transform_memref_double32_be(rc_typed_value_t* value)
 {
-  /* decodes the four most significant bytes of an IEEE 754 double in big endian format into a float */
   const uint32_t mantissa = (((value->value.u32 & 0xFF000000) >> 24) |
     ((value->value.u32 & 0x00FF0000) >> 8) |
     ((value->value.u32 & 0x00000F00) << 8)) << 3;
@@ -426,8 +399,6 @@ static void rc_transform_memref_double32_be(rc_typed_value_t* value)
 }
 
 static void rc_transform_memref_mbf32(rc_typed_value_t* value) {
-  /* decodes a Microsoft Binary Format float */
-  /* NOTE: 32-bit MBF is stored in memory as big endian (at least for Apple II) */
   const uint32_t mantissa = ((value->value.u32 & 0xFF000000) >> 24) |
                             ((value->value.u32 & 0x00FF0000) >> 8) |
                             ((value->value.u32 & 0x00007F00) << 8);
@@ -443,8 +414,6 @@ static void rc_transform_memref_mbf32(rc_typed_value_t* value) {
 }
 
 static void rc_transform_memref_mbf32_le(rc_typed_value_t* value) {
-  /* decodes a Microsoft Binary Format float */
-  /* Locomotive BASIC (CPC) uses MBF40, but in little endian format */
   const uint32_t mantissa = value->value.u32 & 0x007FFFFF;
   const int32_t exponent = (int32_t)(value->value.u32 >> 24) - 129;
   const int sign = (value->value.u32 & 0x00800000);
@@ -460,7 +429,6 @@ static void rc_transform_memref_mbf32_le(rc_typed_value_t* value) {
 static const uint8_t rc_bits_set[16] = { 0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4 };
 
 void rc_transform_memref_value(rc_typed_value_t* value, uint8_t size) {
-  /* ASSERT: value->type == RC_VALUE_TYPE_UNSIGNED */
   switch (size)
   {
     case RC_MEMSIZE_8_BITS:
@@ -571,31 +539,31 @@ void rc_transform_memref_value(rc_typed_value_t* value, uint8_t size) {
 }
 
 static const uint32_t rc_memref_masks[] = {
-  0x000000ff, /* RC_MEMSIZE_8_BITS     */
-  0x0000ffff, /* RC_MEMSIZE_16_BITS    */
-  0x00ffffff, /* RC_MEMSIZE_24_BITS    */
-  0xffffffff, /* RC_MEMSIZE_32_BITS    */
-  0x0000000f, /* RC_MEMSIZE_LOW        */
-  0x000000f0, /* RC_MEMSIZE_HIGH       */
-  0x00000001, /* RC_MEMSIZE_BIT_0      */
-  0x00000002, /* RC_MEMSIZE_BIT_1      */
-  0x00000004, /* RC_MEMSIZE_BIT_2      */
-  0x00000008, /* RC_MEMSIZE_BIT_3      */
-  0x00000010, /* RC_MEMSIZE_BIT_4      */
-  0x00000020, /* RC_MEMSIZE_BIT_5      */
-  0x00000040, /* RC_MEMSIZE_BIT_6      */
-  0x00000080, /* RC_MEMSIZE_BIT_7      */
-  0x000000ff, /* RC_MEMSIZE_BITCOUNT   */
-  0x0000ffff, /* RC_MEMSIZE_16_BITS_BE */
-  0x00ffffff, /* RC_MEMSIZE_24_BITS_BE */
-  0xffffffff, /* RC_MEMSIZE_32_BITS_BE */
-  0xffffffff, /* RC_MEMSIZE_FLOAT      */
-  0xffffffff, /* RC_MEMSIZE_MBF32      */
-  0xffffffff, /* RC_MEMSIZE_MBF32_LE   */
-  0xffffffff, /* RC_MEMSIZE_FLOAT_BE   */
-  0xffffffff, /* RC_MEMSIZE_DOUBLE32   */
-  0xffffffff, /* RC_MEMSIZE_DOUBLE32_BE*/
-  0xffffffff  /* RC_MEMSIZE_VARIABLE   */
+  0x000000ff,
+  0x0000ffff,
+  0x00ffffff,
+  0xffffffff,
+  0x0000000f,
+  0x000000f0,
+  0x00000001,
+  0x00000002,
+  0x00000004,
+  0x00000008,
+  0x00000010,
+  0x00000020,
+  0x00000040,
+  0x00000080,
+  0x000000ff,
+  0x0000ffff,
+  0x00ffffff,
+  0xffffffff,
+  0xffffffff,
+  0xffffffff,
+  0xffffffff,
+  0xffffffff,
+  0xffffffff,
+  0xffffffff,
+  0xffffffff
 };
 
 uint32_t rc_memref_mask(uint8_t size) {
@@ -606,35 +574,32 @@ uint32_t rc_memref_mask(uint8_t size) {
   return rc_memref_masks[index];
 }
 
-/* all sizes less than 8-bits (1 byte) are mapped to 8-bits. 24-bit is mapped to 32-bit
- * as we don't expect the client to understand a request for 3 bytes. all other reads are
- * mapped to the little-endian read of the same size. */
 static const uint8_t rc_memref_shared_sizes[] = {
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_8_BITS     */
-  RC_MEMSIZE_16_BITS, /* RC_MEMSIZE_16_BITS    */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_24_BITS    */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_32_BITS    */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_LOW        */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_HIGH       */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BIT_0      */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BIT_1      */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BIT_2      */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BIT_3      */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BIT_4      */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BIT_5      */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BIT_6      */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BIT_7      */
-  RC_MEMSIZE_8_BITS,  /* RC_MEMSIZE_BITCOUNT   */
-  RC_MEMSIZE_16_BITS, /* RC_MEMSIZE_16_BITS_BE */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_24_BITS_BE */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_32_BITS_BE */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_FLOAT      */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_MBF32      */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_MBF32_LE   */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_FLOAT_BE   */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_DOUBLE32   */
-  RC_MEMSIZE_32_BITS, /* RC_MEMSIZE_DOUBLE32_BE*/
-  RC_MEMSIZE_32_BITS  /* RC_MEMSIZE_VARIABLE   */
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_16_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_8_BITS,
+  RC_MEMSIZE_16_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS,
+  RC_MEMSIZE_32_BITS
 };
 
 uint8_t rc_memref_shared_size(uint8_t size) {
@@ -667,9 +632,6 @@ uint32_t rc_peek_value(uint32_t address, uint8_t size, rc_peek_t peek, void* ud)
       if (index >= sizeof(rc_memref_shared_sizes) / sizeof(rc_memref_shared_sizes[0]))
         return 0;
 
-      /* fetch the larger value and mask off the bits associated to the specified size
-       * for correct deduction of prior value. non-prior memrefs should already be using
-       * shared size memrefs to minimize the total number of memory reads required. */
       value = rc_peek_value(address, rc_memref_shared_sizes[index], peek, ud);
       return value & rc_memref_masks[index];
     }
@@ -698,18 +660,14 @@ void rc_init_parse_state_memrefs(rc_parse_state_t* parse, rc_memrefs_t* memrefs)
 static uint32_t rc_get_memref_value_value(const rc_memref_value_t* memref, int operand_type) {
   switch (operand_type)
   {
-    /* most common case explicitly first, even though it could be handled by default case.
-     * this helps the compiler to optimize if it turns the switch into a series of if/elses */
     case RC_OPERAND_ADDRESS:
       return memref->value;
 
     case RC_OPERAND_DELTA:
       if (!memref->changed) {
-        /* fallthrough */
     default:
         return memref->value;
       }
-      /* fallthrough */
     case RC_OPERAND_PRIOR:
       return memref->prior;
   }
@@ -735,30 +693,15 @@ uint32_t rc_get_modified_memref_value(const rc_modified_memref_t* memref, rc_pee
       break;
 
     case RC_OPERATOR_SUB_PARENT:
-      /* sub parent is "-parent + modifier" */
       rc_typed_value_negate(&value);
       rc_typed_value_add(&value, &modifier);
       rc_typed_value_convert(&value, memref->memref.value.type);
       break;
 
     case RC_OPERATOR_SUB_ACCUMULATOR:
-      /* sub accumulator is "parent - modifier" */
       rc_typed_value_negate(&modifier);
-      /* fallthrough */ /* to case RC_OPERATOR_SUB_ACCUMULATOR */
 
     case RC_OPERATOR_ADD_ACCUMULATOR:
-      /* when modifying the accumulator, force the modifier to match the accumulator
-       * type instead of promoting them both to the less restrictive type.
-       *
-       *   18 - 17.5  will result in an integer. should it be 0 or 1?
-       *
-       * default: float is less restrictive, convert both to float for combine,
-       *          then convert to the memref type.
-       *   (int)((float)18 - 17.5) -> (int)(0.5) -> 0
-       *
-       * accumulator is integer: force modifier to be integer before combining
-       *   (int)(18 - (int)17.5) -> (int)(18 - 17) -> 1
-       */
       rc_typed_value_convert(&modifier, value.type);
       rc_typed_value_add(&value, &modifier);
       rc_typed_value_convert(&value, memref->memref.value.type);

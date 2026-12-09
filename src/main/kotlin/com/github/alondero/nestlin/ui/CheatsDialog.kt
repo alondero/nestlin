@@ -19,7 +19,6 @@ import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
 import javafx.stage.Window
 
-/** Modal draft editor: only Apply returns changes; Cancel and closing discard them. */
 class CheatsDialog(owner: Window, initial: List<Cheat>) : Dialog<List<Cheat>>() {
     private val draft = initial.toMutableList()
     private val codes = TextArea().apply {

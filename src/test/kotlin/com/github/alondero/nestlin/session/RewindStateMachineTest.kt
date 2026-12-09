@@ -8,21 +8,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 
-/**
- * State-transition tests for [RewindStateMachine] (issue #189).
- *
- * The machine's contract is a pure transition table: given (rewindActive, gameLoaded, enabled),
- * what action should the RunLoop take? These tests verify each transition without instantiating
- * Nestlin — every side effect is a lambda, so we can substitute recording fakes.
- *
- * Why the state machine has three states and not two: the boundary between SCRUBBING and IDLE
- * has a one-shot "reset the throttle baseline" side effect. Encoding the exit as its own state
- * (WAS_REWINDING) makes the transition a property of the machine rather than a flag the RunLoop
- * has to remember.
- */
 class RewindStateMachineTest {
 
-    /** A test harness wiring a real [RewindBuffer] to recording fakes for every side effect. */
     private class Harness(
         initialBuffer: List<ByteArray> = emptyList(),
         val gameLoaded: Boolean = true,
@@ -73,14 +60,11 @@ class RewindStateMachineTest {
     fun `SCRUBBING unloads, renders, and paces each tick`() {
         val h = Harness(initialBuffer = listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3)))
         h.machine.setRewindActive(true)
-        // First tick enters SCRUBBING AND steps (the IDLE→SCRUBBING branch recurses into tick()
-        // so the user sees immediate scrub on Backspace press, not one frame of normal play).
         h.machine.tick()
         assertThat(h.machine.state, equalTo(RewindStateMachine.State.SCRUBBING))
         assertThat(h.loadCount, equalTo(1))
         assertThat(h.renderCount, equalTo(1))
         assertThat(h.paceCount, equalTo(1))
-        // Subsequent ticks walk back another batch.
         h.machine.tick()
         assertThat(h.loadCount, equalTo(2))
         assertThat(h.paceCount, equalTo(2))
@@ -90,13 +74,11 @@ class RewindStateMachineTest {
     fun `SCRUBBING parks when buffer is empty instead of loading`() {
         val h = Harness(initialBuffer = emptyList())
         h.machine.setRewindActive(true)
-        // First tick enters + tries to step on empty buffer → park (no load/render).
         h.machine.tick()
         assertThat(h.machine.state, equalTo(RewindStateMachine.State.SCRUBBING))
         assertThat(h.loadCount, equalTo(0))
         assertThat(h.renderCount, equalTo(0))
         assertThat(h.parkCount, equalTo(1))
-        // Subsequent ticks on an empty buffer keep parking (no growth into a load).
         h.machine.tick()
         assertThat(h.parkCount, equalTo(2))
     }
@@ -105,14 +87,12 @@ class RewindStateMachineTest {
     fun `SCRUBBING + rewind released transitions through WAS_REWINDING then IDLE`() {
         val h = Harness(initialBuffer = listOf(byteArrayOf(1), byteArrayOf(2)))
         h.machine.setRewindActive(true)
-        h.machine.tick()  // enter → SCRUBBING
+        h.machine.tick()
         h.machine.setRewindActive(false)
-        // First tick after release: WAS_REWINDING, unmutes, returns STEP_NORMAL.
         assertThat(h.machine.tick(), equalTo(RewindStateMachine.TickAction.STEP_NORMAL))
         assertThat(h.machine.state, equalTo(RewindStateMachine.State.WAS_REWINDING))
         assertThat(h.muted, equalTo(false))
         assertFalse(h.machine.isRewinding())
-        // Second tick: IDLE, no unmute again.
         h.muted = null
         assertThat(h.machine.tick(), equalTo(RewindStateMachine.TickAction.STEP_NORMAL))
         assertThat(h.machine.state, equalTo(RewindStateMachine.State.IDLE))
@@ -165,7 +145,6 @@ class RewindStateMachineTest {
     @Test
     fun `captureFrame failure routes to onCaptureFailure and does not crash`() {
         val h = Harness()
-        // Force saveState to throw by replacing the lambda. We rebuild the machine for that.
         val machine = RewindStateMachine(
             buffer = h.buffer,
             saveState = { throw IllegalStateException("simulated mapper save failure") },
@@ -180,7 +159,7 @@ class RewindStateMachineTest {
         var seen: Throwable? = null
         machine.captureFrame { seen = it }
         assertThat(seen?.message, equalTo("simulated mapper save failure"))
-        assertThat(h.buffer.size, equalTo(0))  // nothing captured
+        assertThat(h.buffer.size, equalTo(0))
     }
 
     @Test

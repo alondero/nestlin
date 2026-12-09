@@ -6,11 +6,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * Exercises the pure mapping helpers on [GamepadInput] without booting JInput. Constructing
- * a [GamepadInput] only stores fields; JInput is only touched in `initialize()`/`poll()`,
- * which these tests never call.
- */
 class GamepadInputMappingTest {
 
     private fun gamepad(config: GamepadConfig) =
@@ -18,8 +13,6 @@ class GamepadInputMappingTest {
 
     @Test
     fun `config remap overrides the built-in default for a conventional index`() {
-        // Built-in default maps index 0 -> A. A config remap of btn:0 -> SELECT must win
-        // (this is the wart the config-first change fixes).
         val gp = gamepad(GamepadConfig(bindings = mapOf("btn:0" to "SELECT")))
 
         assertThat(gp.mapButtonToNes("Button 0"), equalTo(Controller.Button.SELECT))

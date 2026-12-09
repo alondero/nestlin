@@ -11,16 +11,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
-/**
- * Smoke test for the OTHER HES Australia Mapper 113 game — *Total Funpak* —
- * to prove the new "power-on = last bank" default is correct for both
- * titles, not just Mind Blower Pak.
- *
- * If Total Funpak boots cleanly (PPU enabled, OAM populated, PC
- * navigating in real game code), the chip's power-on state is the last
- * bank. If it gets stuck in a trampoline (the symmetric Mind Blower Pak
- * failure mode), the mapper still has a bug.
- */
 class Mapper113TotalFunpakBootTest {
 
     private fun romPath(): Path {
@@ -64,7 +54,6 @@ class Mapper113TotalFunpakBootTest {
                 for (i in 0 until 256) {
                     if (oam[i].toUnsignedInt() != 0) oamNonZero += i
                 }
-                // PPU enabled = bg or sprites visible (mask bit 3 or 4)
                 if (ppuEnabledAt < 0 && (ppuMask and 0x18) != 0) ppuEnabledAt = frameCount
                 frameCount++
                 if (frameCount >= maxFrames) nestlin.stop()
@@ -92,17 +81,6 @@ class Mapper113TotalFunpakBootTest {
         if (oamNonZero.isEmpty()) {
             throw AssertionFailedError("No sprites written to OAM by frame $maxFrames")
         }
-        // The boot must reach the game's RAM-resident menu shell. Both HES
-        // Australia multicarts copy their bank-switching menu loop into RAM
-        // ($0400+) during init and run it there (so it survives PRG bank
-        // switches), then idle in it waiting for SELECT/START. A correctly
-        // booted game therefore executes from RAM ($0000-$07FF) at some
-        // frame boundary; a game stuck in the power-on ROM trampoline never
-        // leaves $8000-$FFFF. (Don't count *distinct* frame-end PCs — a
-        // correctly idling menu sits in a tiny PC window, so a "few distinct
-        // PCs" heuristic false-flags a healthy boot. Issue #163: the wrong
-        // register decode made the game wander through many ROM PCs without
-        // ever reaching the RAM shell, which a distinct-count check passed.)
         val reachedRamCode = distinctPcs.any { it < 0x0800 }
         if (!reachedRamCode) {
             throw AssertionFailedError(

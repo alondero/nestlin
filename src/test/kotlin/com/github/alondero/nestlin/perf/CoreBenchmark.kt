@@ -8,7 +8,6 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.Locale
 
-/** Manual benchmark: no wall-clock assertions in the test suite. See docs/PERFORMANCE.md. */
 object CoreBenchmark {
     @JvmStatic
     fun main(args: Array<String>) {
@@ -23,8 +22,6 @@ object CoreBenchmark {
         runSprites(Region.PAL, frames, warmup)
     }
 
-    // Isolate PPU scratch allocation from CPU/APU/rewind work. The same sparse OAM
-    // selects 512 sprites/frame; frame-listener housekeeping is included in this total.
     private fun runSprites(region: Region, frames: Int, warmup: Int) {
         val bean = ManagementFactory.getThreadMXBean() as? ThreadMXBean
         check(bean != null && bean.isThreadAllocatedMemorySupported)
@@ -73,7 +70,6 @@ object CoreBenchmark {
             RenderingWorkload.runFrame(emu)
             nanos[i] = System.nanoTime() - start
             bytes += allocated() - beforeBytes
-            // Hash outside the measured section; do not count benchmark copies as core work.
             for (sample in emu.getAudioSamples()) {
                 audio.update((sample.toInt() ushr 8).toByte())
                 audio.update(sample.toByte())

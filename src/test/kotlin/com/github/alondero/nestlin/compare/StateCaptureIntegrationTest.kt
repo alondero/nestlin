@@ -5,9 +5,6 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/**
- * Simple test to verify both Nestlin state capture and Mesen2 state capture work.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class StateCaptureIntegrationTest {
 

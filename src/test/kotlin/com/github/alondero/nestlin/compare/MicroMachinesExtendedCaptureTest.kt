@@ -15,14 +15,6 @@ import java.nio.file.Paths
 import javax.imageio.ImageIO
 import kotlin.streams.toList
 
-/**
- * Long-running capture test for Micro Machines (mapper 71).
- *
- * Captures mapper state on every frame so we can see when (if ever)
- * firehawk mode latches, what PRG bank the game is sitting on, and how
- * those change across boot. Also saves PNG screenshots at a handful of
- * frames so we can look for the "band" visual artifact the user reported.
- */
 @org.junit.jupiter.api.Tag("mesen")
 class MicroMachinesExtendedCaptureTest {
 
@@ -99,10 +91,7 @@ class MicroMachinesExtendedCaptureTest {
         prgBankTransitions.forEach { println("  $it") }
         println("[MicroMachinesTrace] screenshots written to $outDir")
 
-        // Sanity: the game must still be alive after 600 frames (~10 seconds).
         Assertions.assertEquals(600, frame, "Emulation stopped before the 600-frame target")
-        // Four million instructions leaves a conservative margin below the observed
-        // healthy boot rate while still catching an idle-loop regression.
         Assertions.assertTrue(
             instrLast > 4_000_000,
             "Game appears stuck: only $instrLast instructions over $frame frames"

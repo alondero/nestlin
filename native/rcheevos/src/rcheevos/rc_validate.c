@@ -12,9 +12,7 @@ enum
 {
   RC_VALIDATION_ERR_NONE,
 
-  /* sorted by severity - most severe first */
 
-  /* errors that prevent the achievement from functioning */
   RC_VALIDATION_ERR_ADDRESS_OUT_OF_RANGE,
   RC_VALIDATION_ERR_RECALL_WITHOUT_REMEMBER,
   RC_VALIDATION_ERR_RECALL_BEFORE_REMEMBER,
@@ -23,28 +21,23 @@ enum
   RC_VALIDATION_ERR_COMPARISON_NEVER_TRUE,
   RC_VALIDATION_ERR_CONFLICTING_CONDITION,
 
-  /* warnings about logic that does nothing */
   RC_VALIDATION_ERR_COMPARISON_ALWAYS_TRUE_INTEGER_TO_FLOAT,
   RC_VALIDATION_ERR_COMPARISON_ALWAYS_TRUE_WITH_MAX,
   RC_VALIDATION_ERR_TRAILING_CHAINING_CONDITION,
   RC_VALIDATION_ERR_MEASUREDIF_WITHOUT_MEASURED,
   RC_VALIDATION_ERR_ADDHITS_WITHOUT_TARGET,
 
-  /* warnings about pointer math */
   RC_VALIDATION_ERR_POINTER_FROM_PREVIOUS_FRAME,
   RC_VALIDATION_ERR_POINTER_NON_INTEGER_OFFSET,
   RC_VALIDATION_ERR_POINTER_TRANSFORMED_OFFSET,
 
-  /* warnings about potential logic errors */
   RC_VALIDATION_ERR_COMPARING_DIFFERENT_MEMORY_SIZES,
   RC_VALIDATION_ERR_MASK_RESULT_ALWAYS_ZERO,
   RC_VALIDATION_ERR_SAME_COMPARISON_ACROSS_FRAMES,
 
-  /* warnings that some areas of memory should be avoided */
   RC_VALIDATION_ERR_KERNAL_RAM_REQUIRES_BIOS,
   RC_VALIDATION_ERR_VIRTUAL_RAM_MAY_NOT_BE_EXPOSED,
 
-  /* warnings about redundant logic */
   RC_VALIDATION_ERR_REDUNDANT_CONDITION,
   RC_VALIDATION_ERR_NO_HITS_TO_RESET,
   RC_VALIDATION_ERR_RESET_HIT_TARGET_OF_ONE,
@@ -81,21 +74,16 @@ typedef struct rc_validation_state_t
   uint8_t has_hit_targets;
 } rc_validation_state_t;
 
-/* this returns a negative value if err1 is more severe than err2, or
- * a positive value is err2 is more severe than err1. */
 static int rc_validation_compare_severity(const rc_validation_error_t* err1, const rc_validation_error_t* err2)
 {
-  /* lower err value is more severe */
   int diff = (err1->err - err2->err);
   if (diff != 0)
     return diff;
 
-  /* lower group index is more severe */
   diff = (err1->group_index - err2->group_index);
   if (diff != 0)
     return diff;
 
-  /* lower condition value is more severe */
   return (err1->cond_index - err2->cond_index);
 }
 
@@ -328,7 +316,6 @@ static void rc_validate_add_error(rc_validation_state_t* state, uint32_t error_c
   error->data2 = data2;
 }
 
-/* rc_condition_is_combining doesn't look at conditions that build a memref (like AddSource) */
 static int rc_validate_is_combining_condition(const rc_condition_t* condition)
 {
   switch (condition->type)
@@ -369,7 +356,6 @@ static int rc_validate_has_condition(const rc_condition_t* cond, uint8_t type)
 
 static int rc_validate_is_invalid_recall(const rc_operand_t* operand)
 {
-  /* if operand is {recall}, but memref is null, that means the Remember wasn't found */
   return rc_operand_is_recall(operand) &&
     rc_operand_type_is_memref(operand->memref_access_type) &&
     !operand->value.memref;
@@ -468,7 +454,6 @@ static uint32_t rc_max_value(const rc_operand_t* operand)
       return 8;
 
     case RC_MEMSIZE_8_BITS:
-      /* NOTE: BCD should max out at 0x99, but because each digit can be 15, it actually maxes at 15*10 + 15 */
       return (operand->type == RC_OPERAND_BCD) ? 165 : 0xFF;
 
     case RC_MEMSIZE_16_BITS:
@@ -519,7 +504,7 @@ static void rc_combine_ranges(uint32_t* min_val, uint32_t* max_val, uint8_t oper
 
     case RC_OPERATOR_ADD:
     case RC_OPERATOR_ADD_ACCUMULATOR:
-      if (*min_val > *max_val) { /* underflow occurred */
+      if (*min_val > *max_val) {
         *max_val += oper_max_val;
       }
       else {
@@ -557,7 +542,6 @@ static void rc_chain_get_value_range(const rc_operand_t* operand, uint32_t* min_
       if (modified_memref->modifier_type == RC_OPERATOR_DIV &&
           rc_operand_is_memref(&modified_memref->modifier) &&
           rc_operands_are_equal(&modified_memref->modifier, &modified_memref->parent)) {
-        /* division by self can only return 0 or 1. */
         *min_val = 0;
         *max_val = 1;
       }
@@ -652,7 +636,6 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
   state->cond_index = 1;
 
   for (cond = condset->conditions; cond; cond = cond->next, ++state->cond_index) {
-    /* validate the original operands first */
     const rc_operand_t* operand1 = rc_condition_get_real_operand1(cond);
     int is_memref1 = rc_operand_is_memref(operand1);
     const int is_memref2 = rc_operand_is_memref(&cond->operand2);
@@ -667,7 +650,6 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
       in_add_address = 0;
     }
 
-    /* if operand is {recall}, but memref is null, that means the Remember wasn't found */
     if (rc_validate_is_invalid_recall(operand1) || rc_validate_is_invalid_recall(&cond->operand2)) {
       if (!rc_validate_has_condition(condset->conditions, RC_CONDITION_REMEMBER)) {
         rc_validate_add_error(state, RC_VALIDATION_ERR_RECALL_WITHOUT_REMEMBER, 0, 0);
@@ -712,8 +694,6 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
 
       case RC_CONDITION_RESET_IF:
         if (in_add_hits) {
-          /* ResetIf at the end of a hit chain does not require a hit target.
-           * It's meant to reset things if some subset of conditions have been true. */
           in_add_hits = 0;
           is_combining = 0;
           break;
@@ -722,7 +702,6 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
           rc_validate_add_error(state, RC_VALIDATION_ERR_NO_HITS_TO_RESET, 0, 0);
         else if (cond->required_hits == 1)
           rc_validate_add_error(state, RC_VALIDATION_ERR_RESET_HIT_TARGET_OF_ONE, 0, 0);
-        /* fallthrough */ /* to default */
       default:
         if (in_add_hits) {
           if (cond->required_hits == 0)
@@ -739,12 +718,9 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
         break;
     }
 
-    /* original operands are valid. now switch to the derived operands for logic
-     * combining/comparing them */
     operand1 = &cond->operand1;
     is_memref1 = rc_operand_is_memref(operand1);
 
-    /* check for comparing two differently sized memrefs */
     if (is_memref1 && is_memref2 &&
         operand1->value.memref->value.memref_type == RC_MEMREF_TYPE_MEMREF &&
         cond->operand2.value.memref->value.memref_type == RC_MEMREF_TYPE_MEMREF &&
@@ -753,10 +729,8 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
     }
 
     if (is_memref1 && rc_operand_is_float(operand1)) {
-      /* if left side is a float, right side will be converted to a float, so don't do range validation */
     }
     else if (is_memref1 || is_memref2) {
-      /* if either side is a memref, check for impossible comparisons */
       const rc_operand_t* operand2 = &cond->operand2;
       uint8_t oper = cond->oper;
       uint32_t min, max;
@@ -765,13 +739,12 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
       rc_typed_value_t typed_value;
 
       rc_chain_get_value_range(operand1, &min, &max);
-      if (min > max) { /* underflow */
+      if (min > max) {
         min = 0;
         max = 0xFFFFFFFF;
       }
 
       if (!is_memref1) {
-        /* pretend constant was on right side */
         operand2 = operand1;
         operand1 = &cond->operand2;
         max_val = max;
@@ -793,7 +766,6 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
         case RC_OPERAND_FP:
           min_val = (int)operand2->value.dbl;
 
-          /* cannot compare an integer memory reference to a non-integral floating point value */
           if (!rc_operand_is_float_memref(operand1) && (float)min_val != operand2->value.dbl) {
             switch (oper) {
               case RC_OPERATOR_EQ:
@@ -806,12 +778,12 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
                 rc_validate_add_error(state, RC_VALIDATION_ERR_COMPARISON_ALWAYS_TRUE_INTEGER_TO_FLOAT, typed_value.value.u32, 0);
                 break;
 
-              case RC_OPERATOR_GT: /* value could be greater than floor(float) */
-              case RC_OPERATOR_LE: /* value could be less than or equal to floor(float) */
+              case RC_OPERATOR_GT:
+              case RC_OPERATOR_LE:
                 break;
 
-              case RC_OPERATOR_GE: /* value could be greater than or equal to ceil(float) */
-              case RC_OPERATOR_LT: /* value could be less than ceil(float) */
+              case RC_OPERATOR_GE:
+              case RC_OPERATOR_LT:
                 ++min_val;
                 break;
             }
@@ -819,18 +791,16 @@ static int rc_validate_condset_internal(const rc_condset_t* condset, rc_validati
 
           break;
 
-        default: /* right side is memref or add source chain */
+        default:
           min_val = 0;
           break;
       }
 
-      /* min_val and max_val are the range allowed by operand2. max is the upper value from operand1. */
       rc_validate_range(min_val, max_val, oper, max, state);
     }
   }
 
   if (is_combining) {
-    /* find the final condition so we can extract the type */
     state->cond_index--;
     cond = condset->conditions;
     while (cond->next)
@@ -852,14 +822,8 @@ static int rc_condset_has_hittargets(const rc_condset_t* condset)
   if (condset->num_hittarget_conditions > 0)
     return 1;
 
-  /* pause and reset conditions may have hittargets and won't be classified as hittarget conditions.
-   * measured conditions may also have hittargets.
-   * other conditions may have hittarget conditions in an AndNext/OrNext chain.
-   * basically, check everything other than hittarget (explicitly known) and indirect (cannot have).
-   */
   if (condset->num_pause_conditions || condset->num_reset_conditions || condset->num_measured_conditions || condset->num_other_conditions) {
     const rc_condition_t* condition = rc_condset_get_conditions((rc_condset_t*)condset);
-    /* ASSERT: don't need to add num_hittarget_conditions because it must be 0 per earlier check */
     const rc_condition_t* stop = condition + condset->num_pause_conditions
         + condset->num_reset_conditions + condset->num_measured_conditions
         + condset->num_other_conditions;
@@ -951,150 +915,112 @@ enum {
 
 static int rc_validate_comparison_overlap(int comparison1, uint32_t value1, int comparison2, uint32_t value2)
 {
-  /* NOTE: this only cares if comp2 conflicts with comp1.
-   * If comp1 conflicts with comp2, we'll catch that later (return RC_OVERLAP_NONE for now) */
   switch (comparison2)
   {
     case RC_OPERATOR_EQ:
-      switch (comparison1)    /* comp1     comp2    comp1     comp2    comp1     comp2  */
-      {                       /*  value1 = value2    value1 < value2    value1 > value2 */
-         case RC_OPERATOR_EQ: /* a == 1 && a == 1 | a == 1 && a == 2 | a == 2 && a == 1 */
-                              /*    redundant           conflict           conflict     */
+      switch (comparison1)
+      {
+         case RC_OPERATOR_EQ:
            return (value1 == value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_CONFLICTING;
-         case RC_OPERATOR_LE: /* a <= 1 && a == 1 | a <= 1 && a == 2 | a <= 2 && a == 1 */
-                              /*      defer             conflict            defer       */
+         case RC_OPERATOR_LE:
            return (value1 < value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_GE: /* a >= 1 && a == 1 | a >= 1 && a == 2 | a >= 2 && a == 1 */
-                              /*      defer              defer             conflict     */
+         case RC_OPERATOR_GE:
            return (value1 > value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_NE: /* a != 1 && a == 1 | a != 1 && a == 2 | a != 2 && a == 1 */
-                              /*     conflict            defer              defer       */
+         case RC_OPERATOR_NE:
            return (value1 == value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_LT: /* a <  1 && a == 1 | a <  1 && a == 2 | a <  2 && a == 1 */
-                              /*     conflict           conflict            defer       */
+         case RC_OPERATOR_LT:
            return (value1 <= value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_GT: /* a >  1 && a == 1 | a >  1 && a == 2 | a >  2 && a == 1 */
-                              /*     conflict            defer            conflict      */
+         case RC_OPERATOR_GT:
            return (value1 >= value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_DEFER;
       }
       break;
 
     case RC_OPERATOR_NE:
-      switch (comparison1)    /* comp1     comp2    comp1     comp2    comp1     comp2  */
-      {                       /*  value1 = value2    value1 < value2    value1 > value2 */
-         case RC_OPERATOR_EQ: /* a == 1 && a != 1 | a == 1 && a != 2 | a == 2 && a != 1 */
-                              /*    conflict           redundant           redundant    */
+      switch (comparison1)
+      {
+         case RC_OPERATOR_EQ:
            return (value1 == value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_REDUNDANT;
-         case RC_OPERATOR_LE: /* a <= 1 && a != 1 | a <= 1 && a != 2 | a <= 2 && a != 1 */
-                              /*       none            redundant             none       */
+         case RC_OPERATOR_LE:
            return (value1 < value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_NONE;
-         case RC_OPERATOR_GE: /* a >= 1 && a != 1 | a >= 1 && a != 2 | a >= 2 && a != 1 */
-                              /*       none               none             redundant     */
+         case RC_OPERATOR_GE:
            return (value1 > value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_NONE;
-         case RC_OPERATOR_NE: /* a != 1 && a != 1 | a != 1 && a != 2 | a != 2 && a != 1 */
-                              /*     redundant            none               none       */
+         case RC_OPERATOR_NE:
            return (value1 == value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_NONE;
-         case RC_OPERATOR_LT: /* a <  1 && a != 1 | a <  1 && a != 2 | a <  2 && a != 1 */
-                              /*     redundant          redundant           none        */
+         case RC_OPERATOR_LT:
            return (value1 <= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_NONE;
-         case RC_OPERATOR_GT: /* a >  1 && a != 1 | a >  1 && a != 2 | a >  2 && a != 1 */
-                              /*     redundant           none             redundant     */
+         case RC_OPERATOR_GT:
            return (value1 >= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_NONE;
       }
       break;
 
     case RC_OPERATOR_LT:
-      switch (comparison1)    /* comp1     comp2    comp1     comp2    comp1     comp2  */
-      {                       /*  value1 = value2    value1 < value2    value1 > value2 */
-         case RC_OPERATOR_EQ: /* a == 1 && a <  1 | a == 1 && a <  2 | a == 2 && a <  1 */
-                              /*    conflict           redundant           conflict     */
+      switch (comparison1)
+      {
+         case RC_OPERATOR_EQ:
            return (value1 < value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_CONFLICTING;
-         case RC_OPERATOR_LE: /* a <= 1 && a <  1 | a <= 1 && a <  2 | a <= 2 && a <  1 */
-                              /*      defer            redundant            defer       */
+         case RC_OPERATOR_LE:
            return (value1 < value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_GE: /* a >= 1 && a <  1 | a >= 1 && a <  2 | a >= 2 && a <  1 */
-                              /*     conflict             none             conflict     */
+         case RC_OPERATOR_GE:
            return (value1 >= value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_NONE;
-         case RC_OPERATOR_NE: /* a != 1 && a <  1 | a != 1 && a <  2 | a != 2 && a <  1 */
-                              /*      defer               none              defer       */
+         case RC_OPERATOR_NE:
            return (value1 >= value2) ? RC_OVERLAP_DEFER : RC_OVERLAP_NONE;
-         case RC_OPERATOR_LT: /* a <  1 && a <  1 | a <  1 && a <  2 | a <  2 && a <  1 */
-                              /*     redundant          redundant           defer       */
+         case RC_OPERATOR_LT:
            return (value1 <= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_GT: /* a >  1 && a <  1 | a >  1 && a <  2 | a >  2 && a <  1 */
-                              /*     conflict             none             conflict     */
+         case RC_OPERATOR_GT:
            return (value1 >= value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_NONE;
       }
       break;
 
     case RC_OPERATOR_LE:
-      switch (comparison1)    /* comp1     comp2    comp1     comp2    comp1     comp2  */
-      {                       /*  value1 = value2    value1 < value2    value1 > value2 */
-         case RC_OPERATOR_EQ: /* a == 1 && a <= 1 | a == 1 && a <= 2 | a == 2 && a <= 1 */
-                              /*    redundant           redundant          conflict     */
+      switch (comparison1)
+      {
+         case RC_OPERATOR_EQ:
            return (value1 <= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_CONFLICTING;
-         case RC_OPERATOR_LE: /* a <= 1 && a <= 1 | a <= 1 && a <= 2 | a <= 2 && a <= 1 */
-                              /*    redundant           redundant            defer       */
+         case RC_OPERATOR_LE:
            return (value1 <= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_GE: /* a >= 1 && a <= 1 | a >= 1 && a <= 2 | a >= 2 && a <= 1 */
-                              /*       none               none             conflict     */
+         case RC_OPERATOR_GE:
            return (value1 > value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_NONE;
-         case RC_OPERATOR_NE: /* a != 1 && a <= 1 | a != 1 && a <= 2 | a != 2 && a <= 1 */
-                              /*       none               none              defer       */
+         case RC_OPERATOR_NE:
            return (value1 > value2) ? RC_OVERLAP_DEFER : RC_OVERLAP_NONE;
-         case RC_OPERATOR_LT: /* a <  1 && a <= 1 | a <  1 && a <= 2 | a <  2 && a <= 1 */
-                              /*     redundant          redundant           defer       */
+         case RC_OPERATOR_LT:
            return (value1 <= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_GT: /* a >  1 && a <= 1 | a >  1 && a <= 2 | a >  2 && a <= 1 */
-                              /*     conflict             none             conflict     */
+         case RC_OPERATOR_GT:
            return (value1 >= value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_NONE;
       }
       break;
 
     case RC_OPERATOR_GT:
-      switch (comparison1)    /* comp1     comp2    comp1     comp2    comp1     comp2  */
-      {                       /*  value1 = value2    value1 < value2    value1 > value2 */
-         case RC_OPERATOR_EQ: /* a == 1 && a >  1 | a == 1 && a >  2 | a == 2 && a >  1 */
-                              /*     conflict           conflict          redundant     */
+      switch (comparison1)
+      {
+         case RC_OPERATOR_EQ:
            return (value1 > value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_CONFLICTING;
-         case RC_OPERATOR_LE: /* a <= 1 && a >  1 | a <= 1 && a >  2 | a <= 2 && a >  1 */
-                              /*     conflict           conflict            defer       */
+         case RC_OPERATOR_LE:
            return (value1 <= value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_GE: /* a >= 1 && a >  1 | a >= 1 && a >  2 | a >= 2 && a >  1 */
-                              /*      defer              defer            redundant     */
+         case RC_OPERATOR_GE:
            return (value1 > value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_NE: /* a != 1 && a >  1 | a != 1 && a >  2 | a != 2 && a >  1 */
-                              /*      defer              defer               none       */
+         case RC_OPERATOR_NE:
            return (value1 <= value2) ? RC_OVERLAP_DEFER : RC_OVERLAP_NONE;
-         case RC_OPERATOR_LT: /* a <  1 && a >  1 | a <  1 && a >  2 | a <  2 && a >  1 */
-                              /*     conflict           conflict             none       */
+         case RC_OPERATOR_LT:
            return (value1 <= value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_NONE;
-         case RC_OPERATOR_GT: /* a >  1 && a >  1 | a >  1 && a >  2 | a >  2 && a >  1 */
-                              /*    redundant            defer            redundant     */
+         case RC_OPERATOR_GT:
            return (value1 >= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_DEFER;
       }
       break;
 
     case RC_OPERATOR_GE:
-      switch (comparison1)    /* comp1     comp2    comp1     comp2    comp1     comp2  */
-      {                       /*  value1 = value2    value1 < value2    value1 > value2 */
-         case RC_OPERATOR_EQ: /* a == 1 && a >= 1 | a == 1 && a >= 2 | a == 2 && a >= 1 */
-                              /*    redundant           conflict          redundant     */
+      switch (comparison1)
+      {
+         case RC_OPERATOR_EQ:
            return (value1 >= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_CONFLICTING;
-         case RC_OPERATOR_LE: /* a <= 1 && a >= 1 | a <= 1 && a >= 2 | a <= 2 && a >= 1 */
-                              /*       none             conflict            none        */
+         case RC_OPERATOR_LE:
            return (value1 < value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_NONE;
-         case RC_OPERATOR_GE: /* a >= 1 && a >= 1 | a >= 1 && a >= 2 | a >= 2 && a >= 1 */
-                              /*    redundant          redundant            defer       */
+         case RC_OPERATOR_GE:
            return (value1 <= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_DEFER;
-         case RC_OPERATOR_NE: /* a != 1 && a >= 1 | a != 1 && a >= 2 | a != 2 && a >= 1 */
-                              /*       none              defer               none       */
+         case RC_OPERATOR_NE:
            return (value1 < value2) ? RC_OVERLAP_DEFER : RC_OVERLAP_NONE;
-         case RC_OPERATOR_LT: /* a <  1 && a >= 1 | a <  1 && a >= 2 | a <  2 && a >= 1 */
-                              /*     conflict           conflict             none       */
+         case RC_OPERATOR_LT:
            return (value1 <= value2) ? RC_OVERLAP_CONFLICTING : RC_OVERLAP_NONE;
-         case RC_OPERATOR_GT: /* a >  1 && a >= 1 | a >  1 && a >= 2 | a >  2 && a >= 1 */
-                              /*    redundant            defer            redundant     */
+         case RC_OPERATOR_GT:
            return (value1 >= value2) ? RC_OVERLAP_REDUNDANT : RC_OVERLAP_DEFER;
       }
       break;
@@ -1117,11 +1043,9 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
   int overlap;
   int chain_matches;
 
-  /* empty group */
   if (conditions == NULL || compare_conditions == NULL)
     return 1;
 
-  /* outer loop is the source conditions */
   for (condition = conditions->conditions; condition != NULL; condition = condition->next, ++state->cond_index) {
     condition_chain_start = condition;
     while (condition && rc_condition_is_combining(condition)) {
@@ -1130,7 +1054,6 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
     if (!condition)
       break;
 
-    /* hits can be captured at any time, so any potential conflict will not be conflicting at another time */
     if (condition->required_hits)
       continue;
 
@@ -1142,7 +1065,6 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
       case RC_CONDITION_PAUSE_IF:
         if (conditions != compare_conditions)
           break;
-        /* fallthrough */
       case RC_CONDITION_RESET_IF:
         comparison1 = rc_validate_get_opposite_comparison(comparison1);
         break;
@@ -1152,11 +1074,9 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
         break;
     }
 
-    /* inner loop is the potentially conflicting conditions */
     state->cond_index = 1;
     for (compare_condition = compare_conditions->conditions; compare_condition != NULL; compare_condition = compare_condition->next, ++state->cond_index) {
       if (compare_condition == condition_chain_start) {
-        /* skip condition we're already looking at */
         while (compare_condition != condition) {
           ++state->cond_index;
           compare_condition = compare_condition->next;
@@ -1165,8 +1085,6 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
         continue;
       }
 
-      /* if combining conditions exist, make sure the same combining conditions exist in the
-       * compare logic. conflicts can only occur if the combinining conditions match. */
       chain_matches = 1;
       if (condition_chain_start != condition) {
         const rc_condition_t* condition_chain_iter = condition_chain_start;
@@ -1197,7 +1115,6 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
               compare_condition->type != RC_CONDITION_SUB_SOURCE &&
               compare_condition->type != RC_CONDITION_AND_NEXT)
           {
-            /* things like AddHits and OrNext are hard to definitively detect conflicts. ignore them. */
             chain_matches = 0;
             break;
           }
@@ -1208,7 +1125,6 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
         }
       }
 
-      /* combining field didn't match, or there's more unmatched combining fields. ignore this condition */
       if (!chain_matches || rc_validate_is_combining_condition(compare_condition)) {
         while (compare_condition->next && rc_validate_is_combining_condition(compare_condition))
           compare_condition = compare_condition->next;
@@ -1237,9 +1153,8 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
 
       switch (compare_condition->type) {
         case RC_CONDITION_PAUSE_IF:
-          if (conditions != compare_conditions) /* PauseIf only affects conditions in same group */
+          if (conditions != compare_conditions)
             break;
-          /* fallthrough */
         case RC_CONDITION_RESET_IF:
           comparison2 = rc_validate_get_opposite_comparison(comparison2);
           break;
@@ -1255,7 +1170,6 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
         case RC_OVERLAP_CONFLICTING:
           if (compare_condition->type == RC_CONDITION_PAUSE_IF || condition->type == RC_CONDITION_PAUSE_IF)
           {
-            /* ignore PauseIf conflicts between groups, unless both conditions are PauseIfs */
             if (conditions != compare_conditions && compare_condition->type != condition->type)
               continue;
           }
@@ -1264,56 +1178,43 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
         case RC_OVERLAP_REDUNDANT:
           if (group_index != state->group_index && state->group_index == 0)
           {
-            /* if the alt condition is more restrictive than the core condition, ignore it */
             if (rc_validate_comparison_overlap(comparison2, value2, comparison1, value1) != RC_OVERLAP_REDUNDANT)
               continue;
           }
 
           if (compare_condition->type == RC_CONDITION_PAUSE_IF || condition->type == RC_CONDITION_PAUSE_IF)
           {
-            /* ignore PauseIf redundancies between groups */
             if (conditions != compare_conditions)
               continue;
 
-            /* if the PauseIf is less restrictive than the other condition, it's just a guard. ignore it */
             if (rc_validate_comparison_overlap(comparison2, value2, comparison1, value1) != RC_OVERLAP_REDUNDANT)
               continue;
 
-            /* PauseIf redundant with ResetIf is a conflict (both are inverted comparisons) */
             if (compare_condition->type == RC_CONDITION_RESET_IF || condition->type == RC_CONDITION_RESET_IF)
               overlap = RC_OVERLAP_CONFLICTING;
           }
           else if (compare_condition->type == RC_CONDITION_RESET_IF && condition->type != RC_CONDITION_RESET_IF)
           {
-            /* only ever report the redundancy on the non-ResetIf condition. The ResetIf is allowed to
-             * fire when the non-ResetIf condition is not true. */
             if (state->has_hit_targets)
               continue;
           }
           else if (condition->type == RC_CONDITION_RESET_IF && compare_condition->type != RC_CONDITION_RESET_IF)
           {
-            /* if the ResetIf condition is more restrictive than the non-ResetIf condition,
-               and there aren't any hits to clear, ignore it */
             if (state->has_hit_targets)
               continue;
           }
           else if (compare_condition->type == RC_CONDITION_MEASURED_IF || condition->type == RC_CONDITION_MEASURED_IF)
           {
-            /* ignore MeasuredIf redundancies between groups */
             if (conditions != compare_conditions)
               continue;
 
             if (compare_condition->type == RC_CONDITION_MEASURED_IF && condition->type != RC_CONDITION_MEASURED_IF)
             {
-              /* only ever report the redundancy on the non-MeasuredIf condition. The MeasuredIf provides
-               * additional functionality. */
               continue;
             }
           }
           else if (condition->type == RC_CONDITION_TRIGGER && compare_condition->type != RC_CONDITION_TRIGGER)
           {
-            /* Trigger is allowed to be redundant with non-trigger conditions as there may be limits that start a
-             * challenge that are further reduced for the completion of the challenge */
             continue;
           }
           break;
@@ -1322,8 +1223,6 @@ static int rc_validate_conflicting_conditions(const rc_condset_t* conditions, co
           continue;
       }
 
-      /* if condition A conflicts with condition B, condition B will also conflict with
-       * condition A. don't report both. */
       {
         int already_reported = 0;
         const rc_validation_error_t* error = state->errors;
@@ -1369,7 +1268,6 @@ static int rc_validate_trigger_internal(const rc_trigger_t* trigger, rc_validati
 
   state->group_index = 0;
   if (rc_validate_condset_internal(trigger->requirement, state)) {
-    /* compare core to itself */
     rc_validate_conflicting_conditions(trigger->requirement, trigger->requirement, 0, state);
   }
 
@@ -1377,15 +1275,12 @@ static int rc_validate_trigger_internal(const rc_trigger_t* trigger, rc_validati
   for (alt = trigger->alternative; alt; alt = alt->next, ++index) {
     state->group_index = index;
     if (rc_validate_condset_internal(alt, state)) {
-      /* compare alt to itself */
       if (!rc_validate_conflicting_conditions(alt, alt, index, state))
         continue;
 
-      /* compare alt to core */
       if (!rc_validate_conflicting_conditions(trigger->requirement, alt, 0, state))
         continue;
 
-      /* compare core to alt */
       state->group_index = 0;
       if (!rc_validate_conflicting_conditions(alt, trigger->requirement, index, state))
         continue;

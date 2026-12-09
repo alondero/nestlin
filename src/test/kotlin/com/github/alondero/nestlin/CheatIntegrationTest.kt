@@ -39,12 +39,12 @@ class CheatIntegrationTest {
         val game = testGamePak {
             mapper = 2
             prgKb = 64
-            fillPrg(0xFF.toByte()) // Leave bus-conflict AND masking transparent at bank-select writes.
+            fillPrg(0xFF.toByte())
             prg[0x14A7] = 3
             prg[0x4000 + 0x14A7] = 4
         }
         memory.readCartridge(game)
-        memory[0x8000] = 0 // UxROM starts in the last bank; select the fixture's comparison bank.
+        memory[0x8000] = 0
         memory.cheatEngine.replace(listOf(cheat("ZEXPYGLA")))
         assertThat(memory[0x94A7], equalTo(2.toByte()))
         assertThat(memory.peek(0x94A7), equalTo(3.toByte()))
@@ -71,11 +71,11 @@ class CheatIntegrationTest {
     fun `CPU executes a substituted operand and observer sees the delivered byte`() {
         val emu = Nestlin()
         emu.loadBytes(testRom {
-            prg[0] = 0xA9.toByte() // LDA #$03
+            prg[0] = 0xA9.toByte()
             prg[1] = 3
-            prg[2] = 0x85.toByte() // STA $10
+            prg[2] = 0x85.toByte()
             prg[3] = 0x10
-            prg[4] = 0x4C // JMP $8004
+            prg[4] = 0x4C
             prg[5] = 4
             prg[6] = 0x80.toByte()
             resetVector(0x8000)
@@ -157,11 +157,11 @@ class CheatIntegrationTest {
         val emu = Nestlin()
         val session = GameSessionCoordinator(emu, NoOpRetroAchievementsService)
         session.loadBytes(testRom {
-            prg[0] = 0xA9.toByte() // LDA #$03
+            prg[0] = 0xA9.toByte()
             prg[1] = 3
-            prg[2] = 0x85.toByte() // STA $10
+            prg[2] = 0x85.toByte()
             prg[3] = 0x10
-            prg[4] = 0x4C // JMP $8004: execute the store only once per boot.
+            prg[4] = 0x4C
             prg[5] = 4
             prg[6] = 0x80.toByte()
             resetVector(0x8000)

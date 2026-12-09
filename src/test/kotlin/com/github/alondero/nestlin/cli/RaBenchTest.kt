@@ -4,14 +4,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * Tests for [RaBench]'s CLI shape and CLI-parsing logic.
- *
- * Like [NativeRaSmokeTest], these tests run in the default
- * `./gradlew test` suite — they don't require the native library or
- * a ROM on disk. The actual benchmark (which boots a ROM + ticks N
- * frames) is exercised via `java -jar nestlin-all.jar ra-bench`.
- */
 class RaBenchTest {
 
     @Test
@@ -20,7 +12,6 @@ class RaBenchTest {
         assertTrue(usage.contains("--rom"), "USAGE must mention --rom: $usage")
         assertTrue(usage.contains("--frames"), "USAGE must mention --frames: $usage")
         assertTrue(usage.contains("--warmup"), "USAGE must mention --warmup: $usage")
-        // Budget semantics must be visible.
         assertTrue(usage.contains("p95") || usage.contains("P95"),
             "USAGE must mention p95: $usage")
     }
@@ -59,7 +50,6 @@ class RaBenchTest {
 
     @Test
     fun `Result meetsBudget is false only when native + breaches`() {
-        // NoOp / Fake: meetsBudget is true (no measurements, no breaches).
         val noop = RaBench.Result(
             frames = 100, totalMillis = 100, framesPerSecond = 1000.0,
             p95Micros = 0.0, budgetBreaches = 0,
@@ -67,11 +57,9 @@ class RaBenchTest {
         )
         assertTrue(noop.meetsBudget)
 
-        // Native with no breaches: meetsBudget.
         val nativeOk = noop.copy(usingNativeService = true, p95Micros = 500.0)
         assertTrue(nativeOk.meetsBudget)
 
-        // Native with a breach: fails.
         val nativeBad = nativeOk.copy(budgetBreaches = 1)
         assertEquals(false, nativeBad.meetsBudget)
     }

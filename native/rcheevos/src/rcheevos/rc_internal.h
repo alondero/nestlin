@@ -14,11 +14,11 @@ typedef struct rc_scratch_string {
 rc_scratch_string_t;
 
 typedef struct rc_modified_memref_t {
-  rc_memref_t memref;              /* For compatibility with rc_operand_t.value.memref */
-  rc_operand_t parent;             /* The parent memref this memref is derived from (type will always be a memref type) */
-  rc_operand_t modifier;           /* The modifier to apply to the parent. */
-  uint8_t modifier_type;           /* How to apply the modifier to the parent. (RC_OPERATOR_*) */
-  uint16_t depth;                  /* The number of parents this memref has. */
+  rc_memref_t memref;
+  rc_operand_t parent;
+  rc_operand_t modifier;
+  uint8_t modifier_type;
+  uint16_t depth;
 }
 rc_modified_memref_t;
 
@@ -63,8 +63,6 @@ typedef struct rc_value_with_memrefs_t {
   rc_memrefs_t memrefs;
 } rc_value_with_memrefs_t;
 
-/* enum helpers for natvis expansion. Have to use a struct to define the mapping,
- * and a single field to allow the conditional logic to switch on the value */
 typedef struct __rc_bool_enum_t { uint8_t value; } __rc_bool_enum_t;
 typedef struct __rc_memsize_enum_t { uint8_t value; } __rc_memsize_enum_t;
 typedef struct __rc_memsize_enum_func_t { uint8_t value; } __rc_memsize_enum_func_t;
@@ -76,7 +74,7 @@ typedef struct __rc_condition_enum_str_t { uint8_t value; } __rc_condition_enum_
 typedef struct __rc_condset_list_t { rc_condset_t* first_condset; } __rc_condset_list_t;
 typedef struct __rc_operator_enum_t { uint8_t value; } __rc_operator_enum_t;
 typedef struct __rc_operator_enum_str_t { uint8_t value; } __rc_operator_enum_str_t;
-typedef struct __rc_operand_memref_t { rc_operand_t operand; } __rc_operand_memref_t; /* requires &rc_operand_t to be the same as &rc_operand_t.value.memref */
+typedef struct __rc_operand_memref_t { rc_operand_t operand; } __rc_operand_memref_t;
 typedef struct __rc_value_list_t { rc_value_t* first_value; } __rc_value_list_t;
 typedef struct __rc_trigger_state_enum_t { uint8_t value; } __rc_trigger_state_enum_t;
 typedef struct __rc_lboard_state_enum_t { uint8_t value; } __rc_lboard_state_enum_t;
@@ -124,7 +122,6 @@ RC_ALLOW_ALIGN(char)
           RC_ALIGNOF(container_type), &(parse)->scratch, 0))
 #define RC_GET_TRAILING(container_pointer, container_type, trailing_type, trailing_field) (trailing_type*)(&((container_type*)(container_pointer))->trailing_field)
 
-/* force alignment to 4 bytes on 32-bit systems, or 8 bytes on 64-bit systems */
 #define RC_ALIGN(n) (((n) + (sizeof(void*)-1)) & ~(sizeof(void*)-1))
 
 typedef struct {
@@ -154,8 +151,6 @@ typedef struct {
     rc_value_t* __rc_value_t;
     rc_value_with_memrefs_t* __rc_value_with_memrefs_t;
 
-    /* these fields aren't actually used by the code, but they force the
-     * virtual enum wrapper types to exist so natvis can use them */
     union {
       __rc_bool_enum_t boolean;
       __rc_memsize_enum_t memsize;
@@ -200,39 +195,35 @@ typedef struct {
 rc_typed_value_t;
 
 enum {
-  RC_MEMREF_TYPE_MEMREF,                 /* rc_memref_t */
-  RC_MEMREF_TYPE_MODIFIED_MEMREF,        /* rc_modified_memref_t */
-  RC_MEMREF_TYPE_VALUE                   /* rc_value_t */
+  RC_MEMREF_TYPE_MEMREF,
+  RC_MEMREF_TYPE_MODIFIED_MEMREF,
+  RC_MEMREF_TYPE_VALUE
 };
 
 #define RC_MEASURED_UNKNOWN 0xFFFFFFFF
 #define RC_OPERAND_NONE 0xFF
 
 typedef struct {
-  /* memory accessors */
   rc_peek_t peek;
   void* peek_userdata;
 
-  /* processing state */
-  rc_typed_value_t measured_value;     /* captured Measured value */
-  int32_t add_hits;                    /* AddHits/SubHits accumulator */
-  uint8_t is_true;                     /* true if all conditions are true */
-  uint8_t is_primed;                   /* true if all non-Trigger conditions are true */
-  uint8_t is_paused;                   /* true if one or more PauseIf conditions is true */
-  uint8_t can_measure;                 /* false if the measured value should be ignored */
-  uint8_t measured_from_hits;          /* true if the measured_value came from a condition's hit count */
-  uint8_t and_next;                    /* true if the previous condition was AndNext true */
-  uint8_t or_next;                     /* true if the previous condition was OrNext true */
-  uint8_t reset_next;                  /* true if the previous condition was ResetNextIf true */
-  uint8_t stop_processing;             /* true to abort the processing loop */
+  rc_typed_value_t measured_value;
+  int32_t add_hits;
+  uint8_t is_true;
+  uint8_t is_primed;
+  uint8_t is_paused;
+  uint8_t can_measure;
+  uint8_t measured_from_hits;
+  uint8_t and_next;
+  uint8_t or_next;
+  uint8_t reset_next;
+  uint8_t stop_processing;
 
-  /* result state */
-  uint8_t has_hits;                    /* true if one of more hit counts is non-zero */
-  uint8_t was_reset;                   /* true if one or more ResetIf conditions is true */
-  uint8_t was_cond_reset;              /* true if one or more ResetNextIf conditions is true */
+  uint8_t has_hits;
+  uint8_t was_reset;
+  uint8_t was_cond_reset;
 
-  /* control settings */
-  uint8_t can_short_curcuit;           /* allows logic processing to stop as soon as a false condition is encountered */
+  uint8_t can_short_curcuit;
 }
 rc_eval_state_t;
 
@@ -387,4 +378,4 @@ int rc_validate_memrefs_for_console(const rc_memrefs_t* memrefs, char result[], 
 
 RC_END_C_DECLS
 
-#endif /* RC_INTERNAL_H */
+#endif

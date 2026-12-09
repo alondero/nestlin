@@ -1,6 +1,4 @@
 @echo off
-REM Build and run Nestlin NES emulator
-REM Usage: buildAndRun.bat [path-to-rom]
 
 echo Building Nestlin...
 call gradlew.bat build --quiet

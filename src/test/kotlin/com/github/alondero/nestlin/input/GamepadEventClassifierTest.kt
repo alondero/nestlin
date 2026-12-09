@@ -4,17 +4,6 @@ import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
 
-/**
- * GH #182: the Controller Configuration screen needs to capture gamepad axis and POV events
- * when the user is in "listening" mode. The capture hook in `GamepadInput` calls into this
- * pure classifier so the matching logic is unit-testable without booting JInput.
- *
- * Two questions per poll, both fed by the same primitives:
- *  - **Axis**: did any direction of this stick component cross the deadzone on this poll?
- *    (The previous-state bits tell us which side(s) were active.)
- *  - **POV**: which (if any) compass direction did this hat just become active in?
- *    (PovDirection maps to the standard 0.25 / 0.375 / ... / 1.0 floats.)
- */
 class GamepadEventClassifierTest {
 
     @Test
@@ -27,7 +16,6 @@ class GamepadEventClassifierTest {
 
     @Test
     fun `axis fires when positive direction goes inactive to active`() {
-        // Stick pushed right while it was centered: this is the moment the UI should capture.
         val binding = GamepadEventClassifier.axisTransition(
             componentId = "x",
             value = 0.8f,
@@ -39,7 +27,6 @@ class GamepadEventClassifierTest {
 
     @Test
     fun `axis fires when negative direction goes inactive to active`() {
-        // Stick pushed up (Y-axis negative): this is the moment the UI should capture for NES UP.
         val binding = GamepadEventClassifier.axisTransition(
             componentId = "y",
             value = -0.8f,
@@ -51,7 +38,6 @@ class GamepadEventClassifierTest {
 
     @Test
     fun `axis does not fire if the same direction was already active`() {
-        // Stick held right on a subsequent poll: nothing new to capture.
         val binding = GamepadEventClassifier.axisTransition(
             componentId = "x",
             value = 0.8f,
@@ -84,7 +70,6 @@ class GamepadEventClassifierTest {
 
     @Test
     fun `pov transition fires when a new direction becomes active`() {
-        // User pushes the hat up while it was centered: capture UP.
         val binding = GamepadEventClassifier.povTransition(
             componentId = "pov",
             value = 0.25f,
@@ -95,7 +80,6 @@ class GamepadEventClassifierTest {
 
     @Test
     fun `pov transition is null when the active set is unchanged`() {
-        // User holds the hat up on a subsequent poll: nothing new to capture.
         val binding = GamepadEventClassifier.povTransition(
             componentId = "pov",
             value = 0.25f,
@@ -106,8 +90,6 @@ class GamepadEventClassifierTest {
 
     @Test
     fun `pov transition returns the new direction when it differs from the previous one`() {
-        // Held NW (0.125), user nudges further to N (0.25): a single-element set has no
-        // ordering complication, so the new direction is captured directly.
         val binding = GamepadEventClassifier.povTransition(
             componentId = "pov",
             value = 0.25f,

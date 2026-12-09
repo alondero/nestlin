@@ -7,9 +7,6 @@
 
 RC_BEGIN_C_DECLS
 
-/*****************************************************************************\
-| Console identifiers                                                         |
-\*****************************************************************************/
 
 enum {
   RC_CONSOLE_UNKNOWN = 0,
@@ -102,26 +99,23 @@ enum {
 
 RC_EXPORT const char* RC_CCONV rc_console_name(uint32_t console_id);
 
-/*****************************************************************************\
-| Memory mapping                                                              |
-\*****************************************************************************/
 
 enum {
-  RC_MEMORY_TYPE_SYSTEM_RAM,          /* normal system memory */
-  RC_MEMORY_TYPE_SAVE_RAM,            /* memory that persists between sessions */
-  RC_MEMORY_TYPE_VIDEO_RAM,           /* memory reserved for graphical processing */
-  RC_MEMORY_TYPE_READONLY,            /* memory that maps to read only data */
-  RC_MEMORY_TYPE_HARDWARE_CONTROLLER, /* memory for interacting with system components */
-  RC_MEMORY_TYPE_VIRTUAL_RAM,         /* secondary address space that maps to real memory in system RAM */
-  RC_MEMORY_TYPE_UNUSED               /* these addresses don't really exist */
+  RC_MEMORY_TYPE_SYSTEM_RAM,
+  RC_MEMORY_TYPE_SAVE_RAM,
+  RC_MEMORY_TYPE_VIDEO_RAM,
+  RC_MEMORY_TYPE_READONLY,
+  RC_MEMORY_TYPE_HARDWARE_CONTROLLER,
+  RC_MEMORY_TYPE_VIRTUAL_RAM,
+  RC_MEMORY_TYPE_UNUSED
 };
 
 typedef struct rc_memory_region_t {
-  uint32_t start_address;             /* first address of block as queried by RetroAchievements */
-  uint32_t end_address;               /* last address of block as queried by RetroAchievements */
-  uint32_t real_address;              /* real address for first address of block */
-  uint8_t type;                       /* RC_MEMORY_TYPE_ for block */
-  const char* description;            /* short description of block */
+  uint32_t start_address;
+  uint32_t end_address;
+  uint32_t real_address;
+  uint8_t type;
+  const char* description;
 }
 rc_memory_region_t;
 
@@ -135,4 +129,4 @@ RC_EXPORT const rc_memory_regions_t* RC_CCONV rc_console_memory_regions(uint32_t
 
 RC_END_C_DECLS
 
-#endif /* RC_CONSOLES_H */
+#endif

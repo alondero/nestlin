@@ -16,12 +16,6 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.HexFormat
 
-/**
- * Characterization of the list-based PPU at 4b426fa56213aeec178affb62a096904a5068056.
- * The golden columns are state, timed bus reads, timed A12 edges, per-dot status,
- * and both complete RGB frames. Regenerating them from the optimized PPU would
- * discard the independent baseline this test is intended to preserve.
- */
 class PpuSpriteScratchTest {
     @ParameterizedTest
     @CsvSource(
@@ -45,8 +39,6 @@ class PpuSpriteScratchTest {
         val pixels = MessageDigest.getInstance("SHA-256")
         repeat(2) {
             do {
-                // Change every primary-OAM byte AFTER evaluation. Selected slots must
-                // keep their old Y/tile/attributes/X until the next evaluation.
                 if (fixture.ppu.currentCycle == 65) fixture.overwriteOam()
                 if (fixture.ppu.currentCycle == 0) fixture.seedOam()
                 fixture.ppu.tick()
@@ -72,7 +64,6 @@ class PpuSpriteScratchTest {
         repeat(37 * 341 + dot) { original.ppu.tick() }
         val saved = original.save()
         val restored = Fixture(8, 8, 0, 24)
-        // Populate both halves of the reusable buffers before loading a different count.
         repeat(40 * 341 + 280) { restored.ppu.tick() }
         restored.ppu.loadState(DataInputStream(ByteArrayInputStream(saved)))
         assertArrayEquals(saved, restored.save(), "save format must round-trip byte for byte")
@@ -87,8 +78,6 @@ class PpuSpriteScratchTest {
         }
         assertArrayEquals(original.bus.digest(), restored.bus.digest(), "resumed fetch sequence")
         assertArrayEquals(original.edges.digest(), restored.edges.digest(), "resumed A12 edges")
-        // Loading does not restore the framebuffer. After two frame completions
-        // both published frames have been drawn entirely from the resumed state.
         repeat(2) {
             do {
                 original.ppu.tick()
@@ -107,7 +96,6 @@ class PpuSpriteScratchTest {
     fun `load rejects counts outside the bounded sprite buffers`(buffer: Int, count: Int) {
         val fixture = Fixture(0, 8, 0, 30)
         val saved = fixture.save()
-        // A cold PPU ends with three empty count-prefixed sprite collections.
         ByteBuffer.wrap(saved).putInt(saved.size - 12 + buffer * 4, count)
         assertThrowsWithMessage<SaveState.IncompatibleSaveStateException>("Invalid PPU sprite count") {
             fixture.ppu.loadState(DataInputStream(ByteArrayInputStream(saved)))
@@ -163,7 +151,6 @@ class PpuSpriteScratchTest {
                 val base = i * 4
                 regs.objectAttributeMemory[base] = 37
                 regs.objectAttributeMemory[base + 1] = (n * 19 + 3).toByte()
-                // Alternate both flips, priority and palettes. The rotated case wraps to 0.
                 regs.objectAttributeMemory[base + 2] = (n * 37).toByte()
                 regs.objectAttributeMemory[base + 3] = intArrayOf(0, 3, 7, 8, 8, 10, 254, 255, 20)[n].toByte()
             }

@@ -7,18 +7,15 @@ void* rc_alloc_scratch(void* pointer, int32_t* offset, uint32_t size, uint32_t a
 {
   void* data;
 
-  /* if we have a real buffer, then allocate the data there */
   if (pointer)
     return rc_alloc(pointer, offset, size, alignment, NULL, scratch_object_pointer_offset);
 
-  /* update how much space will be required in the real buffer */
   {
     const int32_t aligned_offset = (*offset + alignment - 1) & ~(alignment - 1);
     *offset += (aligned_offset - *offset);
     *offset += size;
   }
 
-  /* find a scratch buffer to hold the temporary data */
   data = rc_buffer_alloc(&scratch->buffer, size);
   if (!data) {
     *offset = RC_OUT_OF_MEMORY;
@@ -34,11 +31,9 @@ void* rc_alloc(void* pointer, int32_t* offset, uint32_t size, uint32_t alignment
   *offset = (*offset + alignment - 1) & ~(alignment - 1);
 
   if (pointer != 0) {
-    /* valid buffer, grab the next chunk */
     ptr = (void*)((uint8_t*)pointer + *offset);
   }
   else if (scratch != 0 && scratch_object_pointer_offset < sizeof(scratch->objs)) {
-    /* only allocate one instance of each object type (indentified by scratch_object_pointer_offset) */
     void** scratch_object_pointer = (void**)((uint8_t*)&scratch->objs + scratch_object_pointer_offset);
     ptr = *scratch_object_pointer;
     if (!ptr) {
@@ -47,7 +42,6 @@ void* rc_alloc(void* pointer, int32_t* offset, uint32_t size, uint32_t alignment
     }
   }
   else {
-    /* nowhere to get memory from, return NULL */
     ptr = NULL;
   }
 
@@ -137,9 +131,6 @@ void rc_preparse_alloc_memrefs(rc_memrefs_t* memrefs, rc_preparse_state_t* prepa
     }
   }
 
-  /* when preparsing, this structure will be allocated at the end. when it's allocated earlier
-   * in the buffer, it could be followed by something aligned at 8 bytes. force the offset to
-   * an 8-byte boundary */
   if (!memrefs) {
     rc_alloc(preparse->parse.buffer, &preparse->parse.offset, 0, 8, &preparse->parse.scratch, 0);
   }
@@ -303,7 +294,6 @@ void rc_reset_parse_state(rc_parse_state_t* parse, void* buffer)
 
 void rc_init_parse_state(rc_parse_state_t* parse, void* buffer)
 {
-  /* could use memset here, but rc_parse_state_t contains a 512 byte buffer that doesn't need to be initialized */
   rc_buffer_init(&parse->scratch.buffer);
   memset(&parse->scratch.objs, 0, sizeof(parse->scratch.objs));
 

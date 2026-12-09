@@ -7,12 +7,6 @@ import org.junit.jupiter.api.Test
 import java.util.prefs.AbstractPreferences
 import java.util.prefs.Preferences
 
-/**
- * Tests for [RaCredentialsStore] (issue #268). The store is backed by
- * [java.util.prefs.Preferences] which is normally the OS registry / plist /
- * XDG config dir. Tests inject an in-memory [Preferences] via a
- * minimal-subclass pattern so the suite is hermetic and side-effect free.
- */
 class RaCredentialsStoreTest {
 
     private fun memoryPrefs(): Preferences = InMemoryPreferences()
@@ -65,9 +59,6 @@ class RaCredentialsStoreTest {
 
     @Test
     fun `corrupt preferences (token missing) returns null`() {
-        // Simulate the partial-write case where only the username key made
-        // it to disk. The store treats this as "no credentials" rather than
-        // surfacing a half-state to the UI.
         val prefs = memoryPrefs()
         prefs.put("username", "Alice42")
         val store = RaCredentialsStore(prefs)
@@ -76,13 +67,9 @@ class RaCredentialsStoreTest {
 
     @Test
     fun `password is never accepted by the data class`() {
-        // The RaCredentials data class only carries username + token — there's
-        // no place for a password in the persisted shape. This is a guard
-        // test: it documents the contract that the type system enforces it.
         val store = RaCredentialsStore(memoryPrefs())
         val creds = RaCredentials(username = "alice", token = "longToken1234567890AB")
         store.save(creds)
-        // Verify nothing else was written: only the two documented keys.
         val keys = store.prefs.keys()
         assertEquals(2, keys.size)
         assertEquals(true, keys.contains("username"))
@@ -95,26 +82,11 @@ class RaCredentialsStoreTest {
             RaCredentials(username = "", token = "validToken1234567890123")
             error("should have thrown")
         } catch (e: IllegalArgumentException) {
-            // expected
         }
         try {
             RaCredentials(username = "validUser", token = "")
             error("should have thrown")
         } catch (e: IllegalArgumentException) {
-            // expected
         }
     }
 }
-
-/**
- * Minimal in-memory [Preferences] implementation for tests. The standard
- * `Preferences.userRoot()` writes to the OS registry / plist which is not
- * hermetic; this lets every test run with a fresh empty prefs tree.
- *
- * Only the methods [RaCredentialsStore] actually calls are implemented.
- * Other methods throw [UnsupportedOperationException] so any future change
- * to the store that reaches for an unimplemented method fails loud in
- * tests instead of silently touching the OS.
- */
-// InMemoryPreferences lives in its own file (see InMemoryPreferences.kt)
-// so the same instance is shared across this test suite.

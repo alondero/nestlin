@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# Builds the native RetroAchievements shared library on Linux/macOS.
-# Cross-platform sibling of tools/build-native-ra.ps1 (which targets
-# Windows + PowerShell). The Gradle :buildNative task picks the right
-# script based on the host OS.
-#
-# Usage:
-#   build-native-ra.sh -o <output-dir> -r <rcheevos-dir> -f <façade-dir>
-#
-# Exit codes:
-#   0   built successfully
-#   1   compiler or build failure
-#   2   no supported compiler found (Gradle treats this as "build skipped")
 
 set -u
 
@@ -38,7 +26,6 @@ if [ -z "$OUT_DIR" ] || [ -z "$RCH_DIR" ] || [ -z "$FACADE_DIR" ]; then
     usage
 fi
 
-# Resolve compiler
 GCC_BIN=""
 CLANG_BIN=""
 if [ "$COMPILER" = "auto" ] || [ "$COMPILER" = "gcc" ]; then
@@ -63,7 +50,6 @@ echo "[BUILD-NATIVE-RA] Output:   $OUT_DIR"
 mkdir -p "$OUT_DIR"
 mkdir -p "$OUT_DIR/obj"
 
-# rcheevos sources (relative to rcheevos/src)
 RCH_SOURCES=(
     "rapi/rc_api_common.c" "rapi/rc_api_editor.c" "rapi/rc_api_info.c"
     "rapi/rc_api_runtime.c" "rapi/rc_api_user.c"
@@ -81,7 +67,6 @@ RCH_SOURCES=(
 RCH_SRC_DIR="$RCH_DIR/src"
 RCH_INCLUDE_DIR="$RCH_DIR/include"
 
-# Detect host OS for output naming
 case "$(uname -s)" in
     Darwin*)                HOST="macos" ;;
     Linux*)                 HOST="linux" ;;
@@ -96,7 +81,6 @@ case "$HOST" in
     *) echo "Unsupported host: $HOST" >&2; exit 1 ;;
 esac
 
-# Compile each rcheevos source (caching by mtime)
 OBJ_FILES=()
 for src in "${RCH_SOURCES[@]}"; do
     obj_name="$(echo "$src" | tr '/' '_' | sed 's/\.c$/.o/')"
@@ -122,7 +106,6 @@ for src in "${RCH_SOURCES[@]}"; do
     fi
 done
 
-# Compile the façade
 FAC_OBJ="$OUT_DIR/obj/ra_facade.o"
 OBJ_FILES+=("$FAC_OBJ")
 if [ ! -f "$FAC_OBJ" ] || [ "$FAC_OBJ" -lt "$FACADE_DIR/ra_facade.c" ]; then
@@ -140,7 +123,6 @@ if [ ! -f "$FAC_OBJ" ] || [ "$FAC_OBJ" -lt "$FACADE_DIR/ra_facade.c" ]; then
     fi
 fi
 
-# Link into the shared library
 LIB_PATH="$OUT_DIR/$LIB_NAME"
 echo "[BUILD-NATIVE-RA] link: $LIB_PATH"
 "$CC" -shared $LINK_EXT -o "$LIB_PATH" "${OBJ_FILES[@]}" $LINK_LIBS
@@ -153,27 +135,17 @@ fi
 LIB_SIZE=$(stat -c %s "$LIB_PATH" 2>/dev/null || stat -f %z "$LIB_PATH" 2>/dev/null || echo "?")
 echo "[BUILD-NATIVE-RA] Built: $LIB_PATH ($LIB_SIZE bytes)"
 
-# Emit a per-platform manifest fragment (issue #273 AC: runtime validates
-# checksum + pinned rcheevos version). The Gradle :buildNative task picks
-# up this file alongside the .so / .dylib and merges the per-platform
-# fragments into a single MANIFEST.json that ships in the runnable JAR.
 case "$HOST" in
     macos)   PLATFORM_ID="macos-universal";   RESOURCE_DIR="macos" ;;
     linux)   PLATFORM_ID="linux-x86_64";       RESOURCE_DIR="linux" ;;
     windows) PLATFORM_ID="windows-x86_64";     RESOURCE_DIR="windows" ;;
     *)       echo "Unsupported host: $HOST" >&2; exit 1 ;;
 esac
-# SHA-256: macOS ships `shasum -a 256`, not GNU `sha256sum`. Try GNU
-# first, fall back to the BSD/macOS utility. On any platform without
-# either, log an empty hash and let the runtime's CHECKSUM_MISMATCH
-# failure surface the problem — never silently produce an empty digest.
 if command -v sha256sum >/dev/null 2>&1; then
     SHA256=$(sha256sum "$LIB_PATH" 2>/dev/null | awk '{print $1}')
 elif command -v shasum >/dev/null 2>&1; then
-    # shasum -a 256 prints "<hash>  <file>" — same shape as sha256sum.
     SHA256=$(shasum -a 256 "$LIB_PATH" 2>/dev/null | awk '{print $1}')
 elif command -v openssl >/dev/null 2>&1; then
-    # openssl dgst -sha256 -hex prints "SHA256(stdin)= <hash>".
     SHA256=$(openssl dgst -sha256 -hex "$LIB_PATH" 2>/dev/null | \
         awk '{print $NF}')
 else

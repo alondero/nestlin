@@ -11,11 +11,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import javax.imageio.ImageIO
 
-/**
- * Visual diagnostic: capture a screenshot of the Bandai FCG games at frame N
- * so we can eyeball whether the boot is progressing. Output to
- * `build/reports/bandai-fcg-screenshots/<rom>-frameN.png`.
- */
 class Mapper16ScreenshotTest {
 
     @Test

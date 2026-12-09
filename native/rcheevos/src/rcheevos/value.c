@@ -1,9 +1,9 @@
 #include "rc_internal.h"
 
-#include <string.h> /* memset */
-#include <ctype.h> /* isdigit */
-#include <float.h> /* FLT_EPSILON */
-#include <math.h> /* fmod */
+#include <string.h>
+#include <ctype.h>
+#include <float.h>
+#include <math.h>
 
 int rc_is_valid_variable_character(char ch, int is_first) {
   if (is_first) {
@@ -24,21 +24,19 @@ static void rc_parse_cond_value(rc_value_t* self, const char** memaddr, rc_parse
 
   do
   {
-    parse->measured_target = 0; /* passing is_value=1 should prevent any conflicts, but clear it out anyway */
+    parse->measured_target = 0;
     *next_clause = rc_parse_condset(memaddr, parse);
     if (parse->offset < 0) {
       return;
     }
 
     if (**memaddr == 'S' || **memaddr == 's') {
-      /* alt groups not supported */
       parse->offset = RC_INVALID_VALUE_FLAG;
     }
     else if (parse->measured_target == 0) {
       parse->offset = RC_MISSING_VALUE_MEASURED;
     }
     else if (**memaddr == '$') {
-      /* maximum of */
       ++(*memaddr);
       next_clause = &(*next_clause)->next;
       continue;
@@ -63,42 +61,38 @@ static void rc_parse_legacy_value(rc_value_t* self, const char** memaddr, rc_par
   char* ptr;
   int done;
 
-  /* convert legacy format into condset */
   next_clause = &self->conditions;
   do {
-    /* count the number of joiners and add one to determine the number of clauses.  */
-    buffer[0] = 'A'; /* reset to AddSource */
+    buffer[0] = 'A';
     done = 0;
     num_measured_conditions = 1;
     buffer_ptr = *memaddr;
     do {
       switch (*buffer_ptr++) {
-        case '_': /* add next */
+        case '_':
           ++num_measured_conditions;
-          buffer[0] = 'A'; /* reset to AddSource */
+          buffer[0] = 'A';
           break;
 
-        case '*': /* multiply */
+        case '*':
           if (*buffer_ptr == '-') {
-            /* multiplication by a negative number will convert to SubSource */
             ++buffer_ptr;
             buffer[0] = 'B';
           }
           break;
 
-        case '\0': /* end of string */
-        case '$': /* maximum of */
-        case ':': /* end of leaderboard clause */
-        case ')': /* end of rich presence macro */
+        case '\0':
+        case '$':
+        case ':':
+        case ')':
           done = 1;
           break;
 
-        default: /* assume everything else is valid - bad stuff will be filtered out later */
+        default:
           break;
       }
     } while (!done);
 
-    /* if last condition is not AddSource, we'll need to add a dummy condition for the Measured */
     if (buffer[0] != 'A')
       ++num_measured_conditions;
 
@@ -115,28 +109,24 @@ static void rc_parse_legacy_value(rc_value_t* self, const char** memaddr, rc_par
     next = &condset->conditions;
 
     for (;; ++(*memaddr)) {
-      buffer[0] = 'A'; /* reset to AddSource */
+      buffer[0] = 'A';
       ptr = &buffer[2];
 
-      /* extract the next clause */
       for (;; ++(*memaddr)) {
         if (ptr == &buffer[sizeof(buffer)]) {
-          /* ran out of local buffer space for converting the condition */
           parse->offset = RC_INVALID_VALUE;
           return;
         }
 
         switch (**memaddr) {
-          case '_': /* add next */
+          case '_':
             *ptr = '\0';
             break;
 
-          case '$': /* maximum of */
-          case '\0': /* end of string */
-          case ':': /* end of leaderboard clause */
-          case ')': /* end of rich presence macro */
-            /* the last condition needs to be Measured - AddSource can be changed here,
-             * SubSource will be handled later */
+          case '$':
+          case '\0':
+          case ':':
+          case ')':
             if (buffer[0] == 'A')
               buffer[0] = 'M';
 
@@ -148,15 +138,14 @@ static void rc_parse_legacy_value(rc_value_t* self, const char** memaddr, rc_par
 
             buffer_ptr = *memaddr + 1;
             if (*buffer_ptr == '-') {
-              buffer[0] = 'B'; /* change to SubSource */
-              ++(*memaddr); /* don't copy sign */
-              ++buffer_ptr; /* ignore sign when doing floating point check */
+              buffer[0] = 'B';
+              ++(*memaddr);
+              ++buffer_ptr;
             }
             else if (*buffer_ptr == '+') {
-              ++buffer_ptr; /* ignore sign when doing floating point check  */
+              ++buffer_ptr;
             }
 
-            /* if it looks like a floating point number, add the 'f' prefix */
             while (isdigit((unsigned char)*buffer_ptr))
               ++buffer_ptr;
             if (*buffer_ptr == '.')
@@ -171,7 +160,6 @@ static void rc_parse_legacy_value(rc_value_t* self, const char** memaddr, rc_par
         break;
       }
 
-      /* process the clause */
       if (!parse->buffer)
         cond = &local_cond;
 
@@ -181,15 +169,11 @@ static void rc_parse_legacy_value(rc_value_t* self, const char** memaddr, rc_par
         return;
 
       if (*buffer_ptr) {
-        /* whatever we copied as a single condition was not fully consumed */
         parse->offset = RC_INVALID_VALUE;
         return;
       }
 
       if (cond->type == RC_CONDITION_MEASURED && !rc_operator_is_modifying(cond->oper)) {
-        /* ignore non-modifying operator on measured clause. if it were parsed as an AddSource
-         * or SubSource, that would have already happened in rc_parse_condition_internal, and
-         * legacy formatted values are essentially a series of AddSources. */
         cond->oper = RC_OPERATOR_NONE;
       }
 
@@ -198,15 +182,13 @@ static void rc_parse_legacy_value(rc_value_t* self, const char** memaddr, rc_par
       *next = cond;
       next = &cond->next;
 
-      if (**memaddr != '_') /* add next */
+      if (**memaddr != '_')
         break;
 
       ++cond;
     }
 
-    /* -- end of clause -- */
 
-    /* clause must end in a Measured. if it doesn't, append one */
     if (cond->type != RC_CONDITION_MEASURED) {
       if (!parse->buffer)
         cond = &local_cond;
@@ -222,17 +204,14 @@ static void rc_parse_legacy_value(rc_value_t* self, const char** memaddr, rc_par
 
     *next = NULL;
 
-    /* finalize clause */
     *next_clause = condset;
     next_clause = &condset->next;
 
     if (**memaddr != '$') {
-      /* end of valid string */
       *next_clause = NULL;
       break;
     }
 
-    /* max of ($), start a new clause */
     ++(*memaddr);
   } while (1);
 }
@@ -242,7 +221,6 @@ void rc_parse_value_internal(rc_value_t* self, const char** memaddr, rc_parse_st
   const rc_condition_t* condition;
   parse->is_value = 1;
 
-  /* if it starts with a condition flag (M: A: B: C:), parse the conditions */
   if ((*memaddr)[1] == ':')
     rc_parse_cond_value(self, memaddr, parse);
   else
@@ -340,22 +318,15 @@ int rc_evaluate_value_typed(rc_value_t* self, rc_typed_value_t* value, rc_peek_t
       continue;
 
     if (eval_state.was_reset) {
-      /* if any ResetIf condition was true, reset the hit counts
-       * NOTE: ResetIf only affects the current condset when used in values!
-       */
       rc_reset_condset(condset);
     }
 
     if (eval_state.measured_value.type != RC_VALUE_TYPE_NONE) {
       if (!valid) {
-        /* capture the first valid measurement, which may be negative */
         memcpy(value, &eval_state.measured_value, sizeof(*value));
         valid = 1;
       }
       else {
-        /* multiple condsets are currently only used for the MAX_OF operation.
-         * only keep the condset's value if it's higher than the current highest value.
-         */
         if (rc_typed_value_compare(&eval_state.measured_value, value, RC_OPERATOR_GT))
           memcpy(value, &eval_state.measured_value, sizeof(*value));
       }
@@ -372,12 +343,10 @@ int32_t rc_evaluate_value(rc_value_t* self, rc_peek_t peek, void* ud, void* unus
   (void)unused_L;
 
   if (valid) {
-    /* if not paused, store the value so that it's available when paused. */
     rc_typed_value_convert(&result, RC_VALUE_TYPE_UNSIGNED);
     rc_update_memref_value(&self->value, result.value.u32);
   }
   else {
-    /* when paused, the Measured value will not be captured, use the last captured value. */
     result.value.u32 = self->value.value;
     result.type = RC_VALUE_TYPE_UNSIGNED;
   }
@@ -428,24 +397,19 @@ rc_value_t* rc_alloc_variable(const char* memaddr, size_t memaddr_len, rc_parse_
     value_ptr = &value->next;
   }
 
-  /* capture name before calling parse as parse will update memaddr pointer */
   name = rc_alloc_str(parse, memaddr, memaddr_len);
   if (!name)
     return NULL;
 
-  /* no match found, create a new entry */
   value = RC_ALLOC_SCRATCH(rc_value_t, parse);
   memset(value, 0, sizeof(*value));
   value->value.size = RC_MEMSIZE_VARIABLE;
   value->next = NULL;
 
-  /* the helper variable likely has a Measured condition. capture the current measured_target so we can restore it
-   * after generating the variable so the variable's Measured target doesn't conflict with the rest of the trigger. */
   measured_target = parse->measured_target;
   rc_parse_value_internal(value, &memaddr, parse);
   parse->measured_target = measured_target;
 
-  /* store name after calling parse as parse will set name to (unnamed) */
   value->name = name;
 
   *value_ptr = value;
@@ -468,7 +432,6 @@ void rc_update_values(rc_value_t* values, rc_peek_t peek, void* ud) {
   rc_value_t* value = values;
   for (; value; value = value->next) {
     if (rc_evaluate_value_typed(value, &result, peek, ud)) {
-      /* store the raw bytes and type to be restored by rc_typed_value_from_memref_value  */
       rc_update_memref_value(&value->value, result.value.u32);
       value->value.type = result.type;
     }
@@ -483,7 +446,6 @@ void rc_reset_values(rc_value_t* values) {
 }
 
 void rc_typed_value_from_memref_value(rc_typed_value_t* value, const rc_memref_value_t* memref) {
-  /* raw value is always u32, type can mark it as something else */
   value->value.u32 = memref->value;
   value->type = memref->type;
 }
@@ -556,7 +518,6 @@ void rc_typed_value_negate(rc_typed_value_t* value) {
   {
     case RC_VALUE_TYPE_UNSIGNED:
       rc_typed_value_convert(value, RC_VALUE_TYPE_SIGNED);
-      /* fallthrough */ /* to RC_VALUE_TYPE_SIGNED */
 
     case RC_VALUE_TYPE_SIGNED:
       value->value.i32 = -(value->value.i32);
@@ -613,12 +574,6 @@ void rc_typed_value_multiply(rc_typed_value_t* value, const rc_typed_value_t* am
       switch (amount->type)
       {
         case RC_VALUE_TYPE_UNSIGNED:
-          /* the c standard for unsigned multiplication is well defined as non-overflowing truncation
-           * to the type's size. this allows negative multiplication through twos-complements. i.e.
-           *   1 * -1 (0xFFFFFFFF) = 0xFFFFFFFF = -1
-           *   3 * -2 (0xFFFFFFFE) = 0x2FFFFFFFA & 0xFFFFFFFF = 0xFFFFFFFA = -6
-           *  10 * -5 (0xFFFFFFFB) = 0x9FFFFFFCE & 0xFFFFFFFF = 0xFFFFFFCE = -50
-           */
           value->value.u32 *= amount->value.u32;
           break;
 
@@ -681,16 +636,16 @@ void rc_typed_value_divide(rc_typed_value_t* value, const rc_typed_value_t* amou
   switch (amount->type)
   {
     case RC_VALUE_TYPE_UNSIGNED:
-      if (amount->value.u32 == 0) { /* divide by zero */
+      if (amount->value.u32 == 0) {
         value->type = RC_VALUE_TYPE_NONE;
         return;
       }
 
       switch (value->type) {
-        case RC_VALUE_TYPE_UNSIGNED: /* integer math */
+        case RC_VALUE_TYPE_UNSIGNED:
           value->value.u32 /= amount->value.u32;
           return;
-        case RC_VALUE_TYPE_SIGNED: /* integer math */
+        case RC_VALUE_TYPE_SIGNED:
           value->value.i32 /= (int)amount->value.u32;
           return;
         case RC_VALUE_TYPE_FLOAT:
@@ -703,16 +658,16 @@ void rc_typed_value_divide(rc_typed_value_t* value, const rc_typed_value_t* amou
       break;
 
     case RC_VALUE_TYPE_SIGNED:
-      if (amount->value.i32 == 0) { /* divide by zero */
+      if (amount->value.i32 == 0) {
         value->type = RC_VALUE_TYPE_NONE;
         return;
       }
 
       switch (value->type) {
-        case RC_VALUE_TYPE_SIGNED: /* integer math */
+        case RC_VALUE_TYPE_SIGNED:
           value->value.i32 /= amount->value.i32;
           return;
-        case RC_VALUE_TYPE_UNSIGNED: /* integer math */
+        case RC_VALUE_TYPE_UNSIGNED:
           value->value.u32 /= (unsigned)amount->value.i32;
           return;
         case RC_VALUE_TYPE_FLOAT:
@@ -732,7 +687,7 @@ void rc_typed_value_divide(rc_typed_value_t* value, const rc_typed_value_t* amou
       return;
   }
 
-  if (amount->value.f32 == 0.0) { /* divide by zero */
+  if (amount->value.f32 == 0.0) {
     value->type = RC_VALUE_TYPE_NONE;
     return;
   }
@@ -747,16 +702,16 @@ void rc_typed_value_modulus(rc_typed_value_t* value, const rc_typed_value_t* amo
   switch (amount->type)
   {
     case RC_VALUE_TYPE_UNSIGNED:
-      if (amount->value.u32 == 0) { /* divide by zero */
+      if (amount->value.u32 == 0) {
         value->type = RC_VALUE_TYPE_NONE;
         return;
       }
 
       switch (value->type) {
-        case RC_VALUE_TYPE_UNSIGNED: /* integer math */
+        case RC_VALUE_TYPE_UNSIGNED:
           value->value.u32 %= amount->value.u32;
           return;
-        case RC_VALUE_TYPE_SIGNED: /* integer math */
+        case RC_VALUE_TYPE_SIGNED:
           value->value.i32 %= (int)amount->value.u32;
           return;
         case RC_VALUE_TYPE_FLOAT:
@@ -769,16 +724,16 @@ void rc_typed_value_modulus(rc_typed_value_t* value, const rc_typed_value_t* amo
       break;
 
     case RC_VALUE_TYPE_SIGNED:
-      if (amount->value.i32 == 0) { /* divide by zero */
+      if (amount->value.i32 == 0) {
         value->type = RC_VALUE_TYPE_NONE;
         return;
       }
 
       switch (value->type) {
-        case RC_VALUE_TYPE_SIGNED: /* integer math */
+        case RC_VALUE_TYPE_SIGNED:
           value->value.i32 %= amount->value.i32;
           return;
-        case RC_VALUE_TYPE_UNSIGNED: /* integer math */
+        case RC_VALUE_TYPE_UNSIGNED:
           value->value.u32 %= (unsigned)amount->value.i32;
           return;
         case RC_VALUE_TYPE_FLOAT:
@@ -798,7 +753,7 @@ void rc_typed_value_modulus(rc_typed_value_t* value, const rc_typed_value_t* amo
       return;
   }
 
-  if (amount->value.f32 == 0.0) { /* divide by zero */
+  if (amount->value.f32 == 0.0) {
     value->type = RC_VALUE_TYPE_NONE;
     return;
   }
@@ -847,11 +802,8 @@ void rc_typed_value_combine(rc_typed_value_t* value, rc_typed_value_t* amount, u
 
 static int rc_typed_value_compare_floats(float f1, float f2, char oper) {
   if (f1 == f2) {
-    /* exactly equal */
   }
   else {
-    /* attempt to match 7 significant digits (24-bit mantissa supports just over 7 significant decimal digits) */
-    /* https://stackoverflow.com/questions/17333/what-is-the-most-effective-way-for-float-and-double-comparison */
     const float abs1 = (f1 < 0) ? -f1 : f1;
     const float abs2 = (f2 < 0) ? -f2 : f2;
     const float threshold = ((abs1 < abs2) ? abs1 : abs2) * FLT_EPSILON;
@@ -859,10 +811,8 @@ static int rc_typed_value_compare_floats(float f1, float f2, char oper) {
     const float abs_diff = (diff < 0) ? -diff : diff;
 
     if (abs_diff <= threshold) {
-      /* approximately equal */
     }
     else if (diff > threshold) {
-      /* greater */
       switch (oper) {
         case RC_OPERATOR_NE:
         case RC_OPERATOR_GT:
@@ -874,7 +824,6 @@ static int rc_typed_value_compare_floats(float f1, float f2, char oper) {
       }
     }
     else {
-      /* lesser */
       switch (oper) {
         case RC_OPERATOR_NE:
         case RC_OPERATOR_LT:
@@ -887,7 +836,6 @@ static int rc_typed_value_compare_floats(float f1, float f2, char oper) {
     }
   }
 
-  /* exactly or approximately equal */
   switch (oper) {
     case RC_OPERATOR_EQ:
     case RC_OPERATOR_GE:
@@ -902,7 +850,6 @@ static int rc_typed_value_compare_floats(float f1, float f2, char oper) {
 int rc_typed_value_compare(const rc_typed_value_t* value1, const rc_typed_value_t* value2, char oper) {
   rc_typed_value_t converted_value;
   if (value2->type != value1->type) {
-    /* if either side is a float, convert both sides to float. otherwise, assume the signed-ness of the left side. */
     if (value2->type == RC_VALUE_TYPE_FLOAT)
       value1 = rc_typed_value_convert_into(&converted_value, value1, value2->type);
     else

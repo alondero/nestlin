@@ -4,37 +4,14 @@ import com.github.alondero.nestlin.Controller as NesController
 import net.java.games.input.Component
 import net.java.games.input.Controller
 
-/**
- * One JInput gamepad's wiring into a single NES controller port (issue: 2-player support).
- *
- * [GamepadPortBinding] is a per-port adapter that polls a single physical [Controller]
- * (the JInput `Controller`, not the NES one) and routes its button / axis / POV
- * events to a target [NesController] (the NES controller port). Multiple instances
- * live inside [MultiGamepadInput], one per [Player] slot — auto-assigned in
- * enumeration order (first connected GAMEPAD/STICK → P1, second → P2).
- *
- * The previous-state maps ([previousButtonStates], [previousAxisStates],
- * [previousPovStates]) are per-port so that pressing button 0 on the P1 gamepad
- * does not collide with pressing button 0 on the P2 gamepad — every poll sees
- * only its own gamepad's prior state.
- *
- * The pure classifier ([GamepadEventClassifier]) does not change; this class
- * delegates axis/POV classification to it.
- */
 internal class GamepadPortBinding(
     val player: Player,
     val nesController: NesController,
     private var config: GamepadConfig,
 ) {
-    /** The JInput controller currently bound to this port. Null when nothing is plugged in. */
     var jinputController: Controller? = null
         private set
 
-    /**
-     * When non-null, the next gamepad input that goes *active* is reported here as a
-     * [GamepadBinding] instead of being routed to the NES pad. The Controller
-     * Configuration screen sets this to capture a binding for [player].
-     */
     var captureListener: ((GamepadBinding) -> Unit)? = null
 
     private val previousButtonStates = mutableMapOf<String, Boolean>()
@@ -53,8 +30,6 @@ internal class GamepadPortBinding(
         previousButtonStates.clear()
         previousAxisStates.clear()
         previousPovStates.clear()
-        // Release all buttons on the NES side so a disconnect doesn't leave a
-        // stuck-button state.
         NesController.Button.entries.forEach { nesController.setButton(it, false) }
     }
 
@@ -62,10 +37,6 @@ internal class GamepadPortBinding(
         config = newConfig
     }
 
-    /**
-     * Poll this port's gamepad. Returns true if the gamepad is still connected;
-     * false if it was disconnected this frame (the caller should drop the binding).
-     */
     fun poll(): Boolean {
         val gamepad = jinputController ?: return true
         try {
@@ -84,7 +55,6 @@ internal class GamepadPortBinding(
                 }
             }
         } catch (e: Exception) {
-            // Ignore polling errors
         }
         return true
     }
@@ -97,8 +67,6 @@ internal class GamepadPortBinding(
         if (pressed != wasPressed) {
             previousButtonStates[componentId] = pressed
 
-            // Capture mode: report the first button to go down as a raw index,
-            // do NOT route to the game pad.
             val listener = captureListener
             if (listener != null) {
                 if (pressed) componentToIndex(componentId)?.let { listener(GamepadBinding.ButtonIndex(it)) }
@@ -123,7 +91,6 @@ internal class GamepadPortBinding(
         val previous = previousAxisStates[componentId]
         val current = GamepadEventClassifier.axisDirection(value, deadzone)
 
-        // Capture mode
         if (captureListener != null) {
             val transition = GamepadEventClassifier.axisTransition(
                 componentId, value, deadzone,

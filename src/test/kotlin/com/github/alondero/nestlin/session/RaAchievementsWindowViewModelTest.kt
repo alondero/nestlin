@@ -7,29 +7,6 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * Pins the [RaAchievementListSnapshot] data model + [RaAchievementBucket]
- * grouping contract (issue #272 AC #4).
- *
- * The view model is a pure value type; the tests below prove:
- *
- *  - Every bucket code in `RC_CLIENT_ACHIEVEMENT_BUCKET_*` maps to the
- *    matching [RaAchievementBucket] enum value; unknown codes round-trip
- *    to [RaAchievementBucket.UNKNOWN] rather than throwing.
- *  - Snapshots preserve structural equality so two snapshots with the
- *    same fields compare equal under the view-model layer.
- *  - Measured-progress values are captured verbatim — no rounding, no
- *    formatting, no truncation.
- *  - Recognized view-models carry the snapshot intact and unchanged.
- *  - Loading view-models carry the previous snapshot so the window can
- *    keep rendering the old list while a refresh is in flight (issue
- *    #272 AC: "The list must remain responsive ... without stalling
- *    emulation").
- *
- * No JavaFX nodes are referenced; every assertion is on the immutable
- * value, matching the issue's AC: "without asserting private JavaFX
- * nodes".
- */
 class RaAchievementsWindowViewModelTest {
 
     private fun achievement(
@@ -76,14 +53,9 @@ class RaAchievementsWindowViewModelTest {
         generation = generation,
     )
 
-    // ----------------------------------------------------------------
-    // Bucket code mapping
-    // ----------------------------------------------------------------
 
     @Test
     fun `every rcheevos bucket code maps to the matching enum value`() {
-        // The numeric codes here MUST match
-        // RC_CLIENT_ACHIEVEMENT_BUCKET_* in rcheevos's rc_client.h.
         assertSame(RaAchievementBucket.LOCKED, RaAchievementBucket.fromCode(1))
         assertSame(RaAchievementBucket.UNLOCKED, RaAchievementBucket.fromCode(2))
         assertSame(RaAchievementBucket.UNSUPPORTED, RaAchievementBucket.fromCode(3))
@@ -96,17 +68,11 @@ class RaAchievementsWindowViewModelTest {
 
     @Test
     fun `unknown bucket codes round-trip to UNKNOWN`() {
-        // Forward-compatibility: a future rcheevos version that adds
-        // a new bucket shouldn't break Nestlin; the unknown bucket
-        // shows up as UNKNOWN in the UI until the enum is updated.
         assertSame(RaAchievementBucket.UNKNOWN, RaAchievementBucket.fromCode(0))
         assertSame(RaAchievementBucket.UNKNOWN, RaAchievementBucket.fromCode(99))
         assertSame(RaAchievementBucket.UNKNOWN, RaAchievementBucket.fromCode(-1))
     }
 
-    // ----------------------------------------------------------------
-    // Snapshot equality
-    // ----------------------------------------------------------------
 
     @Test
     fun `snapshots with identical fields are structurally equal`() {
@@ -123,9 +89,6 @@ class RaAchievementsWindowViewModelTest {
         assertTrue(base != diff)
     }
 
-    // ----------------------------------------------------------------
-    // Measured progress
-    // ----------------------------------------------------------------
 
     @Test
     fun `measured progress string is captured verbatim`() {
@@ -145,9 +108,6 @@ class RaAchievementsWindowViewModelTest {
         assertEquals(0f, a.measuredPercent)
     }
 
-    // ----------------------------------------------------------------
-    // Recognized view-model
-    // ----------------------------------------------------------------
 
     @Test
     fun `Recognized view-model carries the snapshot unchanged`() {
@@ -159,16 +119,9 @@ class RaAchievementsWindowViewModelTest {
         assertEquals(3, vm.snapshot.unlockedCoreAchievements)
     }
 
-    // ----------------------------------------------------------------
-    // Flattened list / grouping shape (the cell factory consumes this)
-    // ----------------------------------------------------------------
 
     @Test
     fun `snapshot preserves the bucket grouping order returned by the runtime`() {
-        // The runtime returns buckets in its own order — the snapshot
-        // must preserve that ordering verbatim. The UI's `flatten` step
-        // iterates snapshot.buckets in index order; a test that
-        // re-orders would lose the runtime's section preference.
         val buckets = listOf(
             bucket(RaAchievementBucket.RECENTLY_UNLOCKED, achievements = listOf(achievement(1, RaAchievementBucket.RECENTLY_UNLOCKED))),
             bucket(RaAchievementBucket.ACTIVE_CHALLENGE, achievements = listOf(achievement(2, RaAchievementBucket.ACTIVE_CHALLENGE))),
@@ -230,15 +183,9 @@ class RaAchievementsWindowViewModelTest {
         for (vm in vms) assertEquals(g, vm.generation)
     }
 
-    // ----------------------------------------------------------------
-    // Initial state
-    // ----------------------------------------------------------------
 
     @Test
     fun `INITIAL view-model is Unavailable with generation zero`() {
-        // Tests that bind the controller at construction time expect
-        // an explicit initial state. Anything else would let the UI
-        // start with a null view-model and crash on first render.
         val initial = RaAchievementsWindowViewModel.INITIAL
         assertTrue(initial is RaAchievementsWindowViewModel.Unavailable)
         assertEquals(0L, initial.generation)

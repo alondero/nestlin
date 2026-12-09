@@ -9,7 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* --- Fetch Achievement Info --- */
 
 int rc_api_init_fetch_achievement_info_request(rc_api_request_t* request, const rc_api_fetch_achievement_info_request_t* api_params) {
   return rc_api_init_fetch_achievement_info_request_hosted(request, api_params, &g_host);
@@ -32,7 +31,7 @@ int rc_api_init_fetch_achievement_info_request_hosted(rc_api_request_t* request,
     if (api_params->friends_only)
       rc_url_builder_append_unum_param(&builder, "f", 1);
     if (api_params->first_entry > 1)
-      rc_url_builder_append_unum_param(&builder, "o", api_params->first_entry - 1); /* number of entries to skip */
+      rc_url_builder_append_unum_param(&builder, "o", api_params->first_entry - 1);
     rc_url_builder_append_unum_param(&builder, "c", api_params->count);
 
     request->post_data = rc_url_builder_finalize(&builder);
@@ -63,18 +62,13 @@ int rc_api_process_fetch_achievement_info_server_response(rc_api_fetch_achieveme
     RC_JSON_NEW_FIELD("Error"),
     RC_JSON_NEW_FIELD("AchievementID"),
     RC_JSON_NEW_FIELD("Response")
-    /* unused fields
-    RC_JSON_NEW_FIELD("Offset"),
-    RC_JSON_NEW_FIELD("Count"),
-    RC_JSON_NEW_FIELD("FriendsOnly")
-     * unused fields */
   };
 
   rc_json_field_t response_fields[] = {
     RC_JSON_NEW_FIELD("NumEarned"),
     RC_JSON_NEW_FIELD("TotalPlayers"),
     RC_JSON_NEW_FIELD("GameID"),
-    RC_JSON_NEW_FIELD("RecentWinner") /* array */
+    RC_JSON_NEW_FIELD("RecentWinner")
   };
 
   rc_json_field_t entry_fields[] = {
@@ -137,7 +131,6 @@ void rc_api_destroy_fetch_achievement_info_response(rc_api_fetch_achievement_inf
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Fetch Leaderboard Info --- */
 
 int rc_api_init_fetch_leaderboard_info_request(rc_api_request_t* request, const rc_api_fetch_leaderboard_info_request_t* api_params) {
   return rc_api_init_fetch_leaderboard_info_request_hosted(request, api_params, &g_host);
@@ -160,7 +153,7 @@ int rc_api_init_fetch_leaderboard_info_request_hosted(rc_api_request_t* request,
   if (api_params->username)
     rc_url_builder_append_str_param(&builder, "u", api_params->username);
   else if (api_params->first_entry > 1)
-    rc_url_builder_append_unum_param(&builder, "o", api_params->first_entry - 1); /* number of entries to skip */
+    rc_url_builder_append_unum_param(&builder, "o", api_params->first_entry - 1);
 
   rc_url_builder_append_unum_param(&builder, "c", api_params->count);
   request->post_data = rc_url_builder_finalize(&builder);
@@ -204,7 +197,7 @@ int rc_api_process_fetch_leaderboard_info_server_response(rc_api_fetch_leaderboa
     RC_JSON_NEW_FIELD("LBAuthor"),
     RC_JSON_NEW_FIELD("LBCreated"),
     RC_JSON_NEW_FIELD("LBUpdated"),
-    RC_JSON_NEW_FIELD("Entries"), /* array */
+    RC_JSON_NEW_FIELD("Entries"),
     RC_JSON_NEW_FIELD("TotalEntries")
   };
 
@@ -304,7 +297,6 @@ void rc_api_destroy_fetch_leaderboard_info_response(rc_api_fetch_leaderboard_inf
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Fetch Games List --- */
 
 int rc_api_init_fetch_games_list_request(rc_api_request_t* request, const rc_api_fetch_games_list_request_t* api_params) {
   return rc_api_init_fetch_games_list_request_hosted(request, api_params, &g_host);
@@ -360,8 +352,8 @@ int rc_api_process_fetch_games_list_server_response(rc_api_fetch_games_list_resp
     RC_JSON_NEW_FIELD("NumAchievements"),
     RC_JSON_NEW_FIELD("NumLeaderboards"),
     RC_JSON_NEW_FIELD("Points"),
-    RC_JSON_NEW_FIELD("SupportedHashes"), /* array */
-    RC_JSON_NEW_FIELD("UnsupportedHashes"), /* array */
+    RC_JSON_NEW_FIELD("SupportedHashes"),
+    RC_JSON_NEW_FIELD("UnsupportedHashes"),
   };
 
   memset(response, 0, sizeof(*response));
@@ -375,7 +367,6 @@ int rc_api_process_fetch_games_list_server_response(rc_api_fetch_games_list_resp
     return RC_MISSING_VALUE;
 
   if (response->num_entries) {
-    /* 8=image_name, 32=title, 64=image_url, 32=one hash */
     rc_buffer_reserve(&response->response.buffer, response->num_entries * (8 + 32 + 64 + 32 + sizeof(rc_api_game_list_entry_t)));
 
     response->entries = (rc_api_game_list_entry_t*)rc_buffer_alloc(&response->response.buffer, response->num_entries * sizeof(rc_api_game_list_entry_t));
@@ -399,7 +390,6 @@ int rc_api_process_fetch_games_list_server_response(rc_api_fetch_games_list_resp
       if (!rc_json_get_required_unum(&entry->points, &response->response, &game_fields[6], "Points"))
         return RC_MISSING_VALUE;
 
-      /* ImageIcon will be '/Images/0123456.png' - only return the '0123456' */
       rc_json_extract_filename(&game_fields[2]);
       if (!rc_json_get_required_string(&entry->image_name, &response->response, &game_fields[2], "ImageIcon"))
         return RC_MISSING_VALUE;
@@ -424,7 +414,6 @@ void rc_api_destroy_fetch_games_list_response(rc_api_fetch_games_list_response_t
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Fetch Game Titles --- */
 
 int rc_api_init_fetch_game_titles_request(rc_api_request_t* request, const rc_api_fetch_game_titles_request_t* api_params) {
   return rc_api_init_fetch_game_titles_request_hosted(request, api_params, &g_host);
@@ -503,7 +492,6 @@ int rc_api_process_fetch_game_titles_server_response(rc_api_fetch_game_titles_re
       if (!rc_json_get_required_string(&entry->title, &response->response, &entry_fields[1], "Title"))
         return RC_MISSING_VALUE;
 
-      /* ImageIcon will be '/Images/0123456.png' - only return the '0123456' */
       rc_json_extract_filename(&entry_fields[2]);
       if (!rc_json_get_required_string(&entry->image_name, &response->response, &entry_fields[2], "ImageIcon"))
         return RC_MISSING_VALUE;
@@ -523,7 +511,6 @@ void rc_api_destroy_fetch_game_titles_response(rc_api_fetch_game_titles_response
   rc_buffer_destroy(&response->response.buffer);
 }
 
-/* --- Fetch Game Hashes --- */
 
 int rc_api_init_fetch_hash_library_request(rc_api_request_t* request,
                                            const rc_api_fetch_hash_library_request_t* api_params)
@@ -538,7 +525,6 @@ int rc_api_init_fetch_hash_library_request_hosted(rc_api_request_t* request,
   rc_api_url_builder_t builder;
   rc_api_url_build_dorequest_url(request, host);
 
-  /* note: unauthenticated request */
   rc_url_builder_init(&builder, &request->buffer, 48);
   rc_url_builder_append_str_param(&builder, "r", "hashlibrary");
   if (api_params->console_id != 0)
@@ -573,7 +559,6 @@ int rc_api_process_fetch_hash_library_server_response(rc_api_fetch_hash_library_
     return result;
 
   if (!fields[2].value_start) {
-    /* call rc_json_get_required_object to generate the error message */
     rc_json_get_required_object(NULL, 0, &response->response, &fields[2], "MD5List");
     return RC_MISSING_VALUE;
   }

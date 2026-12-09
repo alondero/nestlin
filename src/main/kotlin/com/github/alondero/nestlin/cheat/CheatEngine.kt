@@ -2,14 +2,9 @@ package com.github.alondero.nestlin.cheat
 
 import java.util.Collections
 
-/**
- * Session configuration, separate from emulated storage and save states.
- * Mutate only while emulation is stopped. Reads perform no allocations or writes.
- */
 internal class CheatEngine {
     private class Configuration(val cheats: List<Cheat>, val byAddress: Array<List<CheatCode>?>?)
 
-    // Publish the list and its completed index together across UI/emulation threads.
     @Volatile
     private var configuration = Configuration(emptyList(), null)
 
@@ -29,7 +24,6 @@ internal class CheatEngine {
         if (address !in 0..0xFFFF) return original
         val codes = table[backingAddress(address)] ?: return original
         for (code in codes) {
-            // Every compare sees the mapper/RAM byte, never a preceding cheat's replacement.
             if (code.compare == null || code.compare == (original.toInt() and 0xFF)) return code.value.toByte()
         }
         return original

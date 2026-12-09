@@ -5,14 +5,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * Tests for [Redactor]. Verifies the redaction policy from issue #268:
- * passwords, tokens, POST bodies, and authenticated URLs must never appear
- * in log lines, exception messages, or any other output.
- */
 class RedactorTest {
 
-    // -------------------- redactUrl --------------------
 
     @Test
     fun `redactUrl leaves URLs without query strings untouched`() {
