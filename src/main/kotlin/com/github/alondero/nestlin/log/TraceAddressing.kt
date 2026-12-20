@@ -71,5 +71,5 @@ internal class TraceAddressing(private val cpu: Cpu) {
     private fun zeroPageWord(pointer: Int): Int =
         read(pointer).toUnsignedInt() or (read((pointer + 1) and 0xFF).toUnsignedInt() shl 8)
 
-    private fun read(address: Int): Byte = cpu.memory[address and 0xFFFF]
+    private fun read(address: Int): Byte = cpu.memory.peek(address and 0xFFFF)
 }

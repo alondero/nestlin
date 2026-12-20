@@ -4,6 +4,8 @@ import com.github.alondero.nestlin.Memory
 import com.github.alondero.nestlin.cpu.Cpu
 import com.github.alondero.nestlin.toSignedByte
 import com.github.alondero.nestlin.toSignedShort
+import com.natpryce.hamkrest.assertion.assertThat
+import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
@@ -87,6 +89,20 @@ class LoggerTest {
     }
 
     @Test
+    fun `indirect JMP trace does not consume a buffered PPU data read`() {
+        val memory = Memory.createWithApu().first
+        trace(0x6C, listOf(0x07, 0x20), memory = memory) { _, mem ->
+            mem.ppuAddressedMemory.ppuInternalMemory[0x2000] = 0x78
+            mem.ppuAddressedMemory.ppuInternalMemory[0x2001] = 0x56
+            mem[0x2006] = 0x20
+            mem[0x2006] = 0x00
+            mem[0x2007]
+        }
+
+        assertThat(memory[0x2007], equalTo(0x78.toSignedByte()))
+    }
+
+    @Test
     fun `C3 trace formats DCP indirect X with the resolved pointer and value`() {
         val line = trace(0xC3, listOf(0x45)) { cpu, memory ->
             cpu.registers.indexX = 2
@@ -101,9 +117,9 @@ class LoggerTest {
     private fun trace(
         opcode: Int,
         operands: List<Int>,
+        memory: Memory = Memory.createWithApu().first,
         configure: (Cpu, Memory) -> Unit = { _, _ -> },
     ): String {
-        val memory = Memory.createWithApu().first
         val cpu = Cpu(memory)
         cpu.registers.programCounter = 0x0201.toSignedShort()
         memory[0x0200] = opcode.toSignedByte()

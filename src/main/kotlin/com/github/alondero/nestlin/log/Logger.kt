@@ -199,10 +199,11 @@ class Logger {
     }
 
     fun cpuTick(initialPC: Short, opcodeVal: Int, cpu: Cpu) {
+        val firstOperand = cpu.memory.peek(initialPC.inc().toUnsignedInt())
         val arguments = Arguments(
-                format(cpu.memory[initialPC.inc().toUnsignedInt()]),
-                format(cpu.memory[initialPC.inc().inc().toUnsignedInt()]),
-                format((initialPC.inc() + cpu.memory[initialPC.inc().toUnsignedInt()].inc()).toShort()),
+                format(firstOperand),
+                format(cpu.memory.peek(initialPC.inc().inc().toUnsignedInt())),
+                format((initialPC.inc() + firstOperand.inc()).toShort()),
                 cpu)
 
         if (!opcodeLog.containsKey(opcodeVal)) {
