@@ -3,6 +3,7 @@ package com.github.alondero.nestlin.session
 import com.github.alondero.nestlin.Nestlin
 import com.github.alondero.nestlin.SaveState
 import com.github.alondero.nestlin.testutil.TestRoms
+import com.github.alondero.nestlin.testutil.assertThrowsWithMessage
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -132,6 +133,17 @@ class SaveStateProgressTest {
         val bytes = snapshot(nes) { oversized }
         restore(nes, bytes) { restored ->
             assertNull(restored, "oversize at write side → zero-length trailer → null payload → reset")
+        }
+    }
+
+
+    @Test
+    fun `load rejects an oversized mapper state length before allocating it`() {
+        val currentBytes = snapshot(newNestlin())
+        val corrupted = corruptMapper0Length(currentBytes, SaveState.MAX_MAPPER_STATE_BYTES + 1)
+
+        assertThrowsWithMessage<SaveState.IncompatibleSaveStateException>("Mapper state length") {
+            restore(newNestlin(), corrupted) { }
         }
     }
 
@@ -277,6 +289,22 @@ class SaveStateProgressTest {
         return out
     }
 
+
+    private fun corruptMapper0Length(currentBytes: ByteArray, newLength: Int): ByteArray {
+        val out = currentBytes.copyOf()
+        val lenOffset = currentBytes.size - MAPPER0_TRAILING_BYTES
+        var currentLength = 0
+        for (i in 0 until 4) {
+            currentLength = (currentLength shl 8) or (out[lenOffset + i].toInt() and 0xFF)
+        }
+        require(currentLength == 1) { "helper expects mapper0's one-byte state; got $currentLength" }
+        out[lenOffset] = ((newLength ushr 24) and 0xFF).toByte()
+        out[lenOffset + 1] = ((newLength ushr 16) and 0xFF).toByte()
+        out[lenOffset + 2] = ((newLength ushr 8) and 0xFF).toByte()
+        out[lenOffset + 3] = (newLength and 0xFF).toByte()
+        return out
+    }
+
     private fun corruptTrailerLength(currentBytes: ByteArray, newLength: Int): ByteArray {
         val out = currentBytes.copyOf()
         val lenOffset = currentBytes.size - 4
@@ -302,6 +330,7 @@ class SaveStateProgressTest {
     }
 
     companion object {
+        private const val MAPPER0_TRAILING_BYTES = 9
         private val FORBIDDEN_MARKERS = listOf(
             "password",
             "username",

@@ -60,7 +60,7 @@ Exit code `2` normally means usage error or a ROM/movie checksum mismatch. Exit 
 
 Replay understands standard gamepad rows, Four Score four-pad rows (`fourscore 1`), and Zapper rows (`port0`/`port1` device code `2`). Other nonzero input-device codes are unsupported and fail explicitly instead of being misread as gamepads. Zapper light is recomputed from Nestlin's rendered frame at the row's aim point unless the row's off-screen/miss bit is set; the portable aim/button fields are honoured while FCEUX's internal `zaphit` value is preserved only for round-trip compatibility. Stopping live playback clears rewind history captured during the movie because those frames belong to the movie-controlled input timeline.
 
-An FM2 `savestate` header starts replay from an embedded Base64 Nestlin `.nstl` snapshot instead of power-on. That payload is Nestlin-specific rather than FCEUX-compatible. If replay reports a save-state version, ROM CRC, or mapper mismatch, recapture the anchor with the current Nestlin build and the exact ROM dump; do not edit the Base64 payload by hand.
+An FM2 `savestate` header starts replay from an embedded Base64 Nestlin `.nstl` snapshot instead of power-on. That payload is Nestlin-specific rather than FCEUX-compatible. If replay reports a save-state version, ROM CRC, or mapper mismatch, recapture the anchor with the current Nestlin build and the exact ROM dump; do not edit the Base64 payload by hand. Nestlin rejects snapshots whose mapper-state length is negative or implausibly large rather than allocating untrusted input.
 
 ## No audio or bad audio
 
