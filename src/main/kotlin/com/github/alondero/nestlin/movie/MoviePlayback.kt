@@ -4,12 +4,16 @@ import com.github.alondero.nestlin.Memory
 import com.github.alondero.nestlin.Nestlin
 import com.github.alondero.nestlin.ZAPPER_BRIGHTNESS_THRESHOLD
 
-internal fun configureMovieInputDevices(nestlin: Nestlin, movie: Movie): Memory.InputConfiguration {
+internal fun validateMovieInputDevices(movie: Movie) {
     validateMoviePort(movie.port0)
     validateMoviePort(movie.port1)
     if (movie.port2 != Movie.PORT_NONE) {
         throw IllegalArgumentException("Unsupported FM2 expansion device code ${movie.port2}")
     }
+}
+
+internal fun configureMovieInputDevices(nestlin: Nestlin, movie: Movie): Memory.InputConfiguration {
+    validateMovieInputDevices(movie)
     val previous = nestlin.memory.snapshotInputConfiguration()
     if (movie.fourscore) {
         nestlin.memory.useFourScore()
