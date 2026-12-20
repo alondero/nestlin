@@ -2,6 +2,7 @@ package com.github.alondero.nestlin.ui
 
 import com.github.alondero.nestlin.EmulatorConfig
 import com.github.alondero.nestlin.Nestlin
+import com.github.alondero.nestlin.ZAPPER_BRIGHTNESS_THRESHOLD
 import com.github.alondero.nestlin.Controller
 import com.github.alondero.nestlin.SaveState
 import com.github.alondero.nestlin.apu.PcmEncoder

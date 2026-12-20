@@ -80,6 +80,8 @@ class Nestlin {
 
     fun getController1() = memory.controller1
     fun getController2() = memory.controller2
+    fun getController3() = memory.controller3
+    fun getController4() = memory.controller4
 
     fun load(romPath: Path) {
         val data = romPath.load()

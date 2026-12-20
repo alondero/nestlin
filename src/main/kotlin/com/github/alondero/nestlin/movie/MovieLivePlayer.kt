@@ -1,5 +1,6 @@
 package com.github.alondero.nestlin.movie
 
+import com.github.alondero.nestlin.Memory
 import com.github.alondero.nestlin.Nestlin
 
 class MovieLivePlayer(
@@ -8,6 +9,8 @@ class MovieLivePlayer(
     private val serviceReset: (() -> Unit)? = null,
 ) {
     private var nextRow: Int = 0
+
+    private var previousInputConfiguration: Memory.InputConfiguration? = null
 
     private var framesDriven: Int = 0
 
@@ -21,25 +24,28 @@ class MovieLivePlayer(
         if (nextRow < movie.length) {
             val row = movie.inputs[nextRow]
             row.applyCommands(nestlin, serviceReset ?: {})
-            nestlin.getController1().setButtonBitmap(row.controller1)
-            nestlin.getController2().setButtonBitmap(row.controller2)
+            row.applyInputState(nestlin)
             nextRow++
         }
     }
 
     fun start() {
+        if (previousInputConfiguration == null) {
+            previousInputConfiguration = configureMovieInputDevices(nestlin, movie)
+        }
         nextRow = 0
         nestlin.ppu.addFrameCompletionListener(latchHook)
         val row0 = movie.inputs.firstOrNull()
         if (row0 != null) {
             row0.applyCommands(nestlin, serviceReset ?: {})
-            nestlin.getController1().setButtonBitmap(row0.controller1)
-            nestlin.getController2().setButtonBitmap(row0.controller2)
+            row0.applyInputState(nestlin)
             nextRow = 1
         }
     }
 
     fun stop() {
         nestlin.ppu.removeFrameCompletionListener(latchHook)
+        previousInputConfiguration?.let { nestlin.memory.restoreInputConfiguration(it) }
+        previousInputConfiguration = null
     }
 }

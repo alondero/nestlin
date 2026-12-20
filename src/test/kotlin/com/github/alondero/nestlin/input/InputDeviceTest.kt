@@ -96,6 +96,36 @@ class InputDeviceTest {
         assertThat(memory.controller1 === original, equalTo(true))
     }
 
+
+    @Test
+    fun `FourScore multiplexes four controllers and port signatures across 24 reads`() {
+        val memory = Memory()
+        memory.setPortType(0, InputDevice.DeviceType.FOURSCORE)
+        memory.controller1.setButtonBitmap(Controller.Button.A.mask)
+        memory.controller2.setButtonBitmap(Controller.Button.SELECT.mask)
+        memory.controller3.setButtonBitmap(Controller.Button.B.mask)
+        memory.controller4.setButtonBitmap(Controller.Button.RIGHT.mask)
+
+        memory[0x4016] = 1
+        memory[0x4016] = 0
+
+        assertThat(memory.peek(0x4016).toInt() and 1, equalTo(1))
+        assertThat(memory.peek(0x4016).toInt() and 1, equalTo(1))
+
+        fun bits(address: Int): List<Int> = (0 until 25).map { memory[address].toInt() and 1 }
+        val port1Bits = bits(0x4016)
+        val port2Bits = bits(0x4017)
+
+        assertThat(port1Bits.subList(0, 8), equalTo(listOf(1, 0, 0, 0, 0, 0, 0, 0)))
+        assertThat(port1Bits.subList(8, 16), equalTo(listOf(0, 1, 0, 0, 0, 0, 0, 0)))
+        assertThat(port1Bits.subList(16, 24), equalTo(listOf(0, 0, 0, 1, 0, 0, 0, 0)))
+        assertThat(port2Bits.subList(0, 8), equalTo(listOf(0, 0, 1, 0, 0, 0, 0, 0)))
+        assertThat(port2Bits.subList(8, 16), equalTo(listOf(0, 0, 0, 0, 0, 0, 0, 1)))
+        assertThat(port2Bits.subList(16, 24), equalTo(listOf(0, 0, 1, 0, 0, 0, 0, 0)))
+        assertThat(port1Bits[24], equalTo(1))
+        assertThat(port2Bits[24], equalTo(1))
+    }
+
     @Test
     fun `Memory 0x4016 read returns open-bus-only after a port is set to NoDevice`() {
         val memory = Memory()

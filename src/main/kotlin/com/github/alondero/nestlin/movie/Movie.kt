@@ -20,6 +20,7 @@ data class Movie(
         const val NESTLIN_EMU_VERSION = 1
         const val ZERO_GUID = "00000000-0000-0000-0000-000000000000"
         const val PORT_GAMEPAD = 1
+        const val PORT_ZAPPER = 2
         const val PORT_NONE = 0
 
         const val SOFT_RESET_BIT = 0
