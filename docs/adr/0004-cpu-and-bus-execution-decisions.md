@@ -24,7 +24,7 @@
 ### Save-state consequences
 
 - CPU save state includes resumable instruction/interrupt/DMA/reset state in the versions that support it. Versions whose in-flight payload cannot be interpreted by the current state machine are rejected rather than partially restored.
-- `ProcessorStatus.breakCommand` is persisted explicitly because the current `toFlags` path does not preserve it. This is recorded as technical debt rather than a permanent format decision; see the issue filed from the comment audit.
+- The 6502 B bit is push context, not persistent processor state. Software pushes (`PHP` and `BRK`) serialize bit 4 as set, interrupt pushes serialize it clear, and `PLP`/`RTI` do not make bit 4 a live flag. Save-state format v13 therefore stores only the architectural status byte; formats through v12 are read with their legacy one-byte break side channel and discard it after CPU-block alignment.
 
 ## Consequences
 

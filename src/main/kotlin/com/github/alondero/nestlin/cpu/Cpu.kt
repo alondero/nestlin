@@ -316,7 +316,7 @@ class Cpu(
         out.writeByte(_registers.indexY.toInt())
         out.writeShort(_registers.programCounter.toInt())
         out.writeByte(_processorStatus.asByte().toInt())
-        out.writeBoolean(_processorStatus.breakCommand)
+        if (version < 13) out.writeBoolean(false)
         out.writeInt(_workCyclesLeft)
         out.writeBoolean(_pageBoundaryFlag)
         out.writeBoolean(_idle)
@@ -350,7 +350,7 @@ class Cpu(
         _registers.indexY = input.readByte()
         _registers.programCounter = input.readShort()
         _processorStatus.toFlags(input.readByte())
-        _processorStatus.breakCommand = input.readBoolean()
+        if (version < 13) input.readBoolean()
         _workCyclesLeft = input.readInt()
         _pageBoundaryFlag = input.readBoolean()
         _idle = input.readBoolean()
@@ -443,7 +443,6 @@ class ProcessorStatus(
         var zero: Boolean = true,
         var interruptDisable: Boolean = true,
         var decimalMode: Boolean = false,
-        var breakCommand: Boolean = false,
         var overflow: Boolean = false,
         var negative: Boolean = false
 ) {
@@ -452,7 +451,6 @@ class ProcessorStatus(
         zero = false
         interruptDisable = true
         decimalMode = false
-        breakCommand = false
         overflow = false
         negative = false
     }
@@ -461,11 +459,14 @@ class ProcessorStatus(
         ((if (negative) (1 shl 7) else 0) or
          (if (overflow) (1 shl 6) else 0) or
          (1 shl 5) or
-         (if (breakCommand) (1 shl 4) else 0) or
          (if (decimalMode) (1 shl 3) else 0) or
          (if (interruptDisable) (1 shl 2) else 0) or
          (if (zero) (1 shl 1) else 0) or
          (if (carry) 1 else 0)).toSignedByte()
+
+    fun asSoftwarePushByte() = (asByte().toUnsignedInt() or 0x10).toSignedByte()
+
+    fun asInterruptPushByte() = (asByte().toUnsignedInt() and 0xEF).toSignedByte()
 
     fun toFlags(status: Byte) {
         carry = status.isBitSet(0)

@@ -8,36 +8,40 @@ import com.github.alondero.nestlin.toUnsignedInt
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 
 class Issue9BrkBFlagPushTest {
 
     private fun freshCpu() = Cpu(Memory.createWithApu().first).apply {
-            reset()
-            finishExecution()
-        }
-
+        reset()
+        finishExecution()
+    }
 
     @Test
-    fun asByteIncludesBreakCommandAtBit4() {
-        val status = ProcessorStatus().apply {
-            carry = false
+    fun phpPushesStatusWithBFlagSet() {
+        val cpu = freshCpu()
+        cpu.registers.programCounter = 0x0000.toSignedShort()
+        cpu.memory[0x0000] = 0x08.toSignedByte()
+        cpu.registers.stackPointer = 0xFD.toSignedByte()
+        cpu.processorStatus.apply {
+            carry = true
             zero = false
-            interruptDisable = false
+            interruptDisable = true
             decimalMode = false
             overflow = false
             negative = false
-            breakCommand = false
         }
 
-        val withoutB = status.asByte().toUnsignedInt() and 0x10
-        assertThat(withoutB, equalTo(0))
+        cpu.executeNext()
 
-        status.breakCommand = true
-        val withB = status.asByte().toUnsignedInt() and 0x10
-        assertThat(withB, equalTo(0x10))
-        assertThat(status.asByte().toUnsignedInt() and 0x20, equalTo(0x20))
+        val pushedStatus = cpu.memory[0x01FD].toUnsignedInt()
+        assertThat(pushedStatus and 0x10, equalTo(0x10))
+        assertThat(pushedStatus and 0x20, equalTo(0x20))
+        assertThat(cpu.processorStatus.asByte().toUnsignedInt() and 0x10, equalTo(0))
     }
-
 
     @Test
     fun brkPushesStatusWithBFlagSet() {
@@ -62,24 +66,47 @@ class Issue9BrkBFlagPushTest {
         val pushedStatus = cpu.memory[0x01FB].toUnsignedInt()
         assertThat(pushedStatus and 0x10, equalTo(0x10))
         assertThat(pushedStatus and 0x20, equalTo(0x20))
+        assertThat(cpu.processorStatus.asByte().toUnsignedInt() and 0x10, equalTo(0))
         assertThat(cpu.processorStatus.interruptDisable, equalTo(true))
     }
 
     @Test
-    fun brkResetsBreakCommandAfterPush() {
+    fun plpDoesNotMakeBit4APersistentStatusFlag() {
         val cpu = freshCpu()
         cpu.registers.programCounter = 0x0000.toSignedShort()
-        cpu.memory[0x0000] = 0x00.toSignedByte()
-        cpu.memory[0x0001] = 0x00.toSignedByte()
-        cpu.memory[0xFFFE] = 0x00.toSignedByte()
-        cpu.memory[0xFFFF] = 0x00.toSignedByte()
-        cpu.registers.stackPointer = 0xFD.toSignedByte()
+        cpu.memory[0x0000] = 0x28.toSignedByte()
+        cpu.registers.stackPointer = 0xFC.toSignedByte()
+        cpu.memory[0x01FD] = 0xFF.toSignedByte()
 
         cpu.executeNext()
 
-        assertThat(cpu.processorStatus.breakCommand, equalTo(false))
+        val status = cpu.processorStatus.asByte().toUnsignedInt()
+        assertThat(status and 0x10, equalTo(0))
+        assertThat(status and 0x20, equalTo(0x20))
+        assertThat(cpu.processorStatus.negative, equalTo(true))
+        assertThat(cpu.processorStatus.overflow, equalTo(true))
+        assertThat(cpu.processorStatus.carry, equalTo(true))
     }
 
+    @Test
+    fun rtiDoesNotMakeBit4APersistentStatusFlag() {
+        val cpu = freshCpu()
+        cpu.registers.programCounter = 0x0000.toSignedShort()
+        cpu.memory[0x0000] = 0x40.toSignedByte()
+        cpu.registers.stackPointer = 0xFB.toSignedByte()
+        cpu.memory[0x01FC] = 0xFF.toSignedByte()
+        cpu.memory[0x01FD] = 0x00.toSignedByte()
+        cpu.memory[0x01FE] = 0x80.toSignedByte()
+
+        cpu.executeNext()
+
+        val status = cpu.processorStatus.asByte().toUnsignedInt()
+        assertThat(status and 0x10, equalTo(0))
+        assertThat(cpu.processorStatus.negative, equalTo(true))
+        assertThat(cpu.processorStatus.overflow, equalTo(true))
+        assertThat(cpu.processorStatus.carry, equalTo(true))
+        assertThat(cpu.registers.programCounter, equalTo(0x8000.toSignedShort()))
+    }
 
     @Test
     fun irqPushesStatusWithBFlagClear() {
@@ -102,5 +129,31 @@ class Issue9BrkBFlagPushTest {
         val pushedStatus = cpu.memory[0x01FB].toUnsignedInt()
         assertThat(pushedStatus and 0x10, equalTo(0))
         assertThat(pushedStatus and 0x20, equalTo(0x20))
+    }
+
+    @Test
+    fun `save load round trip preserves architectural status without persistent bit4`() {
+        val source = Cpu(Memory.createWithApu().first)
+        source.processorStatus.apply {
+            carry = true
+            zero = false
+            interruptDisable = true
+            decimalMode = true
+            overflow = true
+            negative = true
+        }
+        val bytes = ByteArrayOutputStream().also { buffer ->
+            DataOutputStream(buffer).use(source::saveState)
+        }.toByteArray()
+
+        val restored = Cpu(Memory.createWithApu().first)
+        DataInputStream(ByteArrayInputStream(bytes)).use(restored::loadState)
+
+        assertThat(restored.processorStatus.asByte(), equalTo(source.processorStatus.asByte()))
+        assertThat(restored.processorStatus.asByte().toUnsignedInt() and 0x10, equalTo(0))
+        assertThat(restored.processorStatus.carry, equalTo(true))
+        assertThat(restored.processorStatus.decimalMode, equalTo(true))
+        assertThat(restored.processorStatus.overflow, equalTo(true))
+        assertThat(restored.processorStatus.negative, equalTo(true))
     }
 }
