@@ -274,7 +274,7 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x89, 1, listOf(b(0x00)), mnemonic = "NOP imm")
             rows += OpcodeRow(0xC2, 1, listOf(b(0x00)), mnemonic = "NOP imm")
             rows += OpcodeRow(0xE2, 1, listOf(b(0x00)), mnemonic = "NOP imm")
-            rows += OpcodeRow(0xEB, 1, listOf(b(0x00)), mnemonic = "NOP imm")
+            rows += OpcodeRow(0xEB, 1, listOf(b(0x00)), mnemonic = "SBC #imm")
             rows += OpcodeRow(0x1A, 1, mnemonic = "NOP implied")
             rows += OpcodeRow(0x3A, 1, mnemonic = "NOP implied")
             rows += OpcodeRow(0x5A, 1, mnemonic = "NOP implied")
@@ -316,7 +316,7 @@ class OpcodeCycleTableTest {
 
             rows += OpcodeRow(0x9B, 4, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "TAS abs,Y")
-            rows += OpcodeRow(0xAB, 1, mnemonic = "XAA")
+            rows += OpcodeRow(0xAB, 1, listOf(b(0x00)), mnemonic = "LAX #imm")
 
             rows += OpcodeRow(0xBB, 3, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "LAS abs,Y")
@@ -332,9 +332,9 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0xC3, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "DCP (ind,X)")
             rows += OpcodeRow(0xD3, 7, listOf(b(POINTER_BASE and 0xFF)),
-                indirectXPointer(), "DCP (ind,X)")
+                indirectYPointer(), "DCP (ind),Y")
             rows += OpcodeRow(0xE3, 7, listOf(b(POINTER_BASE and 0xFF)),
-                indirectXPointer(), "DCP (ind,X) [issue #207: 0xE3 is DCP]")
+                indirectXPointer(), "ISC (ind,X)")
 
             rows += OpcodeRow(0xE7, 4, listOf(b(0x42)), mnemonic = "ISC zp")
             rows += OpcodeRow(0xF7, 5, listOf(b(0x42)),
@@ -399,8 +399,12 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x53, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectYPointer(), "SRE (ind),Y")
 
+            rows += OpcodeRow(0x0B, 1, listOf(b(0x00)), mnemonic = "ANC #imm")
+            rows += OpcodeRow(0x2B, 1, listOf(b(0x00)), mnemonic = "ANC #imm")
             rows += OpcodeRow(0x4B, 1, listOf(b(0x00)), mnemonic = "ALR #imm")
             rows += OpcodeRow(0x6B, 1, listOf(b(0x00)), mnemonic = "ARR #imm")
+            rows += OpcodeRow(0x8B, 1, listOf(b(0x00)), mnemonic = "XAA #imm")
+            rows += OpcodeRow(0xCB, 1, listOf(b(0x00)), mnemonic = "AXS #imm")
 
             rows += OpcodeRow(0x02, 0, mnemonic = "KIL [issue #207: now halts CPU]")
             rows += OpcodeRow(0x12, 0, mnemonic = "KIL")

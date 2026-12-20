@@ -52,12 +52,34 @@ class Ahx(
     }
 }
 
-class Xaa : Opcode(cycles = 2) {
-    override val mnemonic = "XAA"
-    override fun evaluate(cpu: Cpu) {
+class Xaa : Opcode(cycles = 2), ReadOpcode {
+    override val addressing: Addressing = Immediate
+    override val mnemonic = "XAA #imm"
+
+    override fun applyRead(cpu: Cpu, value: Byte) {
         cpu.registers.accumulator =
-            (cpu.registers.accumulator.toUnsignedInt() and
-             cpu.registers.indexX.toUnsignedInt()).toSignedByte()
+            (cpu.registers.indexX.toUnsignedInt() and value.toUnsignedInt()).toSignedByte()
+        cpu.processorStatus.resolveZeroAndNegativeFlags(cpu.registers.accumulator)
+    }
+
+    override fun evaluate(cpu: Cpu) {
+        applyRead(cpu, cpu.readByteAtPC())
+        cpu.workCyclesLeft = 2
+    }
+}
+
+class LaxImmediate : Opcode(cycles = 2), ReadOpcode {
+    override val addressing: Addressing = Immediate
+    override val mnemonic = "LAX #imm"
+
+    override fun applyRead(cpu: Cpu, value: Byte) {
+        cpu.registers.accumulator = value
+        cpu.registers.indexX = value
+        cpu.processorStatus.resolveZeroAndNegativeFlags(value)
+    }
+
+    override fun evaluate(cpu: Cpu) {
+        applyRead(cpu, cpu.readByteAtPC())
         cpu.workCyclesLeft = 2
     }
 }

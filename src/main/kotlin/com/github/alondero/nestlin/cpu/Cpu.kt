@@ -5,9 +5,12 @@ import com.github.alondero.nestlin.cpu.opcode.Opcodes
 import com.github.alondero.nestlin.cpu.opcode.Kil
 import com.github.alondero.nestlin.gamepak.GamePak
 import com.github.alondero.nestlin.log.Logger
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.DataInput
+import java.io.DataInputStream
 import java.io.DataOutput
-import java.io.File
+import java.io.DataOutputStream
 
 class Cpu(
     var memory: Memory,
@@ -79,9 +82,6 @@ class Cpu(
             oamDmaActive || genericStallCycles > 0
 
     fun getCurrentPc(): Short = registers.programCounter
-    private val undocumentedOpcodes = mutableSetOf<Int>()
-    private val undocumentedLogBuffer = mutableListOf<String>()
-    private val UNDOCUMENTED_LOG_FILE = "undocumented_opcodes.txt"
 
     private val resetSequenceCycles = 7
 
@@ -253,21 +253,12 @@ class Cpu(
                     }
                 }
 
-                opcodes[opcodeVal]?.also {
-                    pageBoundaryFlag = false
-                    logger?.cpuTick(initialPC, opcodeVal, this)
-                    instructionState.begin(opcodeVal, it, initialPC.toUnsignedInt())
-                    activeInstruction = true
-                    workCyclesLeft = if (it is Kil) 0 else (it.cycles - 1).coerceAtLeast(0)
-                } ?: run {
-                    if (currentGame?.isTestRom() == true) {
-                        throw UnhandledOpcodeException(opcodeVal)
-                    } else {
-                        logUndocumentedOpcode(opcodeVal, initialPC)
-                        genericStallCycles = 1
-                        workCyclesLeft = 1
-                    }
-                }
+                val opcode = opcodes[opcodeVal] ?: throw UnhandledOpcodeException(opcodeVal)
+                pageBoundaryFlag = false
+                logger?.cpuTick(initialPC, opcodeVal, this)
+                instructionState.begin(opcodeVal, opcode, initialPC.toUnsignedInt())
+                activeInstruction = true
+                workCyclesLeft = if (opcode is Kil) 0 else (opcode.cycles - 1).coerceAtLeast(0)
         }
 
         } finally {
@@ -276,21 +267,6 @@ class Cpu(
                 _cycleCount = 0
             }
         }
-    }
-
-    private fun logUndocumentedOpcode(opcodeVal: Int, pc: Short) {
-        if (undocumentedOpcodes.add(opcodeVal)) {
-            val logEntry = "PC: ${"%04X".format(pc.toUnsignedInt())} - Undocumented opcode: 0x${"%02X".format(opcodeVal)} (treating as NOP)\n"
-            undocumentedLogBuffer.add(logEntry)
-        }
-    }
-
-    fun dumpUndocumentedOpcodes(file: File = File(UNDOCUMENTED_LOG_FILE)) {
-        if (undocumentedOpcodes.isEmpty()) return
-        val perOpcodeText = undocumentedLogBuffer.joinToString("")
-        val summary = "\nFound ${undocumentedOpcodes.size} unique undocumented opcodes: " +
-                undocumentedOpcodes.sorted().joinToString(", ") { "0x${"%02X".format(it)}" }
-        file.writeText(perOpcodeText + summary + "\n")
     }
 
     override fun stallFor(cycles: Int) {
@@ -344,6 +320,17 @@ class Cpu(
     }
 
     fun loadState(input: DataInput, version: Int = SaveState.VERSION) {
+        val backup = ByteArrayOutputStream()
+        saveState(DataOutputStream(backup))
+        try {
+            loadStateInternal(input, version)
+        } catch (e: Exception) {
+            loadStateInternal(DataInputStream(ByteArrayInputStream(backup.toByteArray())))
+            throw e
+        }
+    }
+
+    private fun loadStateInternal(input: DataInput, version: Int = SaveState.VERSION) {
         _registers.stackPointer = input.readByte()
         _registers.accumulator = input.readByte()
         _registers.indexX = input.readByte()
@@ -358,7 +345,7 @@ class Cpu(
         if (version >= 9) {
             _cycleCount = input.readInt()
             activeInstruction = input.readBoolean()
-            if (activeInstruction) instructionState.load(input) { opcodes[it] }
+            if (activeInstruction) instructionState.load(input, version) { opcodes[it] }
             activeInterrupt = input.readBoolean()
             if (activeInterrupt) interruptState.load(input)
             genericStallCycles = input.readInt()

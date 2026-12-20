@@ -1,5 +1,6 @@
 package com.github.alondero.nestlin.cpu
 
+import com.github.alondero.nestlin.SaveState
 import com.github.alondero.nestlin.cpu.opcode.*
 import com.github.alondero.nestlin.toSignedByte
 import com.github.alondero.nestlin.toSignedShort
@@ -71,7 +72,7 @@ internal class MicrocodedInstruction(private val cpu: Cpu) {
         check(phase == 2)
         read(startPc + 1)
         when (current) {
-            is NopImplied, is Xaa -> Unit
+            is NopImplied -> Unit
             is Kil -> cpu.idle = true
             is Flag -> current.setter(cpu)
             is Transfer -> {
@@ -491,12 +492,17 @@ internal class MicrocodedInstruction(private val cpu: Cpu) {
         out.writeBoolean(branchCrossed)
     }
 
-    fun load(input: DataInput, lookup: (Int) -> Opcode?) {
+    fun load(input: DataInput, version: Int, lookup: (Int) -> Opcode?) {
         opcodeByte = input.readUnsignedByte()
         startPc = input.readUnsignedShort()
         initialSp = input.readUnsignedByte()
         opcode = requireNotNull(lookup(opcodeByte)) { "Cannot restore unmapped opcode $${"%02X".format(opcodeByte)}" }
         phase = input.readUnsignedByte()
+        if (version < 14 && opcodeByte in legacyCorrectedIndirectOpcodes && phase >= 3) {
+            throw SaveState.IncompatibleSaveStateException(
+                "Version $version in-flight opcode $${"%02X".format(opcodeByte)} used legacy indirect addressing; save again with version 14"
+            )
+        }
         operandLow = input.readUnsignedShort()
         operandHigh = input.readUnsignedShort()
         pointerLow = input.readUnsignedShort()
@@ -509,6 +515,8 @@ internal class MicrocodedInstruction(private val cpu: Cpu) {
         branchCrossed = input.readBoolean()
         complete = false
     }
+
+    private val legacyCorrectedIndirectOpcodes = setOf(0xD3, 0xE3)
 
     fun discardLegacy(input: DataInput) {
         input.readUnsignedByte()

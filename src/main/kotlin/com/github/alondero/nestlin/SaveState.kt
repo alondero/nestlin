@@ -10,7 +10,7 @@ import java.io.OutputStream
 
 object SaveState {
     private const val MAGIC = 0x4E53544C
-    const val VERSION = 13
+    const val VERSION = 14
 
     private const val MIN_SUPPORTED_VERSION = 4
 

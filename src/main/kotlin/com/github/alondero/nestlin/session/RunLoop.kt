@@ -25,32 +25,28 @@ class RunLoop(
         nextSyncDeadlineNanos = clock.nowNanos()
         ticksSinceLastSync = 0
 
-        try {
-            while (running) {
-                if (config.paused) {
-                    clock.sleepNanos(PAUSE_TICK_NANOS)
-                    nextSyncDeadlineNanos = clock.nowNanos()
-                    ticksSinceLastSync = 0
-                    continue
-                }
-                when (rewind.tick()) {
-                    RewindStateMachine.TickAction.STEP_REWIND -> {
-                        ticksSinceLastSync = 0
-                        nextSyncDeadlineNanos = clock.nowNanos()
-                    }
-                    RewindStateMachine.TickAction.STEP_NORMAL -> {
-                        nestlin.stepCpuCycle()
-                        ticksSinceLastSync++
-                        if (ticksSinceLastSync >= TICKS_PER_SYNC_CHUNK) {
-                            ticksSinceLastSync = 0
-                            syncToWallClock()
-                        }
-                    }
-                    RewindStateMachine.TickAction.NOOP -> {  }
-                }
+        while (running) {
+            if (config.paused) {
+                clock.sleepNanos(PAUSE_TICK_NANOS)
+                nextSyncDeadlineNanos = clock.nowNanos()
+                ticksSinceLastSync = 0
+                continue
             }
-        } finally {
-            nestlin.cpu.dumpUndocumentedOpcodes()
+            when (rewind.tick()) {
+                RewindStateMachine.TickAction.STEP_REWIND -> {
+                    ticksSinceLastSync = 0
+                    nextSyncDeadlineNanos = clock.nowNanos()
+                }
+                RewindStateMachine.TickAction.STEP_NORMAL -> {
+                    nestlin.stepCpuCycle()
+                    ticksSinceLastSync++
+                    if (ticksSinceLastSync >= TICKS_PER_SYNC_CHUNK) {
+                        ticksSinceLastSync = 0
+                        syncToWallClock()
+                    }
+                }
+                RewindStateMachine.TickAction.NOOP -> {  }
+            }
         }
     }
 
