@@ -110,32 +110,35 @@ object UiFramePipelineBenchmark {
         val producerDone = CountDownLatch(1)
 
         val producer = thread(name = if (legacy) "legacy-frame-producer" else "modern-frame-producer") {
-            val bean = ManagementFactory.getThreadMXBean() as ThreadMXBean
-            bean.isThreadAllocatedMemoryEnabled = true
-            val threadId = Thread.currentThread().threadId()
-            var deadline = System.nanoTime() + PRODUCER_PERIOD_NS
-            for (i in 0 until totalFrames) {
-                if (i == warmup) {
-                    allocationBefore.set(bean.getThreadAllocatedBytes(threadId))
+            try {
+                val bean = ManagementFactory.getThreadMXBean() as ThreadMXBean
+                bean.isThreadAllocatedMemoryEnabled = true
+                val threadId = Thread.currentThread().threadId()
+                var deadline = System.nanoTime() + PRODUCER_PERIOD_NS
+                for (i in 0 until totalFrames) {
+                    if (i == warmup) {
+                        allocationBefore.set(bean.getThreadAllocatedBytes(threadId))
+                    }
+                    frame[i % RESOLUTION_WIDTH, (i / RESOLUTION_WIDTH) % RESOLUTION_HEIGHT] = i
+                    val start = System.nanoTime()
+                    val generation = if (legacy) {
+                        legacyPipeline.writeFrame(frame)
+                    } else {
+                        modernPipeline.writeFrame(frame).toInt()
+                    }
+                    val end = System.nanoTime()
+                    if (i >= warmup) {
+                        producerTimes[i - warmup] = end - start
+                    }
+                    publishTimes[i] = end
+                    publishGeneration.set(generation)
+                    sleepUntil(deadline)
+                    deadline += PRODUCER_PERIOD_NS
                 }
-                frame[i and 0xFF, (i / 256) and 0xFF] = i
-                val start = System.nanoTime()
-                val generation = if (legacy) {
-                    legacyPipeline.writeFrame(frame)
-                } else {
-                    modernPipeline.writeFrame(frame).toInt()
-                }
-                val end = System.nanoTime()
-                if (i >= warmup) {
-                    producerTimes[i - warmup] = end - start
-                }
-                publishTimes[i] = end
-                publishGeneration.set(generation)
-                sleepUntil(deadline)
-                deadline += PRODUCER_PERIOD_NS
+                allocationAfter.set(bean.getThreadAllocatedBytes(threadId))
+            } finally {
+                producerDone.countDown()
             }
-            allocationAfter.set(bean.getThreadAllocatedBytes(threadId))
-            producerDone.countDown()
         }
 
         val uploadTimes = mutableListOf<Long>()
