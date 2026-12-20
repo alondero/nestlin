@@ -44,7 +44,7 @@
 - Live recording captures the button value frozen for the frame that just ended, then commits pending keyboard input for the next frame. Headless recording is the degenerate case where pending input does not change mid-frame.
 - Live playback primes row zero immediately, then advances rows from the natural PPU frame boundary with throttling still enabled. Headless replay advances rows through a deterministic frame-stepping seam with throttling removed.
 - Playback is finished only after the last frame has run, not when the row list is first exhausted. Priming a one-row movie must not immediately mark completion.
-- Hooks installed by recorder/player sessions are detached at session end. The application owns visual state such as PLAY/REC indicators.
+- Hooks installed by recorder/player sessions are detached at session end. The application owns visual state such as PLAY/REC indicators. Ending playback clears rewind history captured while temporary movie input devices were installed; those states belong to the movie timeline and must not re-enter normal play after the original devices are restored.
 - The frame-end input latch runs after render observers have seen the completed frame, preserving the boundary between the frame just rendered and input for the next frame.
 
 ## Consequences

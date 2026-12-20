@@ -47,5 +47,6 @@ class MovieLivePlayer(
         nestlin.ppu.removeFrameCompletionListener(latchHook)
         previousInputConfiguration?.let { nestlin.memory.restoreInputConfiguration(it) }
         previousInputConfiguration = null
+        nestlin.clearRewindHistory()
     }
 }

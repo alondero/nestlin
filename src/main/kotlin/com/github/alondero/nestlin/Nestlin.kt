@@ -171,6 +171,10 @@ class Nestlin {
 
     fun rewindBufferSize(): Int = rewindBuffer.size
 
+    fun clearRewindHistory() {
+        rewind.clearBuffer()
+    }
+
     @Volatile var raProgressCapture: SaveState.ProgressCapture = SaveState.ProgressCapture { null }
 
     @Volatile var raProgressRestore: SaveState.ProgressRestore = SaveState.ProgressRestore {  }

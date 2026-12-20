@@ -203,4 +203,25 @@ class MovieLivePlayerTest {
     }
 
 
+    @Test
+    fun `stop clears rewind snapshots captured while temporary movie devices were installed`() {
+        val nes = freshNestlin()
+        val movie = Movie(
+            romFilename = "nestest",
+            romChecksum = "base64:x",
+            fourscore = true,
+            inputs = (0 until 5).map { MovieInput(controller1 = it) }
+        )
+        val player = MovieLivePlayer(nes, movie)
+        player.start()
+        repeat(3) { nes.runOneFrame() }
+
+        assertTrue(nes.rewindBufferSize() > 0, "playback should have captured rewind history")
+
+        player.stop()
+
+        assertEquals(0, nes.rewindBufferSize(), "retired movie-device states must not re-enter normal play through rewind")
+    }
+
+
 }
