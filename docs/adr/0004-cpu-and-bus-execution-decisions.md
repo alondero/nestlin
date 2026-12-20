@@ -25,7 +25,7 @@
 ### Save-state consequences
 
 - CPU save state includes resumable instruction/interrupt/DMA/reset state in the versions that support it. Versions whose in-flight payload cannot be interpreted by the current state machine are rejected rather than partially restored.
-- The 6502 B bit is push context, not persistent processor state. Software pushes (`PHP` and `BRK`) serialize bit 4 as set, interrupt pushes serialize it clear, and `PLP`/`RTI` do not make bit 4 a live flag. Save-state format v13 therefore stores only the architectural status byte; formats through v12 are read with their legacy one-byte break side channel and discard it after CPU-block alignment.
+- The 6502 B bit is push context, not persistent processor state. Software pushes (`PHP` and `BRK`) serialize bit 4 as set, interrupt pushes serialize it clear, and `PLP`/`RTI` do not make bit 4 a live flag. Save-state format v13 therefore stores only the architectural status byte; formats through v12 are read with their legacy one-byte break side channel and discard it after CPU-block alignment. Format v14 keeps that byte layout but marks the corrected indirect-opcode microsequences: v13-or-older saves with `$D3`/`$E3` already past the shared operand-fetch phase are rejected because their remaining in-flight state belongs to the legacy wrong addressing mode.
 
 ## Consequences
 

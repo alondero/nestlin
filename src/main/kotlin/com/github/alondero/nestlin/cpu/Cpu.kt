@@ -330,7 +330,7 @@ class Cpu(
         if (version >= 9) {
             _cycleCount = input.readInt()
             activeInstruction = input.readBoolean()
-            if (activeInstruction) instructionState.load(input) { opcodes[it] }
+            if (activeInstruction) instructionState.load(input, version) { opcodes[it] }
             activeInterrupt = input.readBoolean()
             if (activeInterrupt) interruptState.load(input)
             genericStallCycles = input.readInt()

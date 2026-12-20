@@ -1,7 +1,10 @@
 package com.github.alondero.nestlin
 
+import com.github.alondero.nestlin.cpu.Cpu
+import com.github.alondero.nestlin.cpu.finishExecution
 import com.github.alondero.nestlin.input.InputDevice
 import com.github.alondero.nestlin.testutil.TestRoms
+import com.github.alondero.nestlin.testutil.assertThrowsWithMessage
 import com.natpryce.hamkrest.assertion.assertThat
 import com.natpryce.hamkrest.equalTo
 import org.junit.jupiter.api.Assertions.assertNull
@@ -9,14 +12,16 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 
 class SaveStateMigrationTest {
 
     @Test
-    fun `SaveState VERSION is 13 for explicit status push semantics`() {
-        assertThat(SaveState.VERSION, equalTo(13))
+    fun `SaveState VERSION is 14 for corrected indirect opcode migration`() {
+        assertThat(SaveState.VERSION, equalTo(14))
     }
 
     @Test
@@ -114,6 +119,31 @@ class SaveStateMigrationTest {
         val resetTick = restored.tick()
         assertThat(restored.mode, equalTo(com.github.alondero.nestlin.apu.FrameCounter.Mode.FIVE_STEP))
         assertThat(resetTick.resetClock, equalTo(true))
+    }
+
+    @Test
+    fun `v13 in-flight D3 state at indirect addressing divergence is rejected`() {
+        val sourceMemory = Memory.createWithApu().first
+        val source = Cpu(sourceMemory).apply {
+            reset()
+            finishExecution()
+            registers.programCounter = 0x0000.toSignedShort()
+            memory[0x0000] = 0xD3.toSignedByte()
+            memory[0x0001] = 0x40.toSignedByte()
+            memory[0x0040] = 0x00.toSignedByte()
+            memory[0x0041] = 0x02.toSignedByte()
+        }
+
+        repeat(3) { source.tick() }
+
+        val bytes = ByteArrayOutputStream().also { out ->
+            source.saveState(DataOutputStream(out), version = 13)
+        }.toByteArray()
+
+        val target = Cpu(Memory.createWithApu().first)
+        assertThrowsWithMessage<SaveState.IncompatibleSaveStateException>("legacy indirect addressing") {
+            target.loadState(DataInputStream(ByteArrayInputStream(bytes)), version = 13)
+        }
     }
 
     @Test

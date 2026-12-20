@@ -73,7 +73,7 @@ Keyboard and gamepad bindings are stored in `~/.config/nestlin/input.json` and t
 - Screenshots are written under `screenshots/`.
 - These generated files are ignored by Git. Copy them elsewhere before deleting a checkout.
 
-Save states are emulator snapshots, not interchangeable with another emulator's save-state format. As of 2026-12-20, development builds write `.nstl` format version 13 and read versions 4 through 13; older Nestlin builds cannot necessarily read newer snapshots. Battery-backed `.sav` behavior is intended to be compatible with common NES emulator layouts, but a backup is recommended before testing an unfamiliar dump.
+Save states are emulator snapshots, not interchangeable with another emulator's save-state format. As of 2026-12-20, development builds write `.nstl` format version 14 and read versions 4 through 14; older Nestlin builds cannot necessarily read newer snapshots. Version 13 or older snapshots that were captured in the middle of the legacy incorrect `$D3`/`$E3` opcode microsequence are rejected rather than resumed at the wrong address. Battery-backed `.sav` behavior is intended to be compatible with common NES emulator layouts, but a backup is recommended before testing an unfamiliar dump.
 
 ## Cheats
 
