@@ -35,8 +35,9 @@ PowerShell users can run `tools/install-hooks.ps1`. The hook only blocks a commi
 | --- | --- | --- |
 | `./gradlew build` | Compile and run the hermetic suite, documentation lint and isolated allocation checks. | No Mesen2 or external ROM. |
 | `./gradlew test` | Fast JUnit lane; excludes `mesen`, `externalRom`, `nativeRa`, and `performance` tags. | No. |
-| `./gradlew testPerformance` | Run warmed full-core, sprite-scratch and audio-drain allocation budgets in a separate JVM; CI runs this lane with strict task warnings. Also required by `check`/`build`. | No. |
+| `./gradlew testPerformance` | Run warmed full-core, sprite-scratch, frame-conversion and audio-drain allocation budgets in a separate JVM; CI runs this lane with strict task warnings. Also required by `check`/`build`. | No. |
 | `./gradlew coreBench [-Pframes=600] [-Pwarmup=300]` | Report full-core frame latency, allocated bytes and state/frame/audio hashes, plus PPU-only sprite latency/allocation. | No; uses the bundled fixture. |
+| `./gradlew uiFrameBench [-Pframes=300] [-Pwarmup=120]` | Compare the old locked frame pipeline with the triple-buffered pipeline using real JavaFX `WritableImage` uploads; reports producer time, allocation, FX upload time and delivery latency. | A desktop display server. |
 | `./gradlew opcodeBench [-Psamples=600] [-Pwarmup=300]` | Compare map/indexed opcode lookup, measure nestest CPU time/allocation, and print state/bus/frame/audio hashes. | No; uses the bundled ROM and trace. |
 | `./gradlew audioBench` | Measure ring write/drain CPU and elapsed time, drain allocation, formula/table mixer cost and PCM/state fingerprints. | No. |
 | `./gradlew audioDeviceBench [-PaudioSeconds=30] [-PaudioStallMs=0]` | Play a paced full-core fixture through Java Sound and count device underflow events. A 300 ms stall calibrates event reporting. | A working audio output; this plays sound. |
