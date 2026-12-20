@@ -174,8 +174,6 @@ class KonsistArchitectureTest {
 
         private val LEAF_PACKAGES = listOf("input", "movie", "rewind")
 
-        private val LEAF_CROSS_IMPORT_BASELINE = setOf(
-            "input/InputSource.kt",
-        )
+        private val LEAF_CROSS_IMPORT_BASELINE = emptySet<String>()
     }
 }

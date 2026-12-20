@@ -1,10 +1,10 @@
 package com.github.alondero.nestlin.movie
 
-import com.github.alondero.nestlin.Controller
+import com.github.alondero.nestlin.PendingInput
 
-class PendingInputBuffer {
+class PendingInputBuffer : PendingInput {
 
-    var value: Int = 0
+    override var value: Int = 0
         set(newValue) {
             field = newValue and 0xFF
         }
