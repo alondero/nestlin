@@ -36,9 +36,9 @@ internal object GamepadEventClassifier {
     fun povTransition(
         componentId: String,
         value: Float,
-        previousActive: Set<PovDirection>,
+        previous: PovDirection?,
     ): GamepadBinding.Pov? {
         val current = povDirection(value)
-        return if (current in previousActive) null else GamepadBinding.Pov(componentId, current)
+        return if (current == previous) null else GamepadBinding.Pov(componentId, current)
     }
 }
