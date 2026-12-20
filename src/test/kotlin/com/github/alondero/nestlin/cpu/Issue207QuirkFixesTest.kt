@@ -100,7 +100,7 @@ class Issue207QuirkFixesTest {
 
 
     @Test
-    fun opcodeE3IsDcpNotIsc() {
+    fun opcodeE3IsIscIndirectX() {
         val cpu = freshCpu()
         cpu.registers.programCounter = 0x0000.toSignedShort()
         cpu.memory[0x0000] = 0xE3.toSignedByte()
@@ -114,9 +114,9 @@ class Issue207QuirkFixesTest {
 
         cpu.executeNext()
 
-        assertThat(cpu.memory[0x0240], equalTo(0x04.toSignedByte()))
+        assertThat(cpu.memory[0x0240], equalTo(0x06.toSignedByte()))
         assertThat(cpu.processorStatus.carry, equalTo(true))
-        assertThat(cpu.registers.accumulator, equalTo(0x10.toSignedByte()))
+        assertThat(cpu.registers.accumulator, equalTo(0x0A.toSignedByte()))
     }
 
 

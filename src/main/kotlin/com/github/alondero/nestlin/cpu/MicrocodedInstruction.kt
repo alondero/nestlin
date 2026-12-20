@@ -71,7 +71,7 @@ internal class MicrocodedInstruction(private val cpu: Cpu) {
         check(phase == 2)
         read(startPc + 1)
         when (current) {
-            is NopImplied, is Xaa -> Unit
+            is NopImplied -> Unit
             is Kil -> cpu.idle = true
             is Flag -> current.setter(cpu)
             is Transfer -> {

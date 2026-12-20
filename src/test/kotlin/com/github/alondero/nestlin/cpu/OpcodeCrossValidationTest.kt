@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test
 class OpcodeCrossValidationTest {
 
     @Test
-    fun `new dispatcher covers the canonical 252-byte set`() {
-        assertThat(Opcodes.map.size, equalTo(252))
+    fun `dispatcher covers the complete 256-byte opcode space`() {
+        assertThat(Opcodes.map.size, equalTo(256))
     }
 
     @Test

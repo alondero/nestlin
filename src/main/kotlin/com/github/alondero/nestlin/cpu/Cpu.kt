@@ -7,7 +7,6 @@ import com.github.alondero.nestlin.gamepak.GamePak
 import com.github.alondero.nestlin.log.Logger
 import java.io.DataInput
 import java.io.DataOutput
-import java.io.File
 
 class Cpu(
     var memory: Memory,
@@ -79,9 +78,6 @@ class Cpu(
             oamDmaActive || genericStallCycles > 0
 
     fun getCurrentPc(): Short = registers.programCounter
-    private val undocumentedOpcodes = mutableSetOf<Int>()
-    private val undocumentedLogBuffer = mutableListOf<String>()
-    private val UNDOCUMENTED_LOG_FILE = "undocumented_opcodes.txt"
 
     private val resetSequenceCycles = 7
 
@@ -253,21 +249,12 @@ class Cpu(
                     }
                 }
 
-                opcodes[opcodeVal]?.also {
-                    pageBoundaryFlag = false
-                    logger?.cpuTick(initialPC, opcodeVal, this)
-                    instructionState.begin(opcodeVal, it, initialPC.toUnsignedInt())
-                    activeInstruction = true
-                    workCyclesLeft = if (it is Kil) 0 else (it.cycles - 1).coerceAtLeast(0)
-                } ?: run {
-                    if (currentGame?.isTestRom() == true) {
-                        throw UnhandledOpcodeException(opcodeVal)
-                    } else {
-                        logUndocumentedOpcode(opcodeVal, initialPC)
-                        genericStallCycles = 1
-                        workCyclesLeft = 1
-                    }
-                }
+                val opcode = opcodes[opcodeVal] ?: throw UnhandledOpcodeException(opcodeVal)
+                pageBoundaryFlag = false
+                logger?.cpuTick(initialPC, opcodeVal, this)
+                instructionState.begin(opcodeVal, opcode, initialPC.toUnsignedInt())
+                activeInstruction = true
+                workCyclesLeft = if (opcode is Kil) 0 else (opcode.cycles - 1).coerceAtLeast(0)
         }
 
         } finally {
@@ -276,21 +263,6 @@ class Cpu(
                 _cycleCount = 0
             }
         }
-    }
-
-    private fun logUndocumentedOpcode(opcodeVal: Int, pc: Short) {
-        if (undocumentedOpcodes.add(opcodeVal)) {
-            val logEntry = "PC: ${"%04X".format(pc.toUnsignedInt())} - Undocumented opcode: 0x${"%02X".format(opcodeVal)} (treating as NOP)\n"
-            undocumentedLogBuffer.add(logEntry)
-        }
-    }
-
-    fun dumpUndocumentedOpcodes(file: File = File(UNDOCUMENTED_LOG_FILE)) {
-        if (undocumentedOpcodes.isEmpty()) return
-        val perOpcodeText = undocumentedLogBuffer.joinToString("")
-        val summary = "\nFound ${undocumentedOpcodes.size} unique undocumented opcodes: " +
-                undocumentedOpcodes.sorted().joinToString(", ") { "0x${"%02X".format(it)}" }
-        file.writeText(perOpcodeText + summary + "\n")
     }
 
     override fun stallFor(cycles: Int) {

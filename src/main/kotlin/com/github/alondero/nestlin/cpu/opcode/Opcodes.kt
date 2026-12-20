@@ -205,7 +205,7 @@ object Opcodes {
         put(0x0C, NopAbs())
         listOf(0x1C, 0x3C, 0x5C, 0x7C, 0xDC, 0xFC).forEach { put(it, NopAbsX()) }
         listOf(0x14, 0x34, 0x54, 0x74, 0xD4, 0xF4).forEach { put(it, NopZpX()) }
-        listOf(0x80, 0x82, 0x89, 0xC2, 0xE2, 0xEB).forEach { put(it, NopImm()) }
+        listOf(0x80, 0x82, 0x89, 0xC2, 0xE2).forEach { put(it, NopImm()) }
         listOf(0x1A, 0x3A, 0x5A, 0x7A, 0xDA, 0xFA).forEach { put(it, NopImplied()) }
 
         put(0xA3, Lax(IndirectX, 6, "LAX (ind,X)"))
@@ -227,7 +227,7 @@ object Opcodes {
         put(0x9E, Shx(Absolute(y = true), 5, "SHX abs,Y"))
 
         put(0x9B, Tas(Absolute(y = true), 5, "TAS abs,Y"))
-        put(0xAB, Xaa())
+        put(0xAB, LaxImmediate())
 
         put(0xBB, Las(Absolute(y = true), "LAS abs,Y"))
 
@@ -237,9 +237,9 @@ object Opcodes {
         put(0xCF, Dcp(Absolute(), 6, "DCP abs"))
         put(0xDF, Dcp(Absolute(x = true), 7, "DCP abs,X"))
         put(0xDB, Dcp(Absolute(y = true), 7, "DCP abs,Y"))
-        put(0xD3, Dcp(IndirectX, 8, "DCP (ind,X)"))
-        put(0xE3, Dcp(IndirectX, 8, "DCP (ind,X)"))
+        put(0xD3, Dcp(IndirectY, 8, "DCP (ind),Y"))
 
+        put(0xE3, Isc(IndirectX, 8, "ISC (ind,X)"))
         put(0xE7, Isc(ZeroPage(), 5, "ISC zp"))
         put(0xF7, Isc(ZeroPage(x = true), 6, "ISC zp,X"))
         put(0xEF, Isc(Absolute(), 6, "ISC abs"))
@@ -278,6 +278,12 @@ object Opcodes {
         put(0x5B, Sre(Absolute(y = true), 7, "SRE abs,Y"))
         put(0x43, Sre(IndirectX, 8, "SRE (ind,X)"))
         put(0x53, Sre(IndirectY, 8, "SRE (ind),Y"))
+
+        put(0x0B, Anc())
+        put(0x2B, Anc())
+        put(0x8B, Xaa())
+        put(0xCB, Axs())
+        put(0xEB, Sbc(Immediate, 2, "SBC #imm"))
 
         put(0x4B, Alr())
         put(0x6B, Arr())

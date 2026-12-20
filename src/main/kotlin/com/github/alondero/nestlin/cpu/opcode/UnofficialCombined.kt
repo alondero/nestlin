@@ -164,12 +164,48 @@ class Sre(
     }
 }
 
+class Anc : Opcode(cycles = 2), ReadOpcode {
+    override val addressing: Addressing = Immediate
+    override val mnemonic = "ANC #imm"
+
+    override fun applyRead(cpu: Cpu, value: Byte) {
+        val result = (cpu.registers.accumulator.toUnsignedInt() and value.toUnsignedInt()).toSignedByte()
+        cpu.registers.accumulator = result
+        cpu.processorStatus.resolveZeroAndNegativeFlags(result)
+        cpu.processorStatus.carry = result.isBitSet(7)
+    }
+
+    override fun evaluate(cpu: Cpu) {
+        applyRead(cpu, cpu.readByteAtPC())
+        cpu.workCyclesLeft = 2
+    }
+}
+
+class Axs : Opcode(cycles = 2), ReadOpcode {
+    override val addressing: Addressing = Immediate
+    override val mnemonic = "AXS #imm"
+
+    override fun applyRead(cpu: Cpu, value: Byte) {
+        val base = cpu.registers.accumulator.toUnsignedInt() and cpu.registers.indexX.toUnsignedInt()
+        val operand = value.toUnsignedInt()
+        val result = (base - operand) and 0xFF
+        cpu.registers.indexX = result.toSignedByte()
+        cpu.processorStatus.carry = base >= operand
+        cpu.processorStatus.resolveZeroAndNegativeFlags(cpu.registers.indexX)
+    }
+
+    override fun evaluate(cpu: Cpu) {
+        applyRead(cpu, cpu.readByteAtPC())
+        cpu.workCyclesLeft = 2
+    }
+}
+
 class Alr : Opcode(cycles = 2), ReadOpcode {
     override val addressing: Addressing = Immediate
     override fun applyRead(cpu: Cpu, value: Byte) {
-        cpu.registers.accumulator = (cpu.registers.accumulator.toUnsignedInt() and value.toUnsignedInt()).toSignedByte()
-        cpu.processorStatus.carry = cpu.registers.accumulator.isBitSet(7)
-        cpu.registers.accumulator = (cpu.registers.accumulator.toUnsignedInt() shr 1).toSignedByte()
+        val andResult = cpu.registers.accumulator.toUnsignedInt() and value.toUnsignedInt()
+        cpu.processorStatus.carry = (andResult and 1) != 0
+        cpu.registers.accumulator = (andResult shr 1).toSignedByte()
         cpu.processorStatus.resolveZeroAndNegativeFlags(cpu.registers.accumulator)
     }
     override val mnemonic = "ALR"
@@ -183,11 +219,14 @@ class Arr : Opcode(cycles = 2), ReadOpcode {
     override val addressing: Addressing = Immediate
     override fun applyRead(cpu: Cpu, value: Byte) {
         val oldCarry = cpu.processorStatus.carry
-        cpu.registers.accumulator = (cpu.registers.accumulator.toUnsignedInt() and value.toUnsignedInt()).toSignedByte()
-        cpu.processorStatus.carry = cpu.registers.accumulator.isBitSet(0)
-        cpu.registers.accumulator = (cpu.registers.accumulator.toUnsignedInt() shr 1).toSignedByte()
-        if (oldCarry) cpu.registers.accumulator = (cpu.registers.accumulator.toUnsignedInt() or 0x80).toSignedByte()
+        val andResult = cpu.registers.accumulator.toUnsignedInt() and value.toUnsignedInt()
+        val rotated = (andResult shr 1) or if (oldCarry) 0x80 else 0
+        cpu.registers.accumulator = rotated.toSignedByte()
         cpu.processorStatus.resolveZeroAndNegativeFlags(cpu.registers.accumulator)
+        val bit6 = (rotated and 0x40) != 0
+        val bit5 = (rotated and 0x20) != 0
+        cpu.processorStatus.carry = bit6
+        cpu.processorStatus.overflow = bit6 != bit5
     }
     override val mnemonic = "ARR"
     override fun evaluate(cpu: Cpu) {

@@ -13,6 +13,7 @@
 - The 6502 RESET sequence occupies seven bus cycles. A power reset and a soft reset share the microcoded vector-fetch sequence, but they differ in how much machine state they clear. The program counter is not redirected synchronously; the first post-reset instruction fetch happens after the sequence completes.
 - Dynamic page-cross cycles are discovered by the addressing mode and consumed once by the executing opcode. The shared page-cross flag is reset before each opcode so a bonus cycle cannot leak into a later non-indexed instruction.
 - Stores do not add a page-cross cycle; indexed reads and compatible read-modify-write forms follow the real 6502 cycle table. The indirect JMP page-boundary wrap is hardware behaviour and is implemented deliberately.
+- CPU dispatch covers all 256 opcode byte values because the 2A03 decodes every byte. Stable unofficial opcodes follow their documented NMOS 6502 operation. The analogue-unstable immediate forms use an explicit deterministic policy equivalent to the conventional magic constant `$FF`: XAA (`$8B`) computes `A = X AND #imm`, and LAX immediate (`$AB`) loads `#imm` into both A and X. A missing dispatch-table entry is a defect and throws rather than silently degrading to NOP; production code must not write undocumented-opcode discovery artifacts.
 
 ### Interrupts and stalls
 

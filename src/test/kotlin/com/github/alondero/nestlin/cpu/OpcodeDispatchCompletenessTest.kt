@@ -11,7 +11,7 @@ import java.util.Locale
 class OpcodeDispatchCompletenessTest {
 
     @Test
-    fun `indexed dispatch preserves every original opcode object and null slot`() {
+    fun `indexed dispatch preserves every opcode object`() {
         for (code in 0..0xFF) {
             assertSame(Opcodes.map[code], Opcodes[code], String.format(Locale.ROOT, "opcode 0x%02X", code))
         }
@@ -25,27 +25,19 @@ class OpcodeDispatchCompletenessTest {
     }
 
     @Test
-    fun `dispatch table covers exactly the 252 currently-mapped opcodes`() {
+    fun `dispatch table covers every one of the 256 opcode byte values`() {
         val mapped = Opcodes.map.keys.toSet()
         assertThat(
             "Opcodes.map size — if this changes, the test was wrong about the baseline",
-            mapped.size, equalTo(252),
+            mapped.size, equalTo(256),
         )
     }
 
     @Test
-    fun `the 4 unmapped opcodes match the expected set`() {
+    fun `no opcode byte value is unmapped`() {
         val mapped = Opcodes.map.keys.toSet()
         val unmapped = (0..0xFF).filter { it !in mapped }.toSet()
-        val expectedUnmapped = setOf(0x0B, 0x2B, 0x8B, 0xCB)
-        assertThat(unmapped, equalTo(expectedUnmapped))
+        assertThat(unmapped, equalTo(emptySet()))
     }
 
-    @Test
-    fun `expectedUnmapped constant matches the derived set`() {
-        val mapped = Opcodes.map.keys.toSet()
-        val unmapped = (0..0xFF).filter { it !in mapped }.toSet()
-        val expectedUnmapped = setOf(0x0B, 0x2B, 0x8B, 0xCB)
-        assertThat(unmapped, equalTo(expectedUnmapped))
-    }
 }

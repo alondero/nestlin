@@ -18,6 +18,7 @@ class Logger {
         opcodeLog[0x08] = {"${nValue()} ${nValue()}  PHP"}
         opcodeLog[0x09] = {"${it.byte1} ${nValue()}  ORA #$${it.byte1}"}
         opcodeLog[0x0a] = {"${nValue()} ${nValue()}  ASL A"}
+        opcodeLog[0x0b] = {"${it.byte1} ${nValue()}  *ANC #$${it.byte1}"}
         opcodeLog[0x0d] = {"${it.byte1} ${it.byte2}  ORA $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x0e] = {"${it.byte1} ${it.byte2}  ASL $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x10] = {"${it.byte1} ${nValue()}  BPL $${it.progc}"}
@@ -37,6 +38,7 @@ class Logger {
         opcodeLog[0x29] = {"${it.byte1} ${nValue()}  AND #$${it.byte1}"}
         opcodeLog[0x2a] = {"${nValue()} ${nValue()}  ROL A"}
         opcodeLog[0x2c] = {"${it.byte1} ${it.byte2}  BIT $${it.byte2}${it.byte1} = ${format(it.cpu.registers.indexY)}"}
+        opcodeLog[0x2b] = {"${it.byte1} ${nValue()}  *ANC #$${it.byte1}"}
         opcodeLog[0x2d] = {"${it.byte1} ${it.byte2}  AND $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x2e] = {"${it.byte1} ${it.byte2}  ROL $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x30] = {"${it.byte1} ${nValue()}  BMI $${it.progc}"}
@@ -55,6 +57,7 @@ class Logger {
         opcodeLog[0x49] = {"${it.byte1} ${nValue()}  EOR #$${it.byte1}"}
         opcodeLog[0x4a] = {"${nValue()} ${nValue()}  LSR A"}
         opcodeLog[0x4c] = {"${it.byte1} ${it.byte2}  JMP $${it.byte2}${it.byte1}"}
+        opcodeLog[0x4b] = {"${it.byte1} ${nValue()}  *ALR #$${it.byte1}"}
         opcodeLog[0x4d] = {"${it.byte1} ${it.byte2}  EOR $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x4e] = {"${it.byte1} ${it.byte2}  LSR $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x50] = {"${it.byte1} ${nValue()}  BVC $${it.progc}"}
@@ -70,6 +73,7 @@ class Logger {
         opcodeLog[0x66] = {"${it.byte1} ${nValue()}  ROR $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x6a] = {"${nValue()} ${nValue()}  ROR A"}
         opcodeLog[0x6c] = { jumpIndirectOp(it) }
+        opcodeLog[0x6b] = {"${it.byte1} ${nValue()}  *ARR #$${it.byte1}"}
         opcodeLog[0x6d] = {"${it.byte1} ${it.byte2}  ADC $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x6e] = {"${it.byte1} ${it.byte2}  ROR $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x68] = {"${nValue()} ${nValue()}  PLA"}
@@ -90,6 +94,7 @@ class Logger {
         opcodeLog[0x8a] = {"${nValue()} ${nValue()}  TXA"}
         opcodeLog[0x8c] = {"${it.byte1} ${it.byte2}  STY $${it.byte2}${it.byte1} = ${format(it.cpu.registers.indexY)}"}
         opcodeLog[0x8d] = {"${it.byte1} ${it.byte2}  STA $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
+        opcodeLog[0x8b] = {"${it.byte1} ${nValue()}  *XAA #$${it.byte1}"}
         opcodeLog[0x8e] = {"${it.byte1} ${it.byte2}  STX $${it.byte2}${it.byte1} = ${format(it.cpu.registers.indexX)}"}
         opcodeLog[0x90] = {"${it.byte1} ${nValue()}  BCC $${it.progc}"}
         opcodeLog[0x91] = { indirectYOp(it, "STA")}
@@ -113,6 +118,7 @@ class Logger {
         opcodeLog[0xad] = {"${it.byte1} ${it.byte2}  LDA $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0xae] = {"${it.byte1} ${it.byte2}  LDX $${it.byte2}${it.byte1} = ${format(it.cpu.registers.indexX)}"}
         opcodeLog[0xb0] = {"${it.byte1} ${nValue()}  BCS $${it.progc}"}
+        opcodeLog[0xab] = {"${it.byte1} ${nValue()}  *LAX #$${it.byte1}"}
         opcodeLog[0xb1] = { indirectYOp(it, "LDA")}
         opcodeLog[0xb4] = { zeroPagedXOp(it, "LDY")}
         opcodeLog[0xb5] = { zeroPagedXOp(it, "LDA")}
@@ -131,12 +137,14 @@ class Logger {
         opcodeLog[0xc6] = {"${it.byte1} ${nValue()}  DEC $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0xc8] = {"${nValue()} ${nValue()}  INY"}
         opcodeLog[0xc9] = {"${it.byte1} ${nValue()}  CMP #$${it.byte1}"}
+        opcodeLog[0xcb] = {"${it.byte1} ${nValue()}  *AXS #$${it.byte1}"}
         opcodeLog[0xca] = {"${nValue()} ${nValue()}  DEX"}
         opcodeLog[0xcc] = {"${it.byte1} ${it.byte2}  CPY $${it.byte2}${it.byte1} = ${format(it.cpu.registers.indexY)}"}
         opcodeLog[0xcd] = {"${it.byte1} ${it.byte2}  CMP $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0xce] = {"${it.byte1} ${it.byte2}  DEC $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0xd0] = {"${it.byte1} ${nValue()}  BNE $${it.progc}"}
         opcodeLog[0xd1] = { indirectYOp(it, "CMP")}
+        opcodeLog[0xd3] = { unofficialIndirectYOp(it, "DCP")}
         opcodeLog[0xd5] = { zeroPagedXOp(it, "CMP")}
         opcodeLog[0xd6] = { zeroPagedXOp(it, "DEC")}
         opcodeLog[0xd8] = {"${nValue()} ${nValue()}  CLD"}
@@ -145,12 +153,14 @@ class Logger {
         opcodeLog[0xde] = { absoluteXOp(it, "DEC")}
         opcodeLog[0xe0] = {"${it.byte1} ${nValue()}  CPX #$${it.byte1}"}
         opcodeLog[0xe1] = { indirectXOp(it, "SBC")}
+        opcodeLog[0xe3] = { unofficialIndirectXOp(it, "ISC")}
         opcodeLog[0xe4] = {"${it.byte1} ${nValue()}  CPX $${it.byte1} = ${format(it.cpu.registers.indexX)}"}
         opcodeLog[0xe5] = {"${it.byte1} ${nValue()}  SBC $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0xe6] = {"${it.byte1} ${nValue()}  INC $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0xe8] = {"${nValue()} ${nValue()}  INX"}
         opcodeLog[0xe9] = {"${it.byte1} ${nValue()}  SBC #$${it.byte1}"}
         opcodeLog[0xea] = {"${nValue()} ${nValue()}  NOP"}
+        opcodeLog[0xeb] = {"${it.byte1} ${nValue()}  *SBC #$${it.byte1}"}
         opcodeLog[0xec] = {"${it.byte1} ${it.byte2}  CPX $${it.byte2}${it.byte1} = ${format(it.cpu.registers.indexX)}"}
         opcodeLog[0xed] = {"${it.byte1} ${it.byte2}  SBC $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0xee] = {"${it.byte1} ${it.byte2}  INC $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
@@ -165,6 +175,7 @@ class Logger {
     }
 
     private fun unofficialIndirectXOp(args: Arguments, op: String) = indirectXOp(args, op, unofficial = true)
+    private fun unofficialIndirectYOp(args: Arguments, op: String) = indirectYOp(args, op, unofficial = true)
 
     private fun indirectXOp(args: Arguments, op: String, unofficial: Boolean = false): String {
         val resolution = TraceAddressing(args.cpu).indirectX()
@@ -172,9 +183,10 @@ class Logger {
         return "${args.byte1} ${nValue()}  $marker$op (\$${args.byte1},X) @ ${"%02X".format(resolution.pointer)} = ${"%04X".format(resolution.address)} = ${resolution.value.toHexString()}"
     }
 
-    private fun indirectYOp(args: Arguments, op: String): String {
+    private fun indirectYOp(args: Arguments, op: String, unofficial: Boolean = false): String {
         val resolution = TraceAddressing(args.cpu).indirectY()
-        return "${args.byte1} ${nValue()}  $op (\$${args.byte1}),Y = ${"%04X".format(resolution.baseAddress)} @ ${"%04X".format(resolution.address)} = ${resolution.value.toHexString()}"
+        val marker = if (unofficial) "*" else ""
+        return "${args.byte1} ${nValue()}  $marker$op (\$${args.byte1}),Y = ${"%04X".format(resolution.baseAddress)} @ ${"%04X".format(resolution.address)} = ${resolution.value.toHexString()}"
     }
 
     private fun jumpIndirectOp(args: Arguments): String {
