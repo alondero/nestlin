@@ -251,7 +251,6 @@ class CpuResetSequenceTest {
             dos.writeByte(cpu.registers.indexY.toInt())
             dos.writeShort(cpu.registers.programCounter.toInt())
             dos.writeByte(cpu.processorStatus.asByte().toInt())
-            dos.writeBoolean(cpu.processorStatus.breakCommand)
             dos.writeInt(cpu.workCyclesLeft)
             dos.writeBoolean(cpu.pageBoundaryFlag)
             dos.writeBoolean(cpu.idle)

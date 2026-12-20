@@ -409,10 +409,8 @@ internal class MicrocodedInstruction(private val cpu: Cpu) {
                 cpu.registers.stackPointer--
             }
             5 -> {
-                cpu.processorStatus.breakCommand = true
-                write(0x100 or cpu.registers.stackPointer.toUnsignedInt(), cpu.processorStatus.asByte())
+                write(0x100 or cpu.registers.stackPointer.toUnsignedInt(), cpu.processorStatus.asSoftwarePushByte())
                 cpu.registers.stackPointer--
-                cpu.processorStatus.breakCommand = false
             }
             6 -> pointerLow = read(0xFFFE).toUnsignedInt()
             7 -> {

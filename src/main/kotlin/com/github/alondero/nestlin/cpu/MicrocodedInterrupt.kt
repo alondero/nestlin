@@ -32,8 +32,7 @@ internal class MicrocodedInterrupt(private val cpu: Cpu) {
             3 -> cpu.memory[0x100 or initialSp] = (startPc shr 8).toSignedByte()
             4 -> cpu.memory[0x100 or ((initialSp - 1) and 0xFF)] = startPc.toSignedByte()
             5 -> {
-                val status = cpu.processorStatus.asByte().toUnsignedInt() and 0xEF
-                cpu.memory[0x100 or ((initialSp - 2) and 0xFF)] = status.toSignedByte()
+                cpu.memory[0x100 or ((initialSp - 2) and 0xFF)] = cpu.processorStatus.asInterruptPushByte()
             }
             6 -> vectorLow = cpu.memory[vector].toUnsignedInt()
             7 -> {

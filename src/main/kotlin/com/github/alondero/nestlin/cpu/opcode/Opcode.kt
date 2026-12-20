@@ -132,14 +132,12 @@ class NopImplied : Opcode(cycles = 2) {
 class Break : Opcode(cycles = 7) {
     override val mnemonic = "BRK"
     override fun evaluate(cpu: Cpu) {
-        cpu.processorStatus.breakCommand = true
         cpu.registers.programCounter++
         cpu.registers.programCounter.toUnsignedInt().apply {
             cpu.push((this shr 8).toSignedByte())
             cpu.push((this and 0xFF).toSignedByte())
         }
-        cpu.push(cpu.processorStatus.asByte())
-        cpu.processorStatus.breakCommand = false
+        cpu.push(cpu.processorStatus.asSoftwarePushByte())
         cpu.registers.programCounter = cpu.memory[0xFFFE, 0xFFFF]
         cpu.processorStatus.interruptDisable = true
         cpu.workCyclesLeft = 7

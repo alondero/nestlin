@@ -15,12 +15,49 @@ import java.nio.file.Path
 class SaveStateMigrationTest {
 
     @Test
-    fun `SaveState VERSION is 12 for the deferred $4017 reset pending write`() {
-        assertThat(SaveState.VERSION, equalTo(12))
+    fun `SaveState VERSION is 13 for explicit status push semantics`() {
+        assertThat(SaveState.VERSION, equalTo(13))
     }
 
     @Test
-    fun `v11 save loads into v12 code without offset desync`() {
+    fun `v13 CPU status layout omits the legacy break side-channel byte`() {
+        val v12Bytes = ByteArrayOutputStream().also { out ->
+            Nestlin().apply {
+                loadBytes(TestRoms.nestestBytes())
+                powerReset()
+                SaveState.save(this, out, version = 12)
+            }
+        }.toByteArray()
+        val v13Bytes = ByteArrayOutputStream().also { out ->
+            Nestlin().apply {
+                loadBytes(TestRoms.nestestBytes())
+                powerReset()
+                SaveState.save(this, out, version = 13)
+            }
+        }.toByteArray()
+
+        assertThat(v13Bytes.size, equalTo(v12Bytes.size - 1))
+    }
+
+    @Test
+    fun `v12 save with legacy break side-channel loads into current code`() {
+        val bytes = ByteArrayOutputStream().also { out ->
+            Nestlin().apply {
+                loadBytes(TestRoms.nestestBytes())
+                powerReset()
+                SaveState.save(this, out, version = 12)
+            }
+        }.toByteArray()
+
+        Nestlin().apply {
+            loadBytes(TestRoms.nestestBytes())
+            powerReset()
+            SaveState.load(this, ByteArrayInputStream(bytes))
+        }
+    }
+
+    @Test
+    fun `v11 save loads into current code without offset desync`() {
         val source = com.github.alondero.nestlin.apu.FrameCounter().apply {
             region = com.github.alondero.nestlin.Region.NTSC
             mode = com.github.alondero.nestlin.apu.FrameCounter.Mode.FIVE_STEP

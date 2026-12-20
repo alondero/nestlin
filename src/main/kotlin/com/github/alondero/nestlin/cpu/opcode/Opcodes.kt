@@ -57,7 +57,7 @@ object Opcodes {
         put(0xF9, Sbc(Absolute(y = true), 4, "SBC abs,Y"))
         put(0xFD, Sbc(Absolute(x = true), 4, "SBC abs,X"))
 
-        put(0x08, Push({ it.processorStatus.asByte() }, "PHP"))
+        put(0x08, Push({ it.processorStatus.asSoftwarePushByte() }, "PHP"))
         put(0x48, Push({ it.registers.accumulator }, "PHA"))
 
         put(0x01, Logic(IndirectX, { a, m -> (a or m) and 0xff }, 6, "ORA (ind,X)"))
