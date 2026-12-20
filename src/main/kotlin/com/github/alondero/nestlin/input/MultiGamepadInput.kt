@@ -12,6 +12,8 @@ internal class MultiGamepadInput(
         .zip(Player.entries)
         .associate { (ctrl, player) -> player to GamepadPortBinding(player, ctrl, config) }
 
+    private val bindingList = bindings.values.toList()
+
     var captureListener: ((Player, GamepadBinding) -> Unit)? = null
         set(value) {
             field = value
@@ -76,10 +78,12 @@ internal class MultiGamepadInput(
 
     fun poll() {
         if (!initialized) return
-        bindings.values.toList().forEach { binding ->
-            if (!binding.poll()) {
+        var index = 0
+        while (index < bindingList.size) {
+            if (!bindingList[index].poll()) {
                 refreshControllers()
             }
+            index++
         }
     }
 

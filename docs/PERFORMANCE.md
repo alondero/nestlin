@@ -459,6 +459,26 @@ RetroAchievements progress pairing, and a real 605-frame capture whose newest
 snapshot was written into reused storage. That full-ring snapshot reloads and
 continues deterministically.
 
+
+## Gamepad polling allocation follow-up (issue #348)
+
+Measured 2026-12-20 on this Linux VM with JDK 21. The fake polled device exposed
+one mixed-case POV/hat component, one analog stick axis and one digital button.
+Before the change, 1,000 warmed steady-state polls allocated 152,000 bytes
+(152 bytes/poll). After storing the POV enum directly, using allocation-free
+case-insensitive component matching and polling a fixed precomputed binding list
+without iterator or defensive-copy allocation, 1,000 measured polls allocated zero bytes after a
+10,000-poll warm-up. The guard budgets below 1 KiB across those 1,000 polls to
+avoid platform-specific measurement noise while still rejecting the removed
+per-poll allocation.
+
+The measurement covers unchanged steady-state input only. Direction transitions
+still resolve custom bindings and state keys, but no longer construct singleton
+direction sets, comparison sets or the intermediate pressed-button map. Polling
+rate, analog deadzones, digital fallback behavior, multi-gamepad routing and
+capture semantics are unchanged. Native JInput/driver allocations outside the
+Java heap are outside this measurement.
+
 ## Audio pipeline (issue #324)
 
 ### Production table completion, 2026-12-20
@@ -613,7 +633,8 @@ Do not treat this PR's allocation evidence as completion of that work.
 ### Equivalence coverage and fixture ownership
 
 - Exact-table raw Double-bit checks cover all pulse sums and 32,768 TND tuples;
-  boundary tests reject negative, one-past-maximum and extreme Int inputs.
+  boundary tests compare negative, one-past-maximum and extreme Int inputs with
+  the original formula fallback.
 - Public save/load tests mutate serialized channel amplitude fields and compare
   pulse/noise/DMC PCM against the prior mixer for values 16, 31, 128, -1 and both
   Int extremes. They reproduced the bounds/aliasing regression before the fix.

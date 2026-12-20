@@ -73,7 +73,7 @@ class GamepadEventClassifierTest {
         val binding = GamepadEventClassifier.povTransition(
             componentId = "pov",
             value = 0.25f,
-            previousActive = emptySet(),
+            previous = null,
         )
         assertThat(binding, equalTo(GamepadBinding.Pov("pov", PovDirection.N)))
     }
@@ -83,7 +83,7 @@ class GamepadEventClassifierTest {
         val binding = GamepadEventClassifier.povTransition(
             componentId = "pov",
             value = 0.25f,
-            previousActive = setOf(PovDirection.N),
+            previous = PovDirection.N,
         )
         assertThat(binding, equalTo(null))
     }
@@ -93,7 +93,7 @@ class GamepadEventClassifierTest {
         val binding = GamepadEventClassifier.povTransition(
             componentId = "pov",
             value = 0.25f,
-            previousActive = setOf(PovDirection.NW),
+            previous = PovDirection.NW,
         )
         assertThat(binding, equalTo(GamepadBinding.Pov("pov", PovDirection.N)))
     }

@@ -16,7 +16,7 @@ internal class GamepadPortBinding(
 
     private val previousButtonStates = mutableMapOf<String, Boolean>()
     private val previousAxisStates = mutableMapOf<String, AxisDirection?>()
-    private val previousPovStates = mutableMapOf<String, Set<PovDirection>>()
+    private val previousPovStates = mutableMapOf<String, PovDirection>()
 
     fun attachController(controller: Controller) {
         jinputController = controller
@@ -47,9 +47,9 @@ internal class GamepadPortBinding(
             }
             for (component in gamepad.components) {
                 val value = component.pollData
-                val id = component.identifier.name.lowercase()
+                val id = component.identifier.name
                 when {
-                    id.contains("pov") || id.contains("hat") -> processPov(component, value)
+                    containsIgnoreCase(id, "pov") || containsIgnoreCase(id, "hat") -> processPov(component, value)
                     component.isAnalog -> processAxis(component, value)
                     else -> processButton(component, value)
                 }
@@ -138,37 +138,47 @@ internal class GamepadPortBinding(
 
     private fun processPovByValue(componentId: String, value: Float) {
         val current = GamepadEventClassifier.povDirection(value)
-        val previous = previousPovStates[componentId] ?: emptySet()
+        val previous = previousPovStates[componentId]
 
         if (captureListener != null) {
             GamepadEventClassifier.povTransition(componentId, value, previous)
                 ?.let { captureListener?.invoke(it) }
-            previousPovStates[componentId] = setOf(current)
+            previousPovStates[componentId] = current
             return
         }
 
-        previousPovStates[componentId] = setOf(current)
-        if (setOf(current) == previous) return
+        if (current == previous) return
+        previousPovStates[componentId] = current
 
-        val pressed: Map<NesController.Button, Boolean> = mapOf(
-            nesFor(componentId, PovDirection.N, NesController.Button.UP) to isCardinalOrDiagonalOf(current, NesController.Button.UP),
-            nesFor(componentId, PovDirection.S, NesController.Button.DOWN) to isCardinalOrDiagonalOf(current, NesController.Button.DOWN),
-            nesFor(componentId, PovDirection.W, NesController.Button.LEFT) to isCardinalOrDiagonalOf(current, NesController.Button.LEFT),
-            nesFor(componentId, PovDirection.E, NesController.Button.RIGHT) to isCardinalOrDiagonalOf(current, NesController.Button.RIGHT),
-        )
-        pressed.forEach { (nesButton, isActive) ->
-            updateAxisButton("${componentId}_${nesButton.name}", isActive, nesButton)
+        val northTarget = nesFor(componentId, PovDirection.N, NesController.Button.UP)
+        val southTarget = nesFor(componentId, PovDirection.S, NesController.Button.DOWN)
+        val westTarget = nesFor(componentId, PovDirection.W, NesController.Button.LEFT)
+        val eastTarget = nesFor(componentId, PovDirection.E, NesController.Button.RIGHT)
+
+        if (northTarget != southTarget && northTarget != westTarget && northTarget != eastTarget) {
+            updatePovButton(componentId, northTarget, isCardinalOrDiagonalOf(current, NesController.Button.UP))
         }
+        if (southTarget != westTarget && southTarget != eastTarget) {
+            updatePovButton(componentId, southTarget, isCardinalOrDiagonalOf(current, NesController.Button.DOWN))
+        }
+        if (westTarget != eastTarget) {
+            updatePovButton(componentId, westTarget, isCardinalOrDiagonalOf(current, NesController.Button.LEFT))
+        }
+        updatePovButton(componentId, eastTarget, isCardinalOrDiagonalOf(current, NesController.Button.RIGHT))
+    }
+
+    private fun updatePovButton(componentId: String, nesButton: NesController.Button, pressed: Boolean) {
+        updateAxisButton("${componentId}_${nesButton.name}", pressed, nesButton)
     }
 
     private fun nesFor(componentId: String, dir: PovDirection, defaultNes: NesController.Button): NesController.Button =
         config.getButtonForBinding(GamepadBinding.Pov(componentId, dir)) ?: defaultNes
 
     internal fun isCardinalOrDiagonalOf(current: PovDirection, nesButton: NesController.Button): Boolean = when (nesButton) {
-        NesController.Button.UP -> current in setOf(PovDirection.N, PovDirection.NW, PovDirection.NE)
-        NesController.Button.DOWN -> current in setOf(PovDirection.S, PovDirection.SW, PovDirection.SE)
-        NesController.Button.LEFT -> current in setOf(PovDirection.W, PovDirection.NW, PovDirection.SW)
-        NesController.Button.RIGHT -> current in setOf(PovDirection.E, PovDirection.NE, PovDirection.SE)
+        NesController.Button.UP -> current == PovDirection.N || current == PovDirection.NW || current == PovDirection.NE
+        NesController.Button.DOWN -> current == PovDirection.S || current == PovDirection.SW || current == PovDirection.SE
+        NesController.Button.LEFT -> current == PovDirection.W || current == PovDirection.NW || current == PovDirection.SW
+        NesController.Button.RIGHT -> current == PovDirection.E || current == PovDirection.NE || current == PovDirection.SE
         else -> false
     }
 
@@ -201,5 +211,12 @@ internal class GamepadPortBinding(
             previousButtonStates[key] = pressed
             nesController.setButton(nesButton, pressed)
         }
+    }
+
+    private fun containsIgnoreCase(value: String, token: String): Boolean {
+        for (offset in 0..value.length - token.length) {
+            if (value.regionMatches(offset, token, 0, token.length, ignoreCase = true)) return true
+        }
+        return false
     }
 }
