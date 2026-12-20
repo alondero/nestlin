@@ -574,6 +574,7 @@ tasks.register("validateTaskGraph") {
             "shadowJar" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "diverge" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "opcodeBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
+            "coreBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "raBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "bootcheck" to listOf("writeNativeRaManifest", "copyNativeRa"),
         )

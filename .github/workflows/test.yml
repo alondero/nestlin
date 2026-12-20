@@ -27,6 +27,9 @@ jobs:
       - name: Validate Gradle task graph
         run: ./gradlew validateTaskGraph
 
+      - name: Validate combined test/coreBench task graph
+        run: ./gradlew test --tests 'com.github.alondero.nestlin.UnsignedOpsTest' coreBench -Pframes=1 -Pwarmup=0 --warning-mode=fail
+
       - name: Resolve build + shadowJar DAG with strict warnings
         run: ./gradlew build shadowJar --dry-run --warning-mode=fail
 
