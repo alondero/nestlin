@@ -55,6 +55,7 @@ object Fm2Format {
         sb.appendLine("port0 ${movie.port0}")
         sb.appendLine("port1 ${movie.port1}")
         sb.appendLine("port2 ${movie.port2}")
+        movie.savestateBase64?.takeIf { it.isNotEmpty() }?.let { sb.appendLine("savestate $it") }
         movie.inputs.forEach { sb.appendLine(encodeLine(it, movie)) }
         return sb.toString()
     }
@@ -70,6 +71,7 @@ object Fm2Format {
         var port0 = Movie.PORT_GAMEPAD
         var port1 = Movie.PORT_GAMEPAD
         var port2 = Movie.PORT_NONE
+        var savestateBase64: String? = null
         val inputs = mutableListOf<MovieInput>()
 
         text.lineSequence().forEach { raw ->
@@ -91,13 +93,14 @@ object Fm2Format {
                         "port0" -> port0 = value.toIntOrNull() ?: port0
                         "port1" -> port1 = value.toIntOrNull() ?: port1
                         "port2" -> port2 = value.toIntOrNull() ?: port2
+                        "savestate" -> savestateBase64 = value.takeIf { it.isNotEmpty() }
                     }
                 }
             }
         }
         return Movie(
             romFilename, romChecksum, palFlag, rerecordCount, guid,
-            fourscore, port0, port1, port2, emuVersion, inputs,
+            fourscore, port0, port1, port2, emuVersion, inputs, savestateBase64,
         )
     }
 

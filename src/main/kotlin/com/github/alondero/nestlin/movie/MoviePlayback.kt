@@ -2,7 +2,24 @@ package com.github.alondero.nestlin.movie
 
 import com.github.alondero.nestlin.Memory
 import com.github.alondero.nestlin.Nestlin
+import com.github.alondero.nestlin.SaveState
 import com.github.alondero.nestlin.ZAPPER_BRIGHTNESS_THRESHOLD
+import java.io.ByteArrayInputStream
+
+internal fun validateMoviePlayback(movie: Movie, nestlin: Nestlin? = null) {
+    validateMovieInputDevices(movie)
+    val anchor = MovieAnchor.decode(movie)
+    if (anchor != null && nestlin != null) {
+        SaveState.validateHeader(nestlin, ByteArrayInputStream(anchor))
+    }
+}
+
+internal fun loadMovieAnchorIfPresent(nestlin: Nestlin, movie: Movie): Boolean {
+    val anchor = MovieAnchor.decode(movie) ?: return false
+    nestlin.initialiseCartridgeForSaveStateLoad()
+    nestlin.loadState(ByteArrayInputStream(anchor))
+    return true
+}
 
 internal fun validateMovieInputDevices(movie: Movie) {
     validateMoviePort(movie.port0)

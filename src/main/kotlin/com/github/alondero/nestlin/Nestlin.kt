@@ -147,6 +147,11 @@ class Nestlin {
         rewind.clearBuffer()
     }
 
+    internal fun initialiseCartridgeForSaveStateLoad() {
+        val game = cpu.currentGame ?: throw IllegalStateException("No game loaded; cannot load state")
+        memory.readCartridge(game)
+    }
+
     fun unload() {
         if (loadedRom == null) return
         memory.cheatEngine.replace(emptyList())

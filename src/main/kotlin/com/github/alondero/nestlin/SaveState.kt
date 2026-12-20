@@ -1,10 +1,12 @@
 package com.github.alondero.nestlin
 
+import com.github.alondero.nestlin.gamepak.GamePak
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInput
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -15,6 +17,7 @@ object SaveState {
     private const val MIN_SUPPORTED_VERSION = 4
 
     const val MAX_RA_PROGRESS_BYTES: Int = 1 * 1024 * 1024
+    const val MAX_MAPPER_STATE_BYTES: Int = 1 * 1024 * 1024
 
     fun interface ProgressCapture {
         fun capture(): ByteArray?
@@ -92,27 +95,7 @@ object SaveState {
             ?: throw IllegalStateException("No game loaded; cannot load state")
 
         val dis = DataInputStream(input)
-        val magic = dis.readInt()
-        if (magic != MAGIC) {
-            throw IncompatibleSaveStateException("Not a Nestlin save state (bad magic: ${"%08X".format(magic)})")
-        }
-        val version = dis.readInt()
-        if (version < MIN_SUPPORTED_VERSION || version > VERSION) {
-            throw IncompatibleSaveStateException("Unsupported save state version $version (expected $MIN_SUPPORTED_VERSION..$VERSION)")
-        }
-        val romCrc = dis.readLong()
-        if (romCrc != game.crc.value) {
-            throw IncompatibleSaveStateException(
-                "Save state ROM mismatch: state was made on CRC ${"%08X".format(romCrc)}, " +
-                "but ${"%08X".format(game.crc.value)} is loaded"
-            )
-        }
-        val mapperId = dis.readInt()
-        if (mapperId != game.header.mapper) {
-            throw IncompatibleSaveStateException(
-                "Save state mapper mismatch: state mapper=$mapperId, current mapper=${game.header.mapper}"
-            )
-        }
+        val version = readValidatedHeader(dis, game)
 
         nestlin.cpu.loadState(dis, version)
         nestlin.cpu.interruptController.loadState(dis)
@@ -137,6 +120,11 @@ object SaveState {
         }
 
         val mapperLen = dis.readInt()
+        if (mapperLen < 0 || mapperLen > MAX_MAPPER_STATE_BYTES) {
+            throw IncompatibleSaveStateException(
+                "Mapper state length $mapperLen is invalid (expected 0..$MAX_MAPPER_STATE_BYTES)"
+            )
+        }
         val mapperBytes = ByteArray(mapperLen)
         dis.readFully(mapperBytes)
         val mapper = nestlin.memory.mapper
@@ -168,6 +156,41 @@ object SaveState {
         } else {
             restoreProgress.restore(null)
         }
+    }
+
+    internal fun validateHeader(nestlin: Nestlin, input: InputStream) {
+        val game = nestlin.cpu.currentGame
+            ?: throw IllegalStateException("No game loaded; cannot load state")
+        try {
+            readValidatedHeader(DataInputStream(input), game)
+        } catch (_: EOFException) {
+            throw IncompatibleSaveStateException("Truncated save state header")
+        }
+    }
+
+    private fun readValidatedHeader(dis: DataInputStream, game: GamePak): Int {
+        val magic = dis.readInt()
+        if (magic != MAGIC) {
+            throw IncompatibleSaveStateException("Not a Nestlin save state (bad magic: ${"%08X".format(magic)})")
+        }
+        val version = dis.readInt()
+        if (version < MIN_SUPPORTED_VERSION || version > VERSION) {
+            throw IncompatibleSaveStateException("Unsupported save state version $version (expected $MIN_SUPPORTED_VERSION..$VERSION)")
+        }
+        val romCrc = dis.readLong()
+        if (romCrc != game.crc.value) {
+            throw IncompatibleSaveStateException(
+                "Save state ROM mismatch: state was made on CRC ${"%08X".format(romCrc)}, " +
+                "but ${"%08X".format(game.crc.value)} is loaded"
+            )
+        }
+        val mapperId = dis.readInt()
+        if (mapperId != game.header.mapper) {
+            throw IncompatibleSaveStateException(
+                "Save state mapper mismatch: state mapper=$mapperId, current mapper=${game.header.mapper}"
+            )
+        }
+        return version
     }
 
     private fun writeDeviceType(dos: DataOutputStream, type: com.github.alondero.nestlin.input.InputDevice.DeviceType) {

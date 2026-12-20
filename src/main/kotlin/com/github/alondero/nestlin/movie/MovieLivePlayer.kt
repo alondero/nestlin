@@ -11,6 +11,7 @@ class MovieLivePlayer(
     private var nextRow: Int = 0
 
     private var previousInputConfiguration: Memory.InputConfiguration? = null
+    private var previousBatteryRam: Memory.BatteryRamSnapshot? = null
 
     private var framesDriven: Int = 0
 
@@ -31,6 +32,10 @@ class MovieLivePlayer(
 
     fun start() {
         if (previousInputConfiguration == null) {
+            previousBatteryRam = nestlin.memory.snapshotBatteryRam()
+        }
+        loadMovieAnchorIfPresent(nestlin, movie)
+        if (previousInputConfiguration == null) {
             previousInputConfiguration = configureMovieInputDevices(nestlin, movie)
         }
         nextRow = 0
@@ -47,6 +52,8 @@ class MovieLivePlayer(
         nestlin.ppu.removeFrameCompletionListener(latchHook)
         previousInputConfiguration?.let { nestlin.memory.restoreInputConfiguration(it) }
         previousInputConfiguration = null
+        previousBatteryRam?.let { nestlin.memory.restoreBatteryRam(it) }
+        previousBatteryRam = null
         nestlin.clearRewindHistory()
     }
 }

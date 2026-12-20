@@ -9,8 +9,14 @@ class MovieRecorder(
 ) {
     private val inputs = mutableListOf<MovieInput>()
     private var fourscore = false
+    private var savestateBase64: String? = null
 
     val frameCount: Int get() = inputs.size
+
+    fun captureAnchor(nestlin: Nestlin) {
+        require(inputs.isEmpty()) { "Capture the savestate anchor before recording input frames" }
+        savestateBase64 = MovieAnchor.capture(nestlin)
+    }
 
     fun captureFrame(nestlin: Nestlin) {
         fourscore = nestlin.memory.usesFourScore()
@@ -31,5 +37,6 @@ class MovieRecorder(
             palFlag = palFlag,
             fourscore = fourscore,
             inputs = inputs.toList(),
+            savestateBase64 = savestateBase64,
         )
 }
