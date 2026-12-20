@@ -134,6 +134,7 @@ class DmcDmaStallTest {
         apu.tick()
 
         assertThat(apu.dmc.sampleBuffer != null, equalTo(true))
+        assertThat(cpu.workCyclesLeft, equalTo(2))
     }
 
     @Test

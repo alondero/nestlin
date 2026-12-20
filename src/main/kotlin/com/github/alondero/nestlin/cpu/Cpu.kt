@@ -271,8 +271,9 @@ class Cpu(
 
     override fun stallFor(cycles: Int): Boolean {
         if (nextCycleIsWrite()) return false
-        genericStallCycles = cycles
-        _workCyclesLeft = cycles
+        val effectiveCycles = if (oamDmaActive) OAM_OVERLAPPED_DMC_STALL_CYCLES else cycles
+        genericStallCycles = effectiveCycles
+        _workCyclesLeft = effectiveCycles
         return true
     }
 
@@ -412,6 +413,10 @@ class Cpu(
     fun hasCrossedPageBoundary(previousCounter: Short, programCounter: Short) = (previousCounter.toUnsignedInt() and 0xFF00) != (programCounter.toUnsignedInt() and 0xFF00)
 
     private fun readyForNextInstruction() = workCyclesLeft <= 0
+
+    companion object {
+        private const val OAM_OVERLAPPED_DMC_STALL_CYCLES = 2
+    }
 }
 
 class Registers(
@@ -431,7 +436,6 @@ class Registers(
     fun activateAutomationMode() {
         programCounter = 0xc000.toSignedShort()
     }
-
 }
 
 class ProcessorStatus(
