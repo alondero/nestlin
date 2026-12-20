@@ -30,6 +30,50 @@ internal class MicrocodedInstruction(private val cpu: Cpu) {
 
     val isComplete: Boolean get() = complete
 
+    fun nextStepIsWrite(): Boolean {
+        if (complete) return false
+        val current = opcode ?: return false
+        val nextPhase = phase + 1
+        return when {
+            current is Push -> nextPhase == 3
+            current is JumpToSubroutine -> nextPhase == 4 || nextPhase == 5
+            current is Break -> nextPhase in 3..5
+            current is AddressedOpcode -> nextAddressedStepIsWrite(current, nextPhase)
+            else -> false
+        }
+    }
+
+    private fun nextAddressedStepIsWrite(current: AddressedOpcode, nextPhase: Int): Boolean {
+        val storePhase: Int
+        val rmwWritePhases: IntRange
+        when (modeOf(current.addressing)) {
+            Mode.IMMEDIATE -> return false
+            Mode.ZERO_PAGE -> {
+                storePhase = 3
+                rmwWritePhases = 4..5
+            }
+            Mode.ZERO_PAGE_INDEXED -> {
+                storePhase = 4
+                rmwWritePhases = 5..6
+            }
+            Mode.ABSOLUTE -> {
+                storePhase = 4
+                rmwWritePhases = 5..6
+            }
+            Mode.ABSOLUTE_INDEXED -> {
+                storePhase = 5
+                rmwWritePhases = 6..7
+            }
+            Mode.INDIRECT_X, Mode.INDIRECT_Y -> {
+                storePhase = 6
+                rmwWritePhases = 7..8
+            }
+            Mode.IMPLIED -> return false
+        }
+        return (current.isStoreLike() && nextPhase == storePhase) ||
+            (current.isRmwLike() && nextPhase in rmwWritePhases)
+    }
+
     fun begin(opcodeByte: Int, opcode: Opcode, startPc: Int) {
         this.opcodeByte = opcodeByte and 0xFF
         this.opcode = opcode

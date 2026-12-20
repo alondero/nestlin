@@ -24,6 +24,8 @@ internal class MicrocodedInterrupt(private val cpu: Cpu) {
         isComplete = false
     }
 
+    fun nextStepIsWrite(): Boolean = !isComplete && phase + 1 in 3..5
+
     fun step() {
         phase++
         val vector = if (kind == InterruptKind.NMI) 0xFFFA else 0xFFFE

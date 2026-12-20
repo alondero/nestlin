@@ -269,9 +269,17 @@ class Cpu(
         }
     }
 
-    override fun stallFor(cycles: Int) {
+    override fun stallFor(cycles: Int): Boolean {
+        if (nextCycleIsWrite()) return false
         genericStallCycles = cycles
         _workCyclesLeft = cycles
+        return true
+    }
+
+    private fun nextCycleIsWrite(): Boolean = when {
+        activeInterrupt -> interruptState.nextStepIsWrite()
+        activeInstruction -> instructionState.nextStepIsWrite()
+        else -> false
     }
 
     override fun startOamDma(page: Int) {

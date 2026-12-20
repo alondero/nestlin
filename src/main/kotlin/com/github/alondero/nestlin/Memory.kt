@@ -100,8 +100,6 @@ class Memory : DmaPort {
 
     var dataBus: Byte = 0
 
-    private var lastCpuBusOperation: CpuBusOperation? = null
-
     @Volatile
     var dmaArbiter: DmaArbiter = DmaArbiter.NONE
 
@@ -175,23 +173,17 @@ class Memory : DmaPort {
             }
         }
         dataBus = value
-        lastCpuBusOperation = CpuBusOperation.WRITE
         cpuBusObserver?.invoke(CpuBusAccess(CpuBusOperation.WRITE, address and 0xFFFF, value))
     }
 
     override operator fun get(address: Int): Byte {
         val result = cheatEngine.apply(address, readBus(address, peek = false))
         dataBus = result
-        lastCpuBusOperation = CpuBusOperation.READ
         cpuBusObserver?.invoke(CpuBusAccess(CpuBusOperation.READ, address and 0xFFFF, result))
         return result
     }
 
-    override fun stallCpu(cycles: Int): Boolean {
-        if (lastCpuBusOperation == CpuBusOperation.WRITE) return false
-        stallSource?.stallFor(cycles)
-        return true
-    }
+    override fun stallCpu(cycles: Int): Boolean = stallSource?.stallFor(cycles) ?: true
 
     private fun readBus(address: Int, peek: Boolean): Byte = when (address) {
         in 0x0000..0x1FFF -> internalRam[address % 0x800]
