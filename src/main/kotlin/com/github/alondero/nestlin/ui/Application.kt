@@ -190,8 +190,7 @@ class NestlinApplication : FrameListener, Application() {
     }
 
     private var running = false
-    private val frameBufferLock = Any()
-    private var nextFrame = ByteArray(RESOLUTION_HEIGHT * RESOLUTION_WIDTH * 3)
+    private val frameBuffers = RgbFrameBuffer()
 
     @Volatile private var zapperTriggerDown = false
     @Volatile private var windowFocused = true
@@ -723,18 +722,32 @@ class NestlinApplication : FrameListener, Application() {
 
         InputConfig.createDefaultIfMissing()
 
+        val pixelWriter = frameImage.pixelWriter
+        val pixelFormat = PixelFormat.getByteRgbInstance()
+        var hasDrawnFrame = false
+        var lastDrawnWidth = Double.NaN
+        var lastDrawnHeight = Double.NaN
+
         object: AnimationTimer() {
             override fun handle(now: Long) {
                 gamepadInput.poll()
 
-                val pixelWriter = frameImage.pixelWriter
-                val pixelFormat = PixelFormat.getByteRgbInstance()
-
-                synchronized(frameBufferLock) {
-                    pixelWriter.setPixels(0, 0, RESOLUTION_WIDTH, RESOLUTION_HEIGHT, pixelFormat, nextFrame, 0, RESOLUTION_WIDTH * 3)
+                var uploaded = frameBuffers.consumeLatestIfNew { rgb ->
+                    pixelWriter.setPixels(0, 0, RESOLUTION_WIDTH, RESOLUTION_HEIGHT, pixelFormat, rgb, 0, RESOLUTION_WIDTH * 3)
+                } != 0L
+                if (!hasDrawnFrame && !uploaded) {
+                    val initialFrame = frameBuffers.snapshotLatest()
+                    pixelWriter.setPixels(0, 0, RESOLUTION_WIDTH, RESOLUTION_HEIGHT, pixelFormat, initialFrame, 0, RESOLUTION_WIDTH * 3)
+                    uploaded = true
                 }
-
-                gc.drawImage(frameImage, 0.0, 0.0, canvas.width, canvas.height)
+                val width = canvas.width
+                val height = canvas.height
+                if (!hasDrawnFrame || uploaded || width != lastDrawnWidth || height != lastDrawnHeight) {
+                    gc.drawImage(frameImage, 0.0, 0.0, width, height)
+                    hasDrawnFrame = true
+                    lastDrawnWidth = width
+                    lastDrawnHeight = height
+                }
 
                 if (fastForwardIndicator.isVisible != fastForward.active) {
                     fastForwardIndicator.isVisible = fastForward.active
@@ -1241,7 +1254,7 @@ class NestlinApplication : FrameListener, Application() {
 
     private fun handleSlotSave(slot: Int) {
         if (nestlin.loadedRom == null) return
-        val frameRgb = synchronized(frameBufferLock) { nextFrame.copyOf() }
+        val frameRgb = frameBuffers.snapshotLatest()
         performWithEmulationPaused {
             try {
                 val stateOut = java.io.ByteArrayOutputStream()
@@ -1727,17 +1740,7 @@ class NestlinApplication : FrameListener, Application() {
     override fun frameUpdated(frame: Frame) {
         val aim = zapperAim
         zapperLightSnapshotState = packZapperLightSnapshot(aim, zapperLightDetected(frame, aim))
-        synchronized(frameBufferLock) {
-            frame.scanlines.withIndex().forEach { (y, scanline) ->
-                val rowBase = y * RESOLUTION_WIDTH * 3
-                scanline.withIndex().forEach { (x, pixel) ->
-                    val idx = rowBase + x * 3
-                    nextFrame[idx] = (pixel shr 16).toByte()
-                    nextFrame[idx + 1] = (pixel shr 8).toByte()
-                    nextFrame[idx + 2] = pixel.toByte()
-                }
-            }
-        }
+        frameBuffers.writeFrame(frame)
     }
 
     private fun handleInput(code: javafx.scene.input.KeyCode, pressed: Boolean) {
@@ -1771,9 +1774,7 @@ class NestlinApplication : FrameListener, Application() {
     }
 
     private fun captureScreenshot() {
-        val frameData = synchronized(frameBufferLock) {
-            nextFrame.copyOf()
-        }
+        val frameData = frameBuffers.snapshotLatest()
 
         thread {
             try {

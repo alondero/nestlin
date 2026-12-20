@@ -357,7 +357,7 @@ tasks.test {
 
 val testPerformance = tasks.register<Test>("testPerformance") {
     group = "verification"
-    description = "Checks rendering, sprite-scratch and audio-drain allocation budgets in an isolated JVM"
+    description = "Checks rendering, sprite-scratch, frame-conversion and audio-drain allocation budgets in an isolated JVM"
     dependsOn(copyNativeRa, writeNativeRaManifest)
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
@@ -454,6 +454,17 @@ tasks.register<JavaExec>("coreBench") {
     jvmArgs("-Xmx256m", "-XX:ActiveProcessorCount=2")
     args((project.findProperty("frames") ?: "600").toString(),
          (project.findProperty("warmup") ?: "300").toString())
+}
+
+tasks.register<JavaExec>("uiFrameBench") {
+    group = "verification"
+    description = "Measures JavaFX frame producer conversion, upload, allocation and delivery latency"
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.github.alondero.nestlin.perf.UiFramePipelineBenchmark")
+    jvmArgs("-Xmx256m", "-XX:ActiveProcessorCount=2")
+    args((project.findProperty("frames") ?: "600").toString(),
+         (project.findProperty("warmup") ?: "120").toString())
 }
 
 tasks.register<JavaExec>("audioBench") {
