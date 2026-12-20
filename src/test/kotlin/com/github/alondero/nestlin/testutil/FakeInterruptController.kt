@@ -2,6 +2,7 @@ package com.github.alondero.nestlin.testutil
 
 import com.github.alondero.nestlin.cpu.InterruptController
 import com.github.alondero.nestlin.cpu.InterruptKind
+import com.github.alondero.nestlin.cpu.InterruptPolicy
 
 class FakeInterruptController : InterruptController {
 
@@ -36,16 +37,15 @@ class FakeInterruptController : InterruptController {
     }
 
     override fun pendingInterrupt(idle: Boolean, interruptDisable: Boolean): InterruptKind? {
-        if (!nmiPending) {
-            nmiArmed = false
-            if (interruptDisable) return null
-            return if (irqPending) InterruptKind.IRQ else null
-        }
-        if (!nmiArmed && !idle) {
-            nmiArmed = true
-            return null
-        }
-        return InterruptKind.NMI
+        val decision = InterruptPolicy.decide(
+            nmiPending = nmiPending,
+            irqPending = irqPending,
+            alreadyArmed = nmiArmed,
+            interruptDisable = interruptDisable,
+            idle = idle,
+        )
+        nmiArmed = decision.armed
+        return decision.kind
     }
 
     override fun acknowledge(kind: InterruptKind) {
