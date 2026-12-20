@@ -329,6 +329,8 @@ class OpcodeCycleTableTest {
                 { it.registers.indexX = 0x00 }, "DCP abs,X")
             rows += OpcodeRow(0xDB, 6, listOf(b(0x00), b(0x05)),
                 { it.registers.indexY = 0x00 }, "DCP abs,Y")
+            rows += OpcodeRow(0xC3, 7, listOf(b(POINTER_BASE and 0xFF)),
+                indirectXPointer(), "DCP (ind,X)")
             rows += OpcodeRow(0xD3, 7, listOf(b(POINTER_BASE and 0xFF)),
                 indirectXPointer(), "DCP (ind,X)")
             rows += OpcodeRow(0xE3, 7, listOf(b(POINTER_BASE and 0xFF)),
@@ -410,7 +412,6 @@ class OpcodeCycleTableTest {
             rows += OpcodeRow(0x72, 0, mnemonic = "KIL")
             rows += OpcodeRow(0x92, 0, mnemonic = "KIL")
             rows += OpcodeRow(0xB2, 0, mnemonic = "KIL")
-            rows += OpcodeRow(0xC3, 0, mnemonic = "KIL")
             rows += OpcodeRow(0xD2, 0, mnemonic = "KIL")
             rows += OpcodeRow(0xF2, 0, mnemonic = "KIL")
 

@@ -125,6 +125,7 @@ class Logger {
         opcodeLog[0xbe] = { absoluteYOp(it, "LDX")}
         opcodeLog[0xc0] = {"${it.byte1} ${nValue()}  CPY #$${it.byte1}"}
         opcodeLog[0xc1] = { indirectXOp(it, "CMP")}
+        opcodeLog[0xc3] = { unofficialIndirectXOp(it, "DCP")}
         opcodeLog[0xc4] = {"${it.byte1} ${nValue()}  CPY $${it.byte1} = ${format(it.cpu.registers.indexY)}"}
         opcodeLog[0xc5] = {"${it.byte1} ${nValue()}  CMP $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0xc6] = {"${it.byte1} ${nValue()}  DEC $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
@@ -161,6 +162,17 @@ class Logger {
         opcodeLog[0xf9] = { absoluteYOp(it, "SBC")}
         opcodeLog[0xfd] = { absoluteXOp(it, "SBC")}
         opcodeLog[0xfe] = { absoluteXOp(it, "INC")}
+    }
+
+    private fun unofficialIndirectXOp(args: Arguments, op: String): String {
+        return args.let {
+            val operand = it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt()].toUnsignedInt()
+            val pointer = (operand + it.cpu.registers.indexX.toUnsignedInt()) and 0xFF
+            val address = it.cpu.memory[pointer].toUnsignedInt() or
+                (it.cpu.memory[(pointer + 1) and 0xFF].toUnsignedInt() shl 8)
+            val value = it.cpu.memory[address]
+            "${it.byte1} ${nValue()}  *$op (\$${it.byte1},X) @ ${"%02X".format(pointer)} = ${"%04X".format(address)} = ${value.toHexString()}"
+        }
     }
 
     private fun indirectXOp(args: Arguments, op: String): String {
