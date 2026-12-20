@@ -36,19 +36,15 @@ class NesInterruptController(
         private set
 
     override fun pendingInterrupt(idle: Boolean, interruptDisable: Boolean): InterruptKind? {
-        if (!nmiSource.nmiPending()) {
-            nmiArmed = false
-            if (interruptDisable) return null
-            for (i in irqSources.indices) {
-                if (irqSources[i].irqPending()) return InterruptKind.IRQ
-            }
-            return null
-        }
-        if (!nmiArmed && !idle) {
-            nmiArmed = true
-            return null
-        }
-        return InterruptKind.NMI
+        val decision = InterruptPolicy.decide(
+            nmiPending = nmiSource.nmiPending(),
+            irqPending = irqSources.any { it.irqPending() },
+            alreadyArmed = nmiArmed,
+            interruptDisable = interruptDisable,
+            idle = idle,
+        )
+        nmiArmed = decision.armed
+        return decision.kind
     }
 
     override fun acknowledge(kind: InterruptKind) {

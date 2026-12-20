@@ -65,6 +65,8 @@ interface StallSource {
 3. **Idle park skips the latency** — when `idle == true`, the NMI dispatches immediately (no in-flight instruction to finish; that's what breaks a `JMP *` spin loop waiting for vblank).
 4. **I-flag (interruptDisable) gates ONLY IRQ** — NMI ignores it, matching real hardware.
 
+Issue #343 later extracted these four rules into the shared stateless `InterruptPolicy` decision table. `NesInterruptController` and `testutil.FakeInterruptController` both delegate to it while retaining ownership of their interrupt-source state and `nmiArmed`; this note refines the implementation sharing, not the interface contract above.
+
 ### Invariants
 
 - After construction: exactly one source per interrupt class. The `NmiSource` is the PPU (no other producer); the `IrqSource` list aggregates mapper + APU.
@@ -125,4 +127,4 @@ interface StallSource {
 - Memory note `memory-no-mapper-bus-silent-drop-2026-06-20.md` — separate but related concern (CPU bus), explicitly noted in issue #190 as out of scope.
 - `BigNoseHangTest` (Camerica mapper 71) — the canary for the 1-instruction NMI latency.
 - `MemoryOamDmaTest` — the regression for the 513-cycle OAM DMA halt; now driven through `StallSource` instead of a `Cpu?` back-reference.
-- `CONTEXT.md` — `InterruptController`, `StallSource`, `NmiSource`, `IrqSource` glossary entries added 2026-06-27.
+- `CONTEXT.md` — interrupt seam glossary entries.
