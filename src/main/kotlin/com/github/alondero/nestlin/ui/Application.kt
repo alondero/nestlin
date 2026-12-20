@@ -1337,8 +1337,11 @@ class NestlinApplication : FrameListener, Application() {
 
     private fun performWithEmulationPaused(action: () -> Unit) {
         stopEmulation()
-        action()
-        startEmulation()
+        try {
+            action()
+        } finally {
+            startEmulation()
+        }
     }
 
     private fun showError(title: String, message: String) {
@@ -1473,9 +1476,12 @@ class NestlinApplication : FrameListener, Application() {
             return
         }
         try {
-            validateMoviePlayback(movie)
+            validateMoviePlayback(movie, nestlin)
         } catch (e: IllegalArgumentException) {
             showError("Unsupported Movie", e.message ?: "The selected movie uses unsupported input devices.")
+            return
+        } catch (e: SaveState.IncompatibleSaveStateException) {
+            showError("Unsupported Movie", e.message ?: "The selected movie uses an incompatible savestate.")
             return
         }
 
@@ -1485,16 +1491,27 @@ class NestlinApplication : FrameListener, Application() {
                     "(the current ROM has no on-disk path).")
             return
         }
+        var player: MovieLivePlayer? = null
+        var playbackError: Exception? = null
         performWithEmulationPaused {
             resetRomForMovieSession(rom)
+            val created = MovieLivePlayer(
+                nestlin = nestlin,
+                movie = movie,
+                serviceReset = { sessionCoordinator.resetServiceRuntime() },
+            )
+            try {
+                created.start()
+                player = created
+            } catch (e: Exception) {
+                playbackError = e
+            }
         }
-
-        val player = MovieLivePlayer(
-            nestlin = nestlin,
-            movie = movie,
-            serviceReset = { sessionCoordinator.resetServiceRuntime() },
-        )
-        player.start()
+        val error = playbackError
+        if (error != null) {
+            showError("Unsupported Movie", error.message ?: "The selected movie could not be started.")
+            return
+        }
         livePlayer = player
         activeMoviePath = file.toPath()
         movieState = MovieState.PLAYING
