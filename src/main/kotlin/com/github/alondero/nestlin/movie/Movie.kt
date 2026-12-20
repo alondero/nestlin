@@ -12,6 +12,7 @@ data class Movie(
     val port2: Int = PORT_NONE,
     val emuVersion: Int = NESTLIN_EMU_VERSION,
     val inputs: List<MovieInput> = emptyList(),
+    val savestateBase64: String? = null,
 ) {
     val length: Int get() = inputs.size
 

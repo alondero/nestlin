@@ -174,6 +174,58 @@ class MovieRoundTripTest {
     }
 
     @Test
+    fun `fm2 savestate header writes and reads a base64 anchor`() {
+        val movie = Movie(
+            romFilename = "anchored-game",
+            romChecksum = "base64:abc==",
+            savestateBase64 = "QUJD",
+            inputs = listOf(MovieInput(controller1 = Button.A.mask)),
+        )
+
+        val text = Fm2Format.write(movie)
+
+        assertTrue(text.contains("savestate QUJD\n"), text)
+        assertEquals(movie, Fm2Format.read(text))
+    }
+
+    @Test
+    fun `recording from a captured savestate replays byte-identical final state`() {
+        val warmupFrames = 30
+        val frames = 60
+        val checksum = Fm2Format.romChecksum(romPath.load()!!)
+
+        val direct = Nestlin().apply {
+            config.speedThrottlingEnabled = false
+            load(romPath)
+        }
+        direct.powerReset()
+        repeat(warmupFrames) { frame ->
+            direct.getController1().setButtonBitmap(scriptedInput(frame).controller1)
+            direct.runOneFrame()
+        }
+
+        val recorder = MovieRecorder(romFilename = "nestest", romChecksum = checksum)
+        recorder.captureAnchor(direct)
+        repeat(frames) { frame ->
+            val input = scriptedInput(frame)
+            direct.getController1().setButtonBitmap(input.controller1)
+            direct.getController2().setButtonBitmap(input.controller2)
+            direct.runOneFrame()
+            recorder.captureFrame(direct)
+        }
+        val expected = snapshot(direct)
+
+        val movie = Fm2Format.read(Fm2Format.write(recorder.toMovie()))
+        val replayed = MoviePlayer().replay(romPath, movie)
+        val actual = snapshot(replayed)
+
+        assertArrayEquals(
+            expected, actual,
+            "Replaying a savestate-anchored FM2 movie must reproduce the original run byte-for-byte",
+        )
+    }
+
+    @Test
     fun `movie survives an fm2 write then read round-trip`() {
         val original = Movie(
             romFilename = "nestest",

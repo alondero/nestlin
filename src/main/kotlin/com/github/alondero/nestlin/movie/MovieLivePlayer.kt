@@ -30,6 +30,7 @@ class MovieLivePlayer(
     }
 
     fun start() {
+        loadMovieAnchorIfPresent(nestlin, movie)
         if (previousInputConfiguration == null) {
             previousInputConfiguration = configureMovieInputDevices(nestlin, movie)
         }

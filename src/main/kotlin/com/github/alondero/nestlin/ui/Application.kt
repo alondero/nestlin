@@ -21,7 +21,7 @@ import com.github.alondero.nestlin.session.NoOpRetroAchievementsService
 import com.github.alondero.nestlin.session.SystemNotification
 import com.github.alondero.nestlin.session.UnlockNotification
 import com.github.alondero.nestlin.movie.MovieState
-import com.github.alondero.nestlin.movie.validateMovieInputDevices
+import com.github.alondero.nestlin.movie.validateMoviePlayback
 import com.github.alondero.nestlin.ppu.Frame
 import com.github.alondero.nestlin.ppu.RESOLUTION_HEIGHT
 import com.github.alondero.nestlin.ppu.RESOLUTION_WIDTH
@@ -469,16 +469,18 @@ class NestlinApplication : FrameListener, Application() {
             menuBar.menus.add(emulationMenu)
 
             val movieMenu = javafx.scene.control.Menu("Movie")
-            val startRecordItem = MenuItem("Start Recording")
+            val startRecordItem = MenuItem("Start Recording From Current State")
             startRecordItem.accelerator = javafx.scene.input.KeyCombination.keyCombination("Ctrl+Shift+R")
-            startRecordItem.setOnAction { handleStartRecording() }
+            startRecordItem.setOnAction { handleStartRecording(anchorCurrentState = true) }
+            val startPowerOnRecordItem = MenuItem("Start Recording From Power-On")
+            startPowerOnRecordItem.setOnAction { handleStartRecording(anchorCurrentState = false) }
             val playMovieItem = MenuItem("Play Movie...")
             playMovieItem.accelerator = javafx.scene.input.KeyCombination.keyCombination("Ctrl+Shift+P")
             playMovieItem.setOnAction { handlePlayMovie() }
             val stopMovieItem = MenuItem("Stop Movie")
             stopMovieItem.accelerator = javafx.scene.input.KeyCombination.keyCombination("Esc")
             stopMovieItem.setOnAction { handleStopMovie() }
-            movieMenu.items.addAll(startRecordItem, playMovieItem, stopMovieItem)
+            movieMenu.items.addAll(startRecordItem, startPowerOnRecordItem, playMovieItem, stopMovieItem)
             menuBar.menus.add(movieMenu)
 
             val debugMenu = javafx.scene.control.Menu("Debug")
@@ -1348,7 +1350,7 @@ class NestlinApplication : FrameListener, Application() {
     }
 
 
-    private fun handleStartRecording() {
+    private fun handleStartRecording(anchorCurrentState: Boolean = true) {
         if (nestlin.loadedRom == null) {
             showError("No ROM Loaded", "Load a game before recording.")
             return
@@ -1376,25 +1378,33 @@ class NestlinApplication : FrameListener, Application() {
         val checksum = Fm2Format.romChecksum(romImage)
         val palFlag = nestlin.currentRegion() == Region.PAL
 
+        var recorder: MovieLiveRecorder? = null
         performWithEmulationPaused {
-            resetRomForMovieSession(rom)
+            if (!anchorCurrentState) {
+                resetRomForMovieSession(rom)
+            }
+
+            nestlin.getController1().pendingButtons = nestlin.getController1().buttons
+            nestlin.getController2().pendingButtons = nestlin.getController2().buttons
+
+            val created = MovieLiveRecorder(
+                nestlin = nestlin,
+                romFilename = rom.fileName.toString(),
+                romChecksum = checksum,
+                palFlag = palFlag,
+            )
+            if (anchorCurrentState) {
+                created.captureAnchor()
+            }
+            created.start()
+            recorder = created
         }
-
-        nestlin.getController1().pendingButtons = nestlin.getController1().buttons
-        nestlin.getController2().pendingButtons = nestlin.getController2().buttons
-
-        val recorder = MovieLiveRecorder(
-            nestlin = nestlin,
-            romFilename = rom.fileName.toString(),
-            romChecksum = checksum,
-            palFlag = palFlag,
-        )
-        recorder.start()
         liveRecorder = recorder
         activeMoviePath = file.toPath()
         movieState = MovieState.RECORDING
         updateEmulationMenu()
-        println("[MOVIE] Recording started (from power-on) → ${file.absolutePath}")
+        val startDescription = if (anchorCurrentState) "from current state" else "from power-on"
+        println("[MOVIE] Recording started ($startDescription) → ${file.absolutePath}")
     }
 
     private fun handleStopMovie() {
@@ -1463,7 +1473,7 @@ class NestlinApplication : FrameListener, Application() {
             return
         }
         try {
-            validateMovieInputDevices(movie)
+            validateMoviePlayback(movie)
         } catch (e: IllegalArgumentException) {
             showError("Unsupported Movie", e.message ?: "The selected movie uses unsupported input devices.")
             return
@@ -1489,7 +1499,8 @@ class NestlinApplication : FrameListener, Application() {
         activeMoviePath = file.toPath()
         movieState = MovieState.PLAYING
         updateEmulationMenu()
-        println("[MOVIE] Playing ${movie.inputs.size}-frame movie from power-on → ${file.absolutePath}")
+        val startDescription = if (movie.savestateBase64.isNullOrEmpty()) "from power-on" else "from savestate"
+        println("[MOVIE] Playing ${movie.inputs.size}-frame movie $startDescription → ${file.absolutePath}")
     }
 
     private fun cancelMovieSession() {

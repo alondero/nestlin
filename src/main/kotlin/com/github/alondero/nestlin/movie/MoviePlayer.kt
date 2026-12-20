@@ -18,12 +18,15 @@ class MoviePlayer {
             config.speedThrottlingEnabled = false
             load(romPath)
         }
-        nestlin.powerReset()
+        if (movie.savestateBase64.isNullOrEmpty()) {
+            nestlin.powerReset()
+        }
         replayInto(nestlin, movie)
         return nestlin
     }
 
     fun replayInto(nestlin: Nestlin, movie: Movie) {
+        loadMovieAnchorIfPresent(nestlin, movie)
         configureMovieInputDevices(nestlin, movie)
         for (input in movie.inputs) {
             input.applyCommands(nestlin)

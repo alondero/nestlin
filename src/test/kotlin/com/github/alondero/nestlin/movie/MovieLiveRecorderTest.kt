@@ -111,6 +111,39 @@ class MovieLiveRecorderTest {
         )
     }
 
+
+    @Test
+    fun `anchored live recording round-trips through headless replay`() {
+        val nes = freshNestlin()
+        val checksum = Fm2Format.romChecksum(romPath.load()!!)
+
+        repeat(12) { nes.runOneFrame() }
+        val recorder = MovieLiveRecorder(nes, "nestest", checksum)
+        recorder.captureAnchor()
+        recorder.start()
+
+        nes.getController1().pendingButtons = Button.A.mask
+        repeat(20) { nes.runOneFrame() }
+        nes.getController1().pendingButtons = Button.B.mask or Button.RIGHT.mask
+        repeat(20) { nes.runOneFrame() }
+
+        val liveMovie = recorder.stopAndSnapshot()
+        val finalStateLive = java.io.ByteArrayOutputStream().also { nes.saveState(it) }.toByteArray()
+
+        val replayed = MoviePlayer().replay(romPath, Fm2Format.read(Fm2Format.write(liveMovie)), verifyChecksum = false)
+        val finalStateReplayed = java.io.ByteArrayOutputStream().also { replayed.saveState(it) }.toByteArray()
+
+        assertEquals(40, liveMovie.length, "anchored recording should capture every frame after the anchor")
+        org.junit.jupiter.api.Assertions.assertTrue(
+            !liveMovie.savestateBase64.isNullOrEmpty(),
+            "anchored recording must embed its savestate header"
+        )
+        org.junit.jupiter.api.Assertions.assertArrayEquals(
+            finalStateLive, finalStateReplayed,
+            "anchored live recording must reproduce the same final state when replayed headlessly"
+        )
+    }
+
     @Test
     fun `recorder captures the post-power-on state as its first row`() {
         val nes = freshNestlin()

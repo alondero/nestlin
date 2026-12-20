@@ -21,6 +21,23 @@ class MoviePlaybackTest {
 
         assertTrue(error.message!!.contains("Unsupported FM2 port device code 99"), error.message)
     }
+
+    @Test
+    fun `movie playback validation rejects a malformed base64 savestate header`() {
+        val movie = Movie(
+            romFilename = "game",
+            romChecksum = "base64:x",
+            inputs = listOf(MovieInput(controller1 = 0)),
+            savestateBase64 = "not valid base64!",
+        )
+
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            validateMoviePlayback(movie)
+        }
+
+        assertTrue(error.message!!.contains("not valid Base64"), error.message)
+    }
+
     @Test
     fun `zapper off-screen shot suppresses light even over a bright pixel`() {
         val offScreenShot = MovieZapperInput(x = 10, y = 20, button = 2, bogo = 5)

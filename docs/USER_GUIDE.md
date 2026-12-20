@@ -66,6 +66,13 @@ Useful launch flags:
 
 Keyboard and gamepad bindings are stored in `~/.config/nestlin/input.json` and the default file is created on first run. The exact path follows the host user's home directory; do not commit this file.
 
+
+## Movie recording and replay
+
+The **Movie** menu records and plays text `.fm2` input logs. **Start Recording From Current State** embeds the current emulator snapshot in the FM2 `savestate` header, so the resulting movie can start near the bug being reproduced. **Start Recording From Power-On** reloads the game and records a conventional cold-boot movie without that header. **Play Movie...** honours the embedded snapshot when one is present; otherwise it starts from power-on.
+
+The FM2 `savestate` payload is a Base64-encoded Nestlin `.nstl` snapshot, not an FCEUX savestate. It is intended for Nestlin-to-Nestlin bug reproduction and requires the same ROM dump named by the movie. Snapshot anchors include CPU, PPU, APU, input-device, cartridge RAM, and mapper state, but not RetroAchievements runtime progress. They can make `.fm2` files much larger than input-only movies.
+
 ## Saves and files
 
 - Quick save states use `.nstl` files under `savestates/` by default.

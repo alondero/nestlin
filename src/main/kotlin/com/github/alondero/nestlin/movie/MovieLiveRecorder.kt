@@ -9,8 +9,14 @@ class MovieLiveRecorder(
     private val palFlag: Boolean = false,
 ) {
     private val inputs = mutableListOf<MovieInput>()
+    private var savestateBase64: String? = null
 
     val frameCount: Int get() = inputs.size
+
+    fun captureAnchor() {
+        require(inputs.isEmpty()) { "Capture the savestate anchor before recording input frames" }
+        savestateBase64 = MovieAnchor.capture(nestlin)
+    }
 
     private val latchHook: () -> Unit = {
         inputs.add(
@@ -39,6 +45,7 @@ class MovieLiveRecorder(
             palFlag = palFlag,
             fourscore = nestlin.memory.usesFourScore(),
             inputs = inputs.toList(),
+            savestateBase64 = savestateBase64,
         )
     }
 
