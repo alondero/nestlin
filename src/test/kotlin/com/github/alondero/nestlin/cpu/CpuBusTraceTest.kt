@@ -366,6 +366,78 @@ class CpuBusTraceTest {
     }
 
     @Test
+    fun `DCP indirect X resolves the wrapped pointer and writes old then decremented values on eight cycles`() {
+        val fixture = fixture(0xC3, 0xFE)
+        fixture.cpu.registers.indexX = 5
+        fixture.cpu.registers.accumulator = 0x42
+        fixture.memory[0x00FE] = 0x99.toSignedByte()
+        fixture.memory[0x0003] = 0x34
+        fixture.memory[0x0004] = 0x12
+        fixture.memory[0x1234] = 0x41
+        fixture.trace.clear()
+
+        fixture.tick(8)
+
+        assertThat(
+            fixture.trace,
+            equalTo(
+                listOf(
+                    access(READ, 0x0200, 0xC3),
+                    access(READ, 0x0201, 0xFE),
+                    access(READ, 0x00FE, 0x99),
+                    access(READ, 0x0003, 0x34),
+                    access(READ, 0x0004, 0x12),
+                    access(READ, 0x1234, 0x41),
+                    access(WRITE, 0x1234, 0x41),
+                    access(WRITE, 0x1234, 0x40),
+                )
+            )
+        )
+        assertThat(fixture.memory[0x1234], equalTo(0x40.toSignedByte()))
+        assertThat(fixture.cpu.processorStatus.carry, equalTo(true))
+        assertThat(fixture.cpu.processorStatus.zero, equalTo(false))
+        assertThat(fixture.cpu.processorStatus.negative, equalTo(false))
+        assertThat(fixture.cpu.idle, equalTo(false))
+    }
+
+    @Test
+    fun `mid-instruction save restores DCP indirect X remaining bus cycles`() {
+        val fixture = fixture(0xC3, 0x20)
+        fixture.cpu.registers.indexX = 5
+        fixture.cpu.registers.accumulator = 0x42
+        fixture.memory[0x0025] = 0x34
+        fixture.memory[0x0026] = 0x12
+        fixture.memory[0x1234] = 0x41
+        fixture.tick(5)
+        val state = ByteArrayOutputStream().also { buffer ->
+            DataOutputStream(buffer).use(fixture.cpu::saveState)
+        }.toByteArray()
+
+        val restored = fixture(0xC3, 0x20)
+        restored.cpu.registers.indexX = 5
+        restored.cpu.registers.accumulator = 0x42
+        restored.memory[0x0025] = 0x34
+        restored.memory[0x0026] = 0x12
+        restored.memory[0x1234] = 0x41
+        DataInputStream(ByteArrayInputStream(state)).use(restored.cpu::loadState)
+        restored.trace.clear()
+        repeat(3) { restored.cpu.tick() }
+
+        assertThat(
+            restored.trace,
+            equalTo(
+                listOf(
+                    access(READ, 0x1234, 0x41),
+                    access(WRITE, 0x1234, 0x41),
+                    access(WRITE, 0x1234, 0x40),
+                )
+            )
+        )
+        assertThat(restored.memory[0x1234], equalTo(0x40.toSignedByte()))
+        assertThat(restored.cpu.processorStatus.carry, equalTo(true))
+    }
+
+    @Test
     fun `mid-instruction save restores the same remaining bus cycles`() {
         val fixture = fixture(0x8D, 0x10, 0x00)
         fixture.cpu.registers.accumulator = 0x66.toByte()
