@@ -59,4 +59,7 @@ internal fun MovieInput.applyInputState(nestlin: Nestlin) {
 }
 
 private fun zapperLightDetected(nestlin: Nestlin, zapper: MovieZapperInput): Boolean =
-    nestlin.ppu.aimBrightness(zapper.x, zapper.y) > ZAPPER_BRIGHTNESS_THRESHOLD
+    zapperLightDetected(nestlin.ppu.aimBrightness(zapper.x, zapper.y), zapper)
+
+internal fun zapperLightDetected(brightness: Int, zapper: MovieZapperInput): Boolean =
+    (zapper.button and 2) == 0 && brightness > ZAPPER_BRIGHTNESS_THRESHOLD
