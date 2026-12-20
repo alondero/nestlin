@@ -109,12 +109,8 @@ class Mapper16(private val gamePak: GamePak, private val submapper: Int = 0) : M
         out.writeBoolean(irqEnable)
         out.writeBoolean(irqPending)
         out.writeInt(submapper)
-        if (eeprom != null) {
-            out.writeBoolean(true)
-            eeprom.saveState(out)
-        } else {
-            out.writeBoolean(false)
-        }
+        out.writeBoolean(eeprom != null)
+        eeprom?.saveState(out)
     }
 
     override fun loadState(input: DataInput) {
