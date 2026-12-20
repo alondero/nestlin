@@ -50,7 +50,7 @@ class TaskGraphLintTest {
 
     @Test
     fun `javaexec verification tasks depend on the native resource chain`() {
-        for (consumer in listOf("diverge", "opcodeBench", "raBench", "bootcheck")) {
+        for (consumer in listOf("diverge", "opcodeBench", "coreBench", "raBench", "bootcheck")) {
             assertHasDependency(consumer, "writeNativeRaManifest", REQUIRED_REASON)
             assertHasDependency(consumer, "copyNativeRa", REQUIRED_REASON)
         }
