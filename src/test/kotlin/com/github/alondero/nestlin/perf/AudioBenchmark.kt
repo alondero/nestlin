@@ -3,6 +3,7 @@ package com.github.alondero.nestlin.perf
 import com.github.alondero.nestlin.testutil.AudioTestFixture
 import com.github.alondero.nestlin.Region
 import com.github.alondero.nestlin.apu.AudioBuffer
+import com.github.alondero.nestlin.apu.MixerTables
 import com.sun.management.ThreadMXBean
 import java.lang.management.ManagementFactory
 import java.util.Locale
@@ -82,7 +83,7 @@ object AudioBenchmark {
                 val noise = (i ushr 7) and 15
                 val dmc = i and 127
                 if (table) {
-                    sum += (ExperimentalMixerTables.pulse(pulse) + ExperimentalMixerTables.tnd(triangle, noise, dmc)) * 0.9
+                    sum += (MixerTables.pulse(pulse) + MixerTables.tnd(triangle, noise, dmc)) * 0.9
                 } else {
                     val p = if (pulse > 0) 95.88 / ((8128.0 / pulse) + 100.0) else 0.0
                     val tnd = (triangle / 8227.0) + (noise / 12241.0) + (dmc / 22638.0)
@@ -104,7 +105,7 @@ object AudioBenchmark {
         }
         formula.sort()
         table.sort()
-        println(String.format(Locale.ROOT, "mixer formula=%.2fns/sample experimentalTable=%.2fns/sample tablePayloadBytes=262392",
+        println(String.format(Locale.ROOT, "mixer formula=%.2fns/sample productionTable=%.2fns/sample tablePayloadBytes=262392",
             formula[3] / 5000000.0, table[3] / 5000000.0))
     }
 }

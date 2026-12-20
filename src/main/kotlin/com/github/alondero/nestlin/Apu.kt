@@ -106,22 +106,8 @@ class Apu(private val dmaPort: DmaPort) {
 
         val pulseSum = pulse1Out + pulse2Out
 
-        val pulseScaled = if (pulseSum > 0) {
-            95.88 / ((8128.0 / pulseSum) + 100.0)
-        } else {
-            0.0
-        }
-
-        val tndScaled = if (triangleOut > 0 || noiseOut > 0 || dmcOut > 0) {
-            val tndSum = (triangleOut / 8227.0) + (noiseOut / 12241.0) + (dmcOut / 22638.0)
-            if (tndSum > 0.0) {
-                159.79 / ((1.0 / tndSum) + 100.0)
-            } else {
-                0.0
-            }
-        } else {
-            0.0
-        }
+        val pulseScaled = MixerTables.pulse(pulseSum)
+        val tndScaled = MixerTables.tnd(triangleOut, noiseOut, dmcOut)
 
         var mixed = (pulseScaled + tndScaled) * 0.9
 
