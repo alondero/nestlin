@@ -129,14 +129,27 @@ class ApuAddressedMemory {
     }
 
     fun saveState(out: DataOutput) {
-        for (b in byteArrayOf(
-            pulse1Duty, pulse1Sweep, pulse1TimerLow, pulse1Length,
-            pulse2Duty, pulse2Sweep, pulse2TimerLow, pulse2Length,
-            triangleLinear, triangleTimerLow, triangleTimerHigh, triangleLength,
-            noiseEnvelope, noisePeriod, noiseLength,
-            dmcFlags, dmcDirectLoad, dmcSampleAddress, dmcSampleLength,
-            status, frameCounter
-        )) out.writeByte(b.toInt())
+        out.writeByte(pulse1Duty.toInt())
+        out.writeByte(pulse1Sweep.toInt())
+        out.writeByte(pulse1TimerLow.toInt())
+        out.writeByte(pulse1Length.toInt())
+        out.writeByte(pulse2Duty.toInt())
+        out.writeByte(pulse2Sweep.toInt())
+        out.writeByte(pulse2TimerLow.toInt())
+        out.writeByte(pulse2Length.toInt())
+        out.writeByte(triangleLinear.toInt())
+        out.writeByte(triangleTimerLow.toInt())
+        out.writeByte(triangleTimerHigh.toInt())
+        out.writeByte(triangleLength.toInt())
+        out.writeByte(noiseEnvelope.toInt())
+        out.writeByte(noisePeriod.toInt())
+        out.writeByte(noiseLength.toInt())
+        out.writeByte(dmcFlags.toInt())
+        out.writeByte(dmcDirectLoad.toInt())
+        out.writeByte(dmcSampleAddress.toInt())
+        out.writeByte(dmcSampleLength.toInt())
+        out.writeByte(status.toInt())
+        out.writeByte(frameCounter.toInt())
     }
 
     fun loadState(input: DataInput) {
