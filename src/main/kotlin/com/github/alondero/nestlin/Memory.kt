@@ -162,6 +162,26 @@ class Memory : DmaPort {
     @Volatile
     var dmaArbiter: DmaArbiter = DmaArbiter.NONE
 
+    internal data class BatteryRamSnapshot(
+        val bytes: ByteArray,
+        val dirty: Boolean,
+    )
+
+    internal fun snapshotBatteryRam(): BatteryRamSnapshot? {
+        val currentMapper = mapper ?: return null
+        val ram = currentMapper.batteryBackedRam() ?: return null
+        return BatteryRamSnapshot(ram.copyOf(), currentMapper.batteryDirty)
+    }
+
+    internal fun restoreBatteryRam(snapshot: BatteryRamSnapshot) {
+        val currentMapper = mapper ?: return
+        val ram = currentMapper.batteryBackedRam() ?: return
+        if (ram.size == snapshot.bytes.size) {
+            snapshot.bytes.copyInto(ram)
+        }
+        currentMapper.batteryDirty = snapshot.dirty
+    }
+
     fun readCartridge(data: GamePak) {
         val m = data.createMapper()
         mapper = m
