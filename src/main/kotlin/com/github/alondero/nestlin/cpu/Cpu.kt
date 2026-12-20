@@ -5,8 +5,12 @@ import com.github.alondero.nestlin.cpu.opcode.Opcodes
 import com.github.alondero.nestlin.cpu.opcode.Kil
 import com.github.alondero.nestlin.gamepak.GamePak
 import com.github.alondero.nestlin.log.Logger
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.DataInput
+import java.io.DataInputStream
 import java.io.DataOutput
+import java.io.DataOutputStream
 
 class Cpu(
     var memory: Memory,
@@ -316,6 +320,17 @@ class Cpu(
     }
 
     fun loadState(input: DataInput, version: Int = SaveState.VERSION) {
+        val backup = ByteArrayOutputStream()
+        saveState(DataOutputStream(backup))
+        try {
+            loadStateInternal(input, version)
+        } catch (e: Exception) {
+            loadStateInternal(DataInputStream(ByteArrayInputStream(backup.toByteArray())))
+            throw e
+        }
+    }
+
+    private fun loadStateInternal(input: DataInput, version: Int = SaveState.VERSION) {
         _registers.stackPointer = input.readByte()
         _registers.accumulator = input.readByte()
         _registers.indexX = input.readByte()

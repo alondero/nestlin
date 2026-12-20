@@ -141,9 +141,15 @@ class SaveStateMigrationTest {
         }.toByteArray()
 
         val target = Cpu(Memory.createWithApu().first)
+        target.registers.accumulator = 0x77.toSignedByte()
+        target.registers.programCounter = 0x1234.toSignedShort()
+        target.workCyclesLeft = 9
         assertThrowsWithMessage<SaveState.IncompatibleSaveStateException>("legacy indirect addressing") {
             target.loadState(DataInputStream(ByteArrayInputStream(bytes)), version = 13)
         }
+        assertThat(target.registers.accumulator, equalTo(0x77.toSignedByte()))
+        assertThat(target.registers.programCounter, equalTo(0x1234.toSignedShort()))
+        assertThat(target.workCyclesLeft, equalTo(9))
     }
 
     @Test
