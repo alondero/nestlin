@@ -23,7 +23,7 @@
 - An empty port returns the open-bus-only byte.
 - The Zapper is conventionally meaningful on port 2. A Zapper configured on port 1 reads as inert rather than feeding a game impossible port-1 light data.
 - Zapper bit polarity is hardware-correct: trigger bit set means pressed; light bit clear means bright detected and set means dark. The issue-text inversion is deliberately rejected in favour of NESdev/Mesen2 evidence.
-- Zapper gameplay reads sample the live PPU frame. The debug-view `peek` currently uses a dark-light approximation to avoid a cross-thread PPU read; that approximation is tracked as technical debt rather than accepted as exact behaviour.
+- Zapper gameplay reads sample the live PPU frame. The debug-view `peek` uses an aim-plus-brightness snapshot captured on the emulation thread when each frame completes; it never samples live PPU state from a UI or service thread, and a snapshot is ignored after the aim moves.
 
 ### FM2 format and deterministic replay
 

@@ -196,6 +196,7 @@ class NestlinApplication : FrameListener, Application() {
     @Volatile private var zapperTriggerDown = false
     @Volatile private var windowFocused = true
     @Volatile private var zapperAim = -1
+    @Volatile private var zapperLightSnapshotState = 0
     private var lastPointerCanvasX = -1.0
     private var lastPointerCanvasY = -1.0
 
@@ -622,6 +623,7 @@ class NestlinApplication : FrameListener, Application() {
             nestlin.memory.setZapperProviders(
                 trigger = { zapperTriggerDown && windowFocused },
                 light = { zapperLightSample() },
+                lightSnapshot = { zapperSnapshotLight(zapperLightSnapshotState, zapperAim) },
             )
             nestlin.memory.setPortType(0, inputConfig.ports.port1)
             nestlin.memory.setPortType(1, inputConfig.ports.port2)
@@ -1723,6 +1725,8 @@ class NestlinApplication : FrameListener, Application() {
     }
 
     override fun frameUpdated(frame: Frame) {
+        val aim = zapperAim
+        zapperLightSnapshotState = packZapperLightSnapshot(aim, zapperLightDetected(frame, aim))
         synchronized(frameBufferLock) {
             frame.scanlines.withIndex().forEach { (y, scanline) ->
                 val rowBase = y * RESOLUTION_WIDTH * 3
@@ -1787,8 +1791,6 @@ class NestlinApplication : FrameListener, Application() {
     }
 
     companion object {
-        private const val ZAPPER_BRIGHTNESS_THRESHOLD = 384
-
         private const val ZAPPER_CROSSHAIR_SIZE = 24.0
         private const val ZAPPER_CROSSHAIR_CENTER = ZAPPER_CROSSHAIR_SIZE / 2.0
 

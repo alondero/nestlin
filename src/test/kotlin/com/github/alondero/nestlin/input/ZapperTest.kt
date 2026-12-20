@@ -31,18 +31,28 @@ class ZapperTest {
     }
 
     @Test
-    fun `peek always reports the light bit as dark regardless of the light sensor`() {
-        for (trigger in listOf(false, true)) {
-            for (bright in listOf(false, true)) {
-                val z = zapper(trigger, bright)
-                val expected = if (trigger) 0x58.toByte() else 0x48.toByte()
-                assertThat(z.peek(), equalTo(expected))
-            }
-        }
+    fun `peek uses the inspection light snapshot rather than the live light sensor`() {
+        var liveBright = true
+        var snapshotBright = false
+        val z = Zapper(
+            triggerProvider = { false },
+            lightSensor = { liveBright },
+            lightSnapshot = { snapshotBright },
+        )
+
+        assertThat(z.read(), equalTo(0x40.toByte()))
+        assertThat(z.peek(), equalTo(0x48.toByte()))
+
+        snapshotBright = true
+        assertThat(z.peek(), equalTo(0x40.toByte()))
+
+        liveBright = false
+        assertThat(z.read(), equalTo(0x48.toByte()))
+        assertThat(z.peek(), equalTo(0x40.toByte()))
     }
 
     @Test
-    fun `peek differs from read when aimed at a bright pixel`() {
+    fun `peek defaults to the dark-light bit when no inspection snapshot is installed`() {
         val z = zapper(trigger = true, bright = true)
         assertThat(z.read(), equalTo(0x50.toByte()))
         assertThat(z.peek(), equalTo(0x58.toByte()))
@@ -109,5 +119,28 @@ class ZapperTest {
         assertThat(memory[0x4017], equalTo(0x48.toByte()))
         bright = true
         assertThat(memory[0x4017], equalTo(0x40.toByte()))
+    }
+
+    @Test
+    fun `Memory zapper peek uses the installed inspection light snapshot`() {
+        var liveBright = true
+        var snapshotBright = false
+        val memory = Memory()
+        memory.setPortType(1, InputDevice.DeviceType.ZAPPER)
+        memory.setZapperProviders(
+            trigger = { false },
+            light = { liveBright },
+            lightSnapshot = { snapshotBright },
+        )
+
+        assertThat(memory[0x4017], equalTo(0x40.toByte()))
+        assertThat(memory.peek(0x4017), equalTo(0x48.toByte()))
+
+        snapshotBright = true
+        assertThat(memory.peek(0x4017), equalTo(0x40.toByte()))
+
+        liveBright = false
+        assertThat(memory[0x4017], equalTo(0x48.toByte()))
+        assertThat(memory.peek(0x4017), equalTo(0x40.toByte()))
     }
 }
