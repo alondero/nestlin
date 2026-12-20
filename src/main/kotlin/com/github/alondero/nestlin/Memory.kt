@@ -44,9 +44,17 @@ class Memory : DmaPort {
     @Volatile
     private var zapperLight: () -> Boolean = { false }
 
-    fun setZapperProviders(trigger: () -> Boolean, light: () -> Boolean) {
+    @Volatile
+    private var zapperLightSnapshot: () -> Boolean = { false }
+
+    fun setZapperProviders(
+        trigger: () -> Boolean,
+        light: () -> Boolean,
+        lightSnapshot: () -> Boolean = { false },
+    ) {
         zapperTrigger = trigger
         zapperLight = light
+        zapperLightSnapshot = lightSnapshot
     }
 
     fun portType(index: Int): InputDevice.DeviceType = when (index) {
@@ -71,6 +79,7 @@ class Memory : DmaPort {
             InputDevice.DeviceType.ZAPPER -> com.github.alondero.nestlin.input.Zapper(
                 triggerProvider = { zapperTrigger() },
                 lightSensor = { zapperLight() },
+                lightSnapshot = { zapperLightSnapshot() },
                 isPort2 = index == 1,
             )
             InputDevice.DeviceType.NONE -> NoDevice()

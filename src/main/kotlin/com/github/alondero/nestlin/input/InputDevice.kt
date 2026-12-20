@@ -53,6 +53,7 @@ abstract class OpenBusOnlyDevice : InputDevice {
 class Zapper(
     private val triggerProvider: () -> Boolean = { false },
     private val lightSensor: () -> Boolean = { false },
+    private val lightSnapshot: () -> Boolean = { false },
     private val isPort2: Boolean = true,
 ) : OpenBusOnlyDevice() {
 
@@ -66,7 +67,8 @@ class Zapper(
 
     override fun peek(): Byte = if (isPort2) {
         val trigger = if (triggerProvider()) 0x10 else 0x00
-        (StrobeRegister.OPEN_BUS_MASK or trigger or 0x08).toByte()
+        val light = if (lightSnapshot()) 0x00 else 0x08
+        (StrobeRegister.OPEN_BUS_MASK or trigger or light).toByte()
     } else {
         0
     }
