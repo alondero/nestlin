@@ -27,7 +27,7 @@ requiring measurement in their own production paths.
 | 7 | Drain audio into consumer-owned reusable arrays under one lock, with bulk ring copies. `getAudioSamples` allocates arrays and queries availability under a separate lock; buffer reads wrap one sample at a time. Resampler wrap arithmetic is another candidate in this path. | Preserve all PCM samples, configured capacities, drop-oldest overflow, resampler phase, concurrent access and endian conversion. | Implemented below in [the audio pipeline measurements](#audio-pipeline-issue-324); related to the audible-dropout investigation in [#31](https://github.com/alondero/nestlin/issues/31). |
 | 8 | Upload/draw the display when a new frame or geometry change requires it, and reduce contention on the shared frame lock. `AnimationTimer` currently uploads/draws on every UI pulse. | Keep input/overlay polling responsive, preserve pause/resize/ROM-load redraws, and prevent buffer reuse from tearing frames. All PPU cycles still run. | [Issue #321](https://github.com/alondero/nestlin/issues/321). |
 | 9 | Index opcode lookup with 256 slots. The mixed-trace benchmark measures map hashing/boxing and production CPU execution. | Keep the same opcode objects, missing entries, unofficial opcodes, KIL, bus microcode, interrupts and in-flight restore. | Implemented in [issue #325](https://github.com/alondero/nestlin/issues/325); measurements and constraints below. |
-| 10 | Precompute exact pulse and full triangle/noise/DMC mixer tables. `Apu.mixAndBuffer` repeats divisions at each output sample. | Build entries with the current expressions/evaluation order; preserve expansion mixing, filter history, clipping and PCM bytes. Avoid approximate TND-index formulas. | Evaluated in a test-only benchmark below; production retains the original formulas. [Issue #324](https://github.com/alondero/nestlin/issues/324) remains open for target-hardware evidence. |
+| 10 | Precompute exact pulse and full triangle/noise/DMC mixer tables. `Apu.mixAndBuffer` repeats divisions at each output sample. | Build entries with the current expressions/evaluation order; preserve expansion mixing, filter history, clipping and PCM bytes. Avoid approximate TND-index formulas. | Implemented in the [issue #324 completion update](#production-table-completion-2026-12-20): exact production tables with original-formula fallback for unchecked out-of-range amplitudes. |
 
 An initial candidate was caching `FrameCounter.Result` objects. Allocation
 profiling showed that the JVM already eliminates most of these after warm-up in
@@ -461,14 +461,43 @@ continues deterministically.
 
 ## Audio pipeline (issue #324)
 
-This PR contributes the verified allocation/ring-buffer improvement to
-[#324](https://github.com/alondero/nestlin/issues/324). It does not close that
-issue. Its scope is reusable drains, equivalent bulk ring copies and bounded
-resampler wrapping; production retains the original mixer division formulas.
+### Production table completion, 2026-12-20
+
+Production now uses exact pulse and triangle/noise/DMC lookup tables over the
+hardware-valid amplitude domains. Inputs outside those domains fall back to the
+original division expressions, preserving finite/clipped output for unchecked
+amplitudes restored from saved state. Exhaustive raw-bit tests cover the valid
+domains and out-of-range fallback; the existing PCM/state goldens cover NTSC/PAL,
+DMC, expansion, filter history, clipping, mute and backlog.
+
+Measured on this Linux VM with JDK 21 using `./gradlew audioBench` before
+production adoption and again afterward:
+
+| Measurement | Result | Interpretation |
+| --- | --- | --- |
+| Direct mixer cost | Formula 25.71-28.86 ns/sample; exact table 1.99-2.00 ns/sample | Median benchmark output across the before/after runs; table payload is 262,392 bytes. |
+| Nonempty drain allocation | 0 bytes/poll | Reusable consumer storage is preserved. |
+| Ring drain elapsed time | Frozen original 5.14-6.76 ns/sample; bulk drain 0.14-0.16 ns/sample | Same-process frozen baseline; excludes producer work. |
+| Ring drain CPU time | Frozen original 6.30-8.07 ns/sample; bulk drain 1.34-2.08 ns/sample | Linux CPU-clock measurement in these runs. |
+| PCM/state fingerprints | Identical in every run | Covers NTSC/PAL and expansion levels 0, 1 and 20. |
+| Producer tick + mix | NTSC 447.08 before versus 522.18 after; PAL 412.51 before versus 466.57 after | Shared-host timing varied against the table despite the direct mixer win, so no end-to-end speedup is claimed. |
+
+`./gradlew audioDeviceBench -PaudioSeconds=5 -PaudioStallMs=300` opened a Java
+Sound line on this VM. NTSC recorded no empty or idle polls and at least 5,154
+queued bytes; PAL recorded 1,677 empty/idle polls and at least 3,968 queued
+bytes. Neither region recorded queue starvation or STOP events. The forced 300
+ms stall produced no STOP events, so this backend is not calibrated and actual
+device underruns remain unmeasured. No slower target hardware was available.
+
+### Original reusable-drain audit, 2026-10-03
+
+The original drain change contributed the verified allocation/ring-buffer
+improvement to [#324](https://github.com/alondero/nestlin/issues/324). At that
+time it did not close the issue: its scope was reusable drains, equivalent bulk
+ring copies and bounded resampler wrapping, and production retained the original
+mixer division formulas. The completion update above supersedes that status.
 It makes no claim of fewer audible dropouts or actual device underruns.
 [#31](https://github.com/alondero/nestlin/issues/31) remains open for dropouts.
-Slower-hardware and calibrated device telemetry are follow-up evidence for the
-remaining issue scope, rather than a merge gate claimed satisfied by this PR.
 
 Measured 2026-10-03 against `4b426fa56213aeec178affb62a096904a5068056`,
 using JDK 21 on Windows and a Ryzen 9 3900X. This is desktop evidence.
@@ -492,22 +521,22 @@ the device probe, retaining both 16-bit byte orders and the existing 8-bit fallb
 
 The exact table experiment has 31 pulse entries plus all 16 * 16 * 128 TND
 combinations: 262,392 bytes of Double payload (about 256 KiB), plus headers.
-It lives entirely under test `perf/`, initializes only in the benchmark/test JVM,
-and checks input domains before indexing or packing. Out-of-range inputs fail
-with a named precondition exception; they cannot alias a neighboring tuple.
+It initially lived entirely under test `perf/`, initialized only in the benchmark/test JVM,
+and checked input domains before indexing or packing. Out-of-range inputs failed
+with a named precondition exception; they could not alias a neighboring tuple.
 Exhaustive valid-domain checks retain the original expression order and zero cases.
 
 The initial unchecked experiment measured 9.14-9.60 ns/sample for the formula
 and 2.22-6.15 for tables in two warmed runs. After adding required domain checks,
 the candidate measured 9.11 versus 8.81 ns/sample for the formula in the review
-run. It showed no benefit on this host and adds a large table; it is not enabled
-in production. Target-hardware profiling is required before reconsidering it.
+run. It showed no benefit on that host and adds a large table, so it was not enabled
+in production at that point. Target-hardware profiling was left open before reconsidering it.
 
 Review found that the first production-table version relied on ranges that
 channel deserialization does not validate. A public save/load reproducer
 confirmed an amplitude of 128 caused a pulse-table bounds exception and silently
 aliased noise/DMC onto other TND tuples. Restoring the original mixer formulas
-removes that new worker-thread failure and preserves the previous finite/clipped
+in that revision removed that new worker-thread failure and preserved the previous finite/clipped
 result for such amplitudes. This is not general corrupt-save recovery: broader
 save-state validation and worker-failure reporting remain outside this change.
 Expansion mixing, analog filter history, clipping, mute behavior, accumulation,

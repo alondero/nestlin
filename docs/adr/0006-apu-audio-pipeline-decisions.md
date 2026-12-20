@@ -25,7 +25,7 @@
 
 ### Mixer and reproduction chain
 
-- Base pulse output and triangle/noise/DMC output use the two nonlinear NESdev mixer equations. These equations model the 2A03 DAC closely enough that replacing them with a linear sum would be a hardware deviation.
+- Base pulse output and triangle/noise/DMC output use the two nonlinear NESdev mixer equations. These equations model the 2A03 DAC closely enough that replacing them with a linear sum would be a hardware deviation. Production precomputes exact tables over the hardware-valid amplitude domains; out-of-range amplitudes restored from unchecked saved state fall back to the original expressions so their finite/clipped behavior is preserved.
 - Mapper expansion channels expose a clocked `ExpansionAudioChannel` interface. Each chip owns its internal cadence because VRC6, Namco 163, VRC7, and Sunsoft 5B do not share a common clocking shape.
 - Expansion audio is summed linearly after the nonlinear 2A03 mix. Real cartridges combined their audio after the 2A03 DAC; VRC6's DAC is documented as linear.
 - Expansion gain is deliberately conservative: one full-scale expansion channel sits near one pulse channel's headroom, leaving room before 16-bit clipping when multiple expansion voices are active.
