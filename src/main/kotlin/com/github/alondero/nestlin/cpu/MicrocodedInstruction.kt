@@ -544,7 +544,7 @@ internal class MicrocodedInstruction(private val cpu: Cpu) {
         phase = input.readUnsignedByte()
         if (version < 14 && opcodeByte in legacyCorrectedIndirectOpcodes && phase >= 3) {
             throw SaveState.IncompatibleSaveStateException(
-                "Version $version in-flight opcode $${"%02X".format(opcodeByte)} used legacy indirect addressing; save again with version 14"
+                "Version $version in-flight opcode $${"%02X".format(opcodeByte)} used legacy indirect addressing; save again with version ${SaveState.VERSION}"
             )
         }
         operandLow = input.readUnsignedShort()

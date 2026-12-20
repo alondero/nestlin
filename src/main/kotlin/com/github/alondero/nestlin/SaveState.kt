@@ -10,7 +10,7 @@ import java.io.OutputStream
 
 object SaveState {
     private const val MAGIC = 0x4E53544C
-    const val VERSION = 14
+    const val VERSION = 15
 
     private const val MIN_SUPPORTED_VERSION = 4
 
@@ -59,6 +59,12 @@ object SaveState {
 
         nestlin.memory.controller1.saveState(dos)
         nestlin.memory.controller2.saveState(dos)
+        if (version >= 15) {
+            nestlin.memory.controller3.saveState(dos)
+            nestlin.memory.controller4.saveState(dos)
+            nestlin.memory.fourScorePort1.saveState(dos)
+            nestlin.memory.fourScorePort2.saveState(dos)
+        }
 
         val mapperBuf = serializationScratch?.mapperBuffer?.apply { reset() } ?: ByteArrayOutputStream()
         nestlin.memory.mapper?.saveState(DataOutputStream(mapperBuf))
@@ -123,6 +129,12 @@ object SaveState {
 
         nestlin.memory.controller1.loadState(dis)
         nestlin.memory.controller2.loadState(dis)
+        if (version >= 15) {
+            nestlin.memory.controller3.loadState(dis)
+            nestlin.memory.controller4.loadState(dis)
+            nestlin.memory.fourScorePort1.loadState(dis)
+            nestlin.memory.fourScorePort2.loadState(dis)
+        }
 
         val mapperLen = dis.readInt()
         val mapperBytes = ByteArray(mapperLen)

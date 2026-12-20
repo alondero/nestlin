@@ -4,6 +4,7 @@ import com.github.alondero.nestlin.cpu.StallSource
 import com.github.alondero.nestlin.cheat.CheatEngine
 import com.github.alondero.nestlin.gamepak.GamePak
 import com.github.alondero.nestlin.gamepak.Mapper
+import com.github.alondero.nestlin.input.FourScoreDevice
 import com.github.alondero.nestlin.input.InputDevice
 import com.github.alondero.nestlin.input.NoDevice
 import com.github.alondero.nestlin.input.StandardGamepad
@@ -14,6 +15,11 @@ import java.io.DataInput
 import java.io.DataOutput
 
 class Memory : DmaPort {
+    class InputConfiguration internal constructor(
+        internal val port1Device: InputDevice,
+        internal val port2Device: InputDevice,
+    )
+
     enum class CpuBusOperation { READ, WRITE }
 
     data class CpuBusAccess(
@@ -30,6 +36,11 @@ class Memory : DmaPort {
 
     val controller1 = Controller()
     val controller2 = Controller()
+    val controller3 = Controller()
+    val controller4 = Controller()
+
+    internal val fourScorePort1 = FourScoreDevice(controller1, controller3, signatureBit = 19)
+    internal val fourScorePort2 = FourScoreDevice(controller2, controller4, signatureBit = 18)
 
     @Volatile
     var port1: InputDevice = StandardGamepad(controller1)
@@ -47,6 +58,15 @@ class Memory : DmaPort {
     @Volatile
     private var zapperLightSnapshot: () -> Boolean = { false }
 
+    private data class ZapperInputOverride(
+        val trigger: () -> Boolean,
+        val light: () -> Boolean,
+        val lightSnapshot: () -> Boolean,
+    )
+
+    @Volatile
+    private var zapperInputOverride: ZapperInputOverride? = null
+
     fun setZapperProviders(
         trigger: () -> Boolean,
         light: () -> Boolean,
@@ -55,6 +75,39 @@ class Memory : DmaPort {
         zapperTrigger = trigger
         zapperLight = light
         zapperLightSnapshot = lightSnapshot
+    }
+
+    fun setZapperInputOverride(
+        trigger: () -> Boolean,
+        light: () -> Boolean,
+        lightSnapshot: () -> Boolean,
+    ) {
+        zapperInputOverride = ZapperInputOverride(trigger, light, lightSnapshot)
+    }
+
+    fun clearZapperInputOverride() {
+        zapperInputOverride = null
+    }
+
+    fun useFourScore() {
+        port1 = fourScorePort1
+        port2 = fourScorePort2
+    }
+
+    fun usesFourScore(): Boolean = port1 === fourScorePort1 && port2 === fourScorePort2
+
+    fun useStandardGamepad(index: Int) = setPortType(index, InputDevice.DeviceType.STANDARD_GAMEPAD)
+
+    fun useZapper(index: Int) = setPortType(index, InputDevice.DeviceType.ZAPPER)
+
+    fun useNoDevice(index: Int) = setPortType(index, InputDevice.DeviceType.NONE)
+
+    fun snapshotInputConfiguration(): InputConfiguration = InputConfiguration(port1, port2)
+
+    fun restoreInputConfiguration(configuration: InputConfiguration) {
+        port1 = configuration.port1Device
+        port2 = configuration.port2Device
+        clearZapperInputOverride()
     }
 
     fun portType(index: Int): InputDevice.DeviceType = when (index) {
@@ -66,10 +119,15 @@ class Memory : DmaPort {
     private fun portDeviceType(device: InputDevice): InputDevice.DeviceType = when (device) {
         is StandardGamepad -> InputDevice.DeviceType.STANDARD_GAMEPAD
         is com.github.alondero.nestlin.input.Zapper -> InputDevice.DeviceType.ZAPPER
+        is FourScoreDevice -> InputDevice.DeviceType.FOURSCORE
         else -> InputDevice.DeviceType.NONE
     }
 
     fun setPortType(index: Int, type: InputDevice.DeviceType) {
+        if (type == InputDevice.DeviceType.FOURSCORE) {
+            useFourScore()
+            return
+        }
         val newDevice: InputDevice = when (type) {
             InputDevice.DeviceType.STANDARD_GAMEPAD -> when (index) {
                 0 -> StandardGamepad(controller1)
@@ -77,12 +135,13 @@ class Memory : DmaPort {
                 else -> throw IllegalArgumentException("Port index must be 0 or 1, got $index")
             }
             InputDevice.DeviceType.ZAPPER -> com.github.alondero.nestlin.input.Zapper(
-                triggerProvider = { zapperTrigger() },
-                lightSensor = { zapperLight() },
-                lightSnapshot = { zapperLightSnapshot() },
+                triggerProvider = { zapperInputOverride?.trigger?.invoke() ?: zapperTrigger() },
+                lightSensor = { zapperInputOverride?.light?.invoke() ?: zapperLight() },
+                lightSnapshot = { zapperInputOverride?.lightSnapshot?.invoke() ?: zapperLightSnapshot() },
                 isPort2 = index == 1,
             )
             InputDevice.DeviceType.NONE -> NoDevice()
+            InputDevice.DeviceType.FOURSCORE -> error("unreachable")
         }
         when (index) {
             0 -> port1 = newDevice

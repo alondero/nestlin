@@ -17,10 +17,14 @@ class MovieLiveRecorder(
             MovieInput(
                 controller1 = nestlin.getController1().buttons,
                 controller2 = nestlin.getController2().buttons,
+                controller3 = nestlin.getController3().buttons,
+                controller4 = nestlin.getController4().buttons,
             )
         )
         nestlin.getController1().commitPendingToButtons()
         nestlin.getController2().commitPendingToButtons()
+        nestlin.getController3().commitPendingToButtons()
+        nestlin.getController4().commitPendingToButtons()
     }
 
     fun start() {
@@ -33,6 +37,7 @@ class MovieLiveRecorder(
             romFilename = romFilename,
             romChecksum = romChecksum,
             palFlag = palFlag,
+            fourscore = nestlin.memory.usesFourScore(),
             inputs = inputs.toList(),
         )
     }

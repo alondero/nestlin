@@ -79,6 +79,66 @@ class MovieLivePlayerTest {
         assertEquals(rowBefore, player.currentRow, "row index must not change after stop()")
     }
 
+
+    @Test
+    fun `player applies fourscore rows to all controllers and restores prior devices on stop`() {
+        val nes = freshNestlin()
+        val movie = Movie(
+            romFilename = "nestest",
+            romChecksum = "base64:x",
+            fourscore = true,
+            inputs = listOf(
+                MovieInput(
+                    controller1 = Button.A.mask,
+                    controller2 = Button.B.mask,
+                    controller3 = Button.START.mask,
+                    controller4 = Button.RIGHT.mask,
+                )
+            )
+        )
+        val player = MovieLivePlayer(nes, movie)
+
+        player.start()
+
+        assertEquals(com.github.alondero.nestlin.input.InputDevice.DeviceType.FOURSCORE, nes.memory.portType(0))
+        assertEquals(com.github.alondero.nestlin.input.InputDevice.DeviceType.FOURSCORE, nes.memory.portType(1))
+        assertEquals(Button.A.mask, nes.getController1().buttons)
+        assertEquals(Button.B.mask, nes.getController2().buttons)
+        assertEquals(Button.START.mask, nes.getController3().buttons)
+        assertEquals(Button.RIGHT.mask, nes.getController4().buttons)
+
+        player.stop()
+
+        assertEquals(com.github.alondero.nestlin.input.InputDevice.DeviceType.STANDARD_GAMEPAD, nes.memory.portType(0))
+        assertEquals(com.github.alondero.nestlin.input.InputDevice.DeviceType.STANDARD_GAMEPAD, nes.memory.portType(1))
+    }
+
+    @Test
+    fun `player applies zapper trigger rows and restores prior devices on stop`() {
+        val nes = freshNestlin()
+        val movie = Movie(
+            romFilename = "nestest",
+            romChecksum = "base64:x",
+            port1 = Movie.PORT_ZAPPER,
+            inputs = listOf(
+                MovieInput(
+                    controller1 = 0,
+                    zapper2 = MovieZapperInput(x = 10, y = 20, button = 1, bogo = 5),
+                )
+            )
+        )
+        val player = MovieLivePlayer(nes, movie)
+
+        player.start()
+
+        assertEquals(com.github.alondero.nestlin.input.InputDevice.DeviceType.ZAPPER, nes.memory.portType(1))
+        assertTrue(nes.memory[0x4017].toInt() and 0x10 != 0, "zapper trigger bit must be present on $4017")
+
+        player.stop()
+
+        assertEquals(com.github.alondero.nestlin.input.InputDevice.DeviceType.STANDARD_GAMEPAD, nes.memory.portType(1))
+    }
+
     @Test
     fun `live player and headless player produce the same final save state`() {
         val movie = Movie(
@@ -110,4 +170,58 @@ class MovieLivePlayerTest {
             "live and headless replay must converge to the same final state",
         )
     }
+    @Test
+    fun `live player and headless player produce the same fourscore final save state`() {
+        val movie = Movie(
+            romFilename = "nestest",
+            romChecksum = "base64:any",
+            fourscore = true,
+            inputs = (0 until 30).map { frame ->
+                MovieInput(
+                    controller1 = if (frame % 2 == 0) Button.A.mask else 0,
+                    controller2 = if (frame % 3 == 0) Button.B.mask else 0,
+                    controller3 = if (frame % 5 == 0) Button.START.mask else 0,
+                    controller4 = if (frame % 7 == 0) Button.RIGHT.mask else 0,
+                )
+            }
+        )
+
+        val liveNes = freshNestlin()
+        val livePlayer = MovieLivePlayer(liveNes, movie)
+        livePlayer.start()
+        repeat(movie.length) { liveNes.runOneFrame() }
+        val liveBytes = java.io.ByteArrayOutputStream().also { liveNes.saveState(it) }.toByteArray()
+
+        val headlessNes = freshNestlin()
+        MoviePlayer().replayInto(headlessNes, movie)
+        val headlessBytes = java.io.ByteArrayOutputStream().also { headlessNes.saveState(it) }.toByteArray()
+
+        assertTrue(
+            liveBytes.contentEquals(headlessBytes),
+            "live and headless fourscore replay must converge to the same final state",
+        )
+    }
+
+
+    @Test
+    fun `stop clears rewind snapshots captured while temporary movie devices were installed`() {
+        val nes = freshNestlin()
+        val movie = Movie(
+            romFilename = "nestest",
+            romChecksum = "base64:x",
+            fourscore = true,
+            inputs = (0 until 5).map { MovieInput(controller1 = it) }
+        )
+        val player = MovieLivePlayer(nes, movie)
+        player.start()
+        repeat(3) { nes.runOneFrame() }
+
+        assertTrue(nes.rewindBufferSize() > 0, "playback should have captured rewind history")
+
+        player.stop()
+
+        assertEquals(0, nes.rewindBufferSize(), "retired movie-device states must not re-enter normal play through rewind")
+    }
+
+
 }

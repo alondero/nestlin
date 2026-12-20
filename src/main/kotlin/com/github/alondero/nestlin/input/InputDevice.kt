@@ -21,6 +21,7 @@ sealed interface InputDevice {
         NONE("none"),
         STANDARD_GAMEPAD("standard"),
         ZAPPER("zapper"),
+        FOURSCORE("fourscore"),
     }
 }
 

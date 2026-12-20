@@ -4,6 +4,8 @@ import com.github.alondero.nestlin.Nestlin
 import com.github.alondero.nestlin.file.load
 import com.github.alondero.nestlin.movie.Fm2Format
 import com.github.alondero.nestlin.movie.Movie
+import com.github.alondero.nestlin.movie.applyInputState
+import com.github.alondero.nestlin.movie.configureMovieInputDevices
 import com.github.alondero.nestlin.movie.runOneFrame
 import com.github.alondero.nestlin.session.GameSessionCoordinator
 import com.github.alondero.nestlin.session.NoOpRetroAchievementsService
@@ -113,11 +115,11 @@ object ReplayCommand {
     }
 
     private fun replayInto(nestlin: Nestlin, movie: Movie, frameLimit: Int?) {
+        configureMovieInputDevices(nestlin, movie)
         val rows = if (frameLimit != null) movie.inputs.take(frameLimit) else movie.inputs
         for (input in rows) {
             input.applyCommands(nestlin)
-            nestlin.getController1().setButtonBitmap(input.controller1)
-            nestlin.getController2().setButtonBitmap(input.controller2)
+            input.applyInputState(nestlin)
             nestlin.runOneFrame()
         }
     }

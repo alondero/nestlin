@@ -80,6 +80,8 @@ class Nestlin {
 
     fun getController1() = memory.controller1
     fun getController2() = memory.controller2
+    fun getController3() = memory.controller3
+    fun getController4() = memory.controller4
 
     fun load(romPath: Path) {
         val data = romPath.load()
@@ -168,6 +170,10 @@ class Nestlin {
     fun isRewinding(): Boolean = rewind.isRewinding()
 
     fun rewindBufferSize(): Int = rewindBuffer.size
+
+    fun clearRewindHistory() {
+        rewind.clearBuffer()
+    }
 
     @Volatile var raProgressCapture: SaveState.ProgressCapture = SaveState.ProgressCapture { null }
 

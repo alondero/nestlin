@@ -20,8 +20,8 @@ import java.nio.file.Path
 class SaveStateMigrationTest {
 
     @Test
-    fun `SaveState VERSION is 14 for corrected indirect opcode migration`() {
-        assertThat(SaveState.VERSION, equalTo(14))
+    fun `SaveState VERSION is 15 for four-controller input state`() {
+        assertThat(SaveState.VERSION, equalTo(15))
     }
 
     @Test
@@ -194,6 +194,43 @@ class SaveStateMigrationTest {
 
             assertThat(memory.portType(0), equalTo(InputDevice.DeviceType.STANDARD_GAMEPAD))
             assertThat(memory.portType(1), equalTo(InputDevice.DeviceType.STANDARD_GAMEPAD))
+        }
+    }
+
+
+    @Test
+    fun `v15 round-trip preserves fourscore controllers and adapter shift state`(@TempDir dir: Path) {
+        val savePath = dir.resolve("state.nstl")
+
+        Nestlin().apply {
+            loadBytes(TestRoms.nestestBytes())
+            powerReset()
+            memory.useFourScore()
+            memory.controller1.setButtonBitmap(Controller.Button.A.mask)
+            memory.controller3.setButtonBitmap(Controller.Button.B.mask)
+            memory[0x4016] = 1
+            memory[0x4016] = 0
+            memory[0x4016]
+            SaveState.save(this, Files.newOutputStream(savePath))
+        }
+
+        Nestlin().apply {
+            loadBytes(TestRoms.nestestBytes())
+            powerReset()
+            SaveState.load(this, Files.newInputStream(savePath))
+
+            assertThat(memory.portType(0), equalTo(InputDevice.DeviceType.FOURSCORE))
+            assertThat(memory.portType(1), equalTo(InputDevice.DeviceType.FOURSCORE))
+            assertThat(memory.controller3.buttons, equalTo(Controller.Button.B.mask))
+            assertThat("second $4016 bit continues the loaded shift position", memory[0x4016].toInt() and 1, equalTo(0))
+            assertThat(memory[0x4016].toInt() and 1, equalTo(0))
+            assertThat(memory[0x4016].toInt() and 1, equalTo(0))
+            assertThat(memory[0x4016].toInt() and 1, equalTo(0))
+            assertThat(memory[0x4016].toInt() and 1, equalTo(0))
+            assertThat(memory[0x4016].toInt() and 1, equalTo(0))
+            assertThat(memory[0x4016].toInt() and 1, equalTo(0))
+            assertThat("controller 3 bit 0 follows after controller 1", memory[0x4016].toInt() and 1, equalTo(0))
+            assertThat("controller 3 bit 1 is B", memory[0x4016].toInt() and 1, equalTo(1))
         }
     }
 

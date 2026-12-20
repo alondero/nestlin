@@ -58,6 +58,8 @@ java -jar build/libs/nestlin-all.jar replay path/to/game.nes path/to/bug.fm2
 
 Exit code `2` normally means usage error or a ROM/movie checksum mismatch. Exit code `3` means the emulator threw during replay. A hang can still exit `0`: compare `state=` and `frame=` hashes at multiple `--frame` values. If the frame hash freezes while the state hash advances, investigate rendering; if both freeze, investigate CPU/interrupt progress.
 
+Replay understands standard gamepad rows, Four Score four-pad rows (`fourscore 1`), and Zapper rows (`port0`/`port1` device code `2`). Other nonzero input-device codes are unsupported and fail explicitly instead of being misread as gamepads. Zapper light is recomputed from Nestlin's rendered frame at the row's aim point unless the row's off-screen/miss bit is set; the portable aim/button fields are honoured while FCEUX's internal `zaphit` value is preserved only for round-trip compatibility. Stopping live playback clears rewind history captured during the movie because those frames belong to the movie-controlled input timeline.
+
 ## No audio or bad audio
 
 - Confirm that `--no-audio` was not supplied.

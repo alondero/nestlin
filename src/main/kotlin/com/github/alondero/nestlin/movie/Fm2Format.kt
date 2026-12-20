@@ -55,7 +55,7 @@ object Fm2Format {
         sb.appendLine("port0 ${movie.port0}")
         sb.appendLine("port1 ${movie.port1}")
         sb.appendLine("port2 ${movie.port2}")
-        movie.inputs.forEach { sb.appendLine(encodeLine(it)) }
+        movie.inputs.forEach { sb.appendLine(encodeLine(it, movie)) }
         return sb.toString()
     }
 
@@ -76,7 +76,7 @@ object Fm2Format {
             val line = raw.trimEnd('\r', '\n')
             when {
                 line.isEmpty() -> Unit
-                line.startsWith("|") -> inputs.add(decodeLine(line))
+                line.startsWith("|") -> inputs.add(decodeLine(line, fourscore, port0, port1))
                 else -> {
                     val key = line.substringBefore(' ')
                     val value = line.substringAfter(' ', "")
@@ -101,18 +101,82 @@ object Fm2Format {
         )
     }
 
-    private fun encodeLine(input: MovieInput): String =
-        "|${input.commands}|${encodePad(input.controller1)}|${encodePad(input.controller2)}||"
+    private fun encodeLine(input: MovieInput, movie: Movie): String =
+        if (movie.fourscore) {
+            "|${input.commands}|${encodePad(input.controller1)}|${encodePad(input.controller2)}|" +
+                "${encodePad(input.controller3)}|${encodePad(input.controller4)}||"
+        } else {
+            "|${input.commands}|${encodePort(input.controller1, input.zapper1, movie.port0)}|" +
+                "${encodePort(input.controller2, input.zapper2, movie.port1)}||"
+        }
+
+    private fun encodePort(bitmap: Int, zapper: MovieZapperInput?, portType: Int): String = when (portType) {
+        Movie.PORT_NONE -> ""
+        Movie.PORT_GAMEPAD -> encodePad(bitmap)
+        Movie.PORT_ZAPPER -> encodeZapper(zapper ?: MovieZapperInput())
+        else -> throw IllegalArgumentException("Unsupported FM2 port device code $portType")
+    }
 
     private fun encodePad(bitmap: Int): String =
         FM2_LAYOUT.joinToString("") { (ch, btn) -> if (bitmap and btn.mask != 0) ch.toString() else "." }
 
-    private fun decodeLine(line: String): MovieInput {
+    private fun encodeZapper(zapper: MovieZapperInput): String {
+        val x = zapper.x.toString().padStart(3, '0')
+        val y = zapper.y.toString().padStart(3, '0')
+        return "$x $y ${zapper.button} ${zapper.bogo} ${java.lang.Long.toUnsignedString(zapper.zapHit)}"
+    }
+
+    private fun decodeLine(line: String, fourscore: Boolean, port0: Int, port1: Int): MovieInput {
         val fields = line.split('|')
         val commands = fields.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
-        val p1 = decodePad(fields.getOrNull(2) ?: "")
-        val p2 = decodePad(fields.getOrNull(3) ?: "")
-        return MovieInput(p1, p2, commands)
+        if (fourscore) {
+            return MovieInput(
+                controller1 = decodePad(fields.getOrNull(2) ?: ""),
+                controller2 = decodePad(fields.getOrNull(3) ?: ""),
+                commands = commands,
+                controller3 = decodePad(fields.getOrNull(4) ?: ""),
+                controller4 = decodePad(fields.getOrNull(5) ?: ""),
+            )
+        }
+
+        var controller1 = 0
+        var controller2 = 0
+        var zapper1: MovieZapperInput? = null
+        var zapper2: MovieZapperInput? = null
+        when (port0) {
+            Movie.PORT_GAMEPAD -> controller1 = decodePad(fields.getOrNull(2) ?: "")
+            Movie.PORT_ZAPPER -> zapper1 = decodeZapper(fields.getOrNull(2) ?: "")
+            Movie.PORT_NONE -> Unit
+        }
+        when (port1) {
+            Movie.PORT_GAMEPAD -> controller2 = decodePad(fields.getOrNull(3) ?: "")
+            Movie.PORT_ZAPPER -> zapper2 = decodeZapper(fields.getOrNull(3) ?: "")
+            Movie.PORT_NONE -> Unit
+        }
+        return MovieInput(
+            controller1 = controller1,
+            controller2 = controller2,
+            commands = commands,
+            zapper1 = zapper1,
+            zapper2 = zapper2,
+        )
+    }
+
+    private fun decodeZapper(field: String): MovieZapperInput {
+        val parts = field.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return MovieZapperInput(
+            x = parts.getOrNull(0)?.toIntOrNull() ?: 0,
+            y = parts.getOrNull(1)?.toIntOrNull() ?: 0,
+            button = parts.getOrNull(2)?.toIntOrNull() ?: 0,
+            bogo = parts.getOrNull(3)?.toIntOrNull() ?: 0,
+            zapHit = parseUnsignedDecimal(parts.getOrNull(4)),
+        )
+    }
+
+    private fun parseUnsignedDecimal(value: String?): Long = try {
+        java.lang.Long.parseUnsignedLong(value ?: "0")
+    } catch (_: NumberFormatException) {
+        0
     }
 
     private fun decodePad(pad: String): Int {

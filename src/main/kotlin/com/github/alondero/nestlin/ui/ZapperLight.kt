@@ -1,8 +1,7 @@
 package com.github.alondero.nestlin.ui
 
+import com.github.alondero.nestlin.ZAPPER_BRIGHTNESS_THRESHOLD
 import com.github.alondero.nestlin.ppu.Frame
-
-internal const val ZAPPER_BRIGHTNESS_THRESHOLD = 384
 
 internal fun zapperLightDetected(frame: Frame, aim: Int): Boolean {
     if (aim < 0) return false

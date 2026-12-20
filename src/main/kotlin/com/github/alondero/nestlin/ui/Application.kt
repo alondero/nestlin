@@ -2,6 +2,7 @@ package com.github.alondero.nestlin.ui
 
 import com.github.alondero.nestlin.EmulatorConfig
 import com.github.alondero.nestlin.Nestlin
+import com.github.alondero.nestlin.ZAPPER_BRIGHTNESS_THRESHOLD
 import com.github.alondero.nestlin.Controller
 import com.github.alondero.nestlin.SaveState
 import com.github.alondero.nestlin.apu.PcmEncoder
@@ -20,6 +21,7 @@ import com.github.alondero.nestlin.session.NoOpRetroAchievementsService
 import com.github.alondero.nestlin.session.SystemNotification
 import com.github.alondero.nestlin.session.UnlockNotification
 import com.github.alondero.nestlin.movie.MovieState
+import com.github.alondero.nestlin.movie.validateMovieInputDevices
 import com.github.alondero.nestlin.ppu.Frame
 import com.github.alondero.nestlin.ppu.RESOLUTION_HEIGHT
 import com.github.alondero.nestlin.ppu.RESOLUTION_WIDTH
@@ -1458,6 +1460,12 @@ class NestlinApplication : FrameListener, Application() {
         }
         if (movie.inputs.isEmpty()) {
             showError("Empty Movie", "The selected .fm2 file has no input rows.")
+            return
+        }
+        try {
+            validateMovieInputDevices(movie)
+        } catch (e: IllegalArgumentException) {
+            showError("Unsupported Movie", e.message ?: "The selected movie uses unsupported input devices.")
             return
         }
 

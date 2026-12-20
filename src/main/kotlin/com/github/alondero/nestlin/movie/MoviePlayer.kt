@@ -24,10 +24,10 @@ class MoviePlayer {
     }
 
     fun replayInto(nestlin: Nestlin, movie: Movie) {
+        configureMovieInputDevices(nestlin, movie)
         for (input in movie.inputs) {
             input.applyCommands(nestlin)
-            nestlin.getController1().setButtonBitmap(input.controller1)
-            nestlin.getController2().setButtonBitmap(input.controller2)
+            input.applyInputState(nestlin)
             nestlin.runOneFrame()
         }
     }

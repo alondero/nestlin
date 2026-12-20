@@ -129,6 +129,50 @@ class MovieRoundTripTest {
         assertTrue(text.contains("|0|....T.B.|........||"), "Start renders as T (col 4) and B as B (col 6)\n$text")
     }
 
+
+    @Test
+    fun `fm2 fourscore rows write and read all four gamepads`() {
+        val input = MovieInput(
+            controller1 = Button.A.mask,
+            controller2 = Button.B.mask,
+            controller3 = Button.START.mask,
+            controller4 = Button.RIGHT.mask,
+        )
+        val movie = Movie(
+            romFilename = "fourscore-game",
+            romChecksum = "base64:abc==",
+            fourscore = true,
+            inputs = listOf(input),
+        )
+
+        val text = Fm2Format.write(movie)
+
+        assertTrue(
+            text.contains("|0|.......A|......B.|....T...|R.......||"),
+            "fourscore rows must use the FCEUX four-pad layout\n$text",
+        )
+        assertEquals(movie, Fm2Format.read(text))
+    }
+
+    @Test
+    fun `fm2 zapper fields write and read without becoming gamepad bits`() {
+        val input = MovieInput(
+            controller1 = Button.A.mask,
+            zapper2 = MovieZapperInput(x = 12, y = 34, button = 1, bogo = 5, zapHit = -1),
+        )
+        val movie = Movie(
+            romFilename = "zapper-game",
+            romChecksum = "base64:abc==",
+            port1 = Movie.PORT_ZAPPER,
+            inputs = listOf(input),
+        )
+
+        val text = Fm2Format.write(movie)
+
+        assertTrue(text.contains("|0|.......A|012 034 1 5 18446744073709551615||"), "zapper field layout\n$text")
+        assertEquals(movie, Fm2Format.read(text))
+    }
+
     @Test
     fun `movie survives an fm2 write then read round-trip`() {
         val original = Movie(
@@ -146,6 +190,24 @@ class MovieRoundTripTest {
         assertEquals(original.palFlag, parsed.palFlag, "palFlag")
         assertEquals(original.rerecordCount, parsed.rerecordCount, "rerecordCount")
         assertEquals(original.inputs, parsed.inputs, "input log must round-trip exactly")
+    }
+
+
+    @Test
+    fun `recorder emits the fourscore variant when the adapter is connected`() {
+        val nes = Nestlin()
+        nes.memory.useFourScore()
+        nes.getController3().setButtonBitmap(Button.START.mask)
+        nes.getController4().setButtonBitmap(Button.RIGHT.mask)
+        val recorder = MovieRecorder(romFilename = "fourscore-game", romChecksum = "base64:x")
+
+        recorder.captureFrame(nes)
+        val movie = recorder.toMovie()
+        val text = Fm2Format.write(movie)
+
+        assertTrue(movie.fourscore, "recorder must mark the movie as fourscore")
+        assertTrue(text.contains("|0|........|........|....T...|R.......||"), text)
+        assertEquals(movie, Fm2Format.read(text))
     }
 
     @Test
