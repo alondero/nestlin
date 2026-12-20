@@ -32,6 +32,8 @@ python tools/release.py package v0.2.0 windows-x86_64
 ```
 
 The opt-in `testNativeRa` gate fails when the native library is unavailable; the default fast suite excludes these native contracts. Run `python tools/test_native_ra_gate.py` to verify this failure path with native resources removed from the test JVM's classpath, without deleting a locally built library. PR CI runs this regression. The release report gate remains an additional check for executed tests, skips and failures.
+
+PR native-smoke lanes compile the library before invoking `nra-smoke`, so smoke exit 1 (a real regression) and exit 3 (the freshly compiled library failed to load) both fail the workflow. Missing-native output may be tolerated only by an explicitly optional local/manual invocation, never by release verification or required CI.
 The release maintainer owns [the missing-native regression tool](../tools/test_native_ra_gate.py). Exit 0 means the expected Gradle failure was verified; nonzero means the regression check failed or could not run.
 
 Set `JAVA_HOME` to the packaging JDK and use the platform matching the host. The script creates `build/release/assets`; an existing packaging directory is rejected, so start each attempt with Gradle clean. The release maintainer owns this tool. Exit codes: 0 success, 1 validation/build failure, 2 command-line misuse. No signing credentials are required.

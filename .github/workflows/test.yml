@@ -35,5 +35,24 @@ jobs:
       - name: Build fat JAR with strict warnings
         run: ./gradlew uberJar --warning-mode=fail
       - name: Run native RA smoke runner
-        run: java -jar build/libs/nestlin-all.jar nra-smoke
-        continue-on-error: true
+        run: |
+          set +e
+          java -jar build/libs/nestlin-all.jar nra-smoke 2>&1 | tee build/native-ra-smoke.log
+          code=${PIPESTATUS[0]}
+          set -e
+          case "$code" in
+            0)
+              ;;
+            1)
+              echo "Native RA smoke reported a real regression; failing the workflow."
+              exit 1
+              ;;
+            3)
+              echo "Native RA smoke could not load the freshly compiled native library; failing this required CI lane."
+              exit 1
+              ;;
+            *)
+              echo "Native RA smoke exited unexpectedly with code $code."
+              exit "$code"
+              ;;
+          esac
