@@ -247,6 +247,47 @@ class MovieLivePlayerTest {
     }
 
     @Test
+    fun `stop keeps volatile ram installed by an anchored movie on a game without battery`() {
+        val rom = testRom {
+            mapper = 1
+            battery = false
+            prgKb = 16
+            chrKb = 0
+            prg[0x0000] = 0x4C.toByte()
+            prg[0x0001] = 0x00.toByte()
+            prg[0x0002] = 0xC0.toByte()
+            prg[0x3FFC] = 0x00.toByte()
+            prg[0x3FFD] = 0xC0.toByte()
+        }
+        val nes = Nestlin().apply {
+            config.speedThrottlingEnabled = false
+            loadBytes(rom, "volatile-mmc1")
+        }
+        nes.powerReset()
+        nes.memory.mapper!!.cpuWrite(0x6000, 0x42.toByte())
+
+        val anchorNestlin = Nestlin().apply {
+            config.speedThrottlingEnabled = false
+            loadBytes(rom, "volatile-mmc1")
+        }
+        anchorNestlin.powerReset()
+        anchorNestlin.memory.mapper!!.cpuWrite(0x6000, 0x99.toByte())
+        val movie = Movie(
+            romFilename = "volatile-mmc1",
+            romChecksum = "base64:x",
+            inputs = listOf(MovieInput(controller1 = 0)),
+            savestateBase64 = MovieAnchor.capture(anchorNestlin),
+        )
+
+        val player = MovieLivePlayer(nes, movie)
+        player.start()
+        assertEquals(0x99.toByte(), nes.memory.mapper!!.cpuRead(0x6000), "anchor should be active during playback")
+        player.stop()
+
+        assertEquals(0x99.toByte(), nes.memory.mapper!!.cpuRead(0x6000), "stop must not rewind volatile RAM on a game without battery")
+    }
+
+    @Test
     fun `stop clears rewind snapshots captured while temporary movie devices were installed`() {
         val nes = freshNestlin()
         val movie = Movie(
