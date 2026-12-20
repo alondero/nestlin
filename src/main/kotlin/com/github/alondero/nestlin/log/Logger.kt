@@ -69,7 +69,7 @@ class Logger {
         opcodeLog[0x65] = {"${it.byte1} ${nValue()}  ADC $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x66] = {"${it.byte1} ${nValue()}  ROR $${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x6a] = {"${nValue()} ${nValue()}  ROR A"}
-        opcodeLog[0x6c] = {"${it.byte1} ${it.byte2}  JMP ($${it.byte2}${it.byte1}) = XXXX"}
+        opcodeLog[0x6c] = { jumpIndirectOp(it) }
         opcodeLog[0x6d] = {"${it.byte1} ${it.byte2}  ADC $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x6e] = {"${it.byte1} ${it.byte2}  ROR $${it.byte2}${it.byte1} = ${format(it.cpu.registers.accumulator)}"}
         opcodeLog[0x68] = {"${nValue()} ${nValue()}  PLA"}
@@ -164,71 +164,46 @@ class Logger {
         opcodeLog[0xfe] = { absoluteXOp(it, "INC")}
     }
 
-    private fun unofficialIndirectXOp(args: Arguments, op: String): String {
-        return args.let {
-            val operand = it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt()].toUnsignedInt()
-            val pointer = (operand + it.cpu.registers.indexX.toUnsignedInt()) and 0xFF
-            val address = it.cpu.memory[pointer].toUnsignedInt() or
-                (it.cpu.memory[(pointer + 1) and 0xFF].toUnsignedInt() shl 8)
-            val value = it.cpu.memory[address]
-            "${it.byte1} ${nValue()}  *$op (\$${it.byte1},X) @ ${"%02X".format(pointer)} = ${"%04X".format(address)} = ${value.toHexString()}"
-        }
-    }
+    private fun unofficialIndirectXOp(args: Arguments, op: String) = indirectXOp(args, op, unofficial = true)
 
-    private fun indirectXOp(args: Arguments, op: String): String {
-        return args.let {
-            val lookupAddr = it.cpu.memory[(it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt()] + it.cpu.registers.indexX) and 0xFF, ((it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt()] + it.cpu.registers.indexX) and 0xFF) + 1]
-            "${it.byte1} ${nValue()}  $op (${it.byte1},X) @ ${it.byte1} = ${lookupAddr.toHexString()} = ${it.cpu.memory[lookupAddr.toUnsignedInt()].toHexString()}"
-        }
+    private fun indirectXOp(args: Arguments, op: String, unofficial: Boolean = false): String {
+        val resolution = TraceAddressing(args.cpu).indirectX()
+        val marker = if (unofficial) "*" else ""
+        return "${args.byte1} ${nValue()}  $marker$op (\$${args.byte1},X) @ ${"%02X".format(resolution.pointer)} = ${"%04X".format(resolution.address)} = ${resolution.value.toHexString()}"
     }
 
     private fun indirectYOp(args: Arguments, op: String): String {
-        return args.let {
-            val mem = it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt()].toUnsignedInt()
-            val addr = it.cpu.memory[mem].toUnsignedInt() or (it.cpu.memory[(mem+1) and 0xFF].toUnsignedInt() shl 8)
-            val shiftedAddr = (addr + it.cpu.registers.indexY.toUnsignedInt()) and 0xFFFF
-            "${it.byte1} ${nValue()}  $op ($${it.byte1}),Y = ${"%04X".format(addr)} @ ${"%04X".format(shiftedAddr)} = ${it.cpu.memory[shiftedAddr].toHexString()}"
-        }
+        val resolution = TraceAddressing(args.cpu).indirectY()
+        return "${args.byte1} ${nValue()}  $op (\$${args.byte1}),Y = ${"%04X".format(resolution.baseAddress)} @ ${"%04X".format(resolution.address)} = ${resolution.value.toHexString()}"
+    }
+
+    private fun jumpIndirectOp(args: Arguments): String {
+        val target = TraceAddressing(args.cpu).jumpIndirectTarget()
+        return "${args.byte1} ${args.byte2}  JMP (\$${args.byte2}${args.byte1}) = ${"%04X".format(target)}"
     }
 
     private fun absoluteXOp(args: Arguments, op: String) = absoluteOp('X', args, op)
     private fun absoluteYOp(args: Arguments, op: String) = absoluteOp('Y', args, op)
 
     private fun absoluteOp(shift: Char, args: Arguments, op: String): String {
-        return args.let {
-            val addr = it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt(), it.cpu.registers.programCounter.toUnsignedInt()+1]
-            var shiftedAddr = addr.toUnsignedInt()
-            when (shift) {
-                'X' -> shiftedAddr += it.cpu.registers.indexX.toUnsignedInt()
-                'Y' -> shiftedAddr += it.cpu.registers.indexY.toUnsignedInt()
-            }
-            val mem = it.cpu.memory[shiftedAddr and 0xFFFF]
-            "${it.byte1} ${it.byte2}  $op $${"%04X".format(addr)},$shift @ ${"%04X".format(shiftedAddr)} = ${mem.toHexString()}"
-        }
+        val resolution = TraceAddressing(args.cpu).absoluteIndexed(shift == 'X')
+        return "${args.byte1} ${args.byte2}  $op \$${"%04X".format(resolution.baseAddress)},$shift @ ${"%04X".format(resolution.address)} = ${resolution.value.toHexString()}"
     }
 
     private fun zeroPagedXOp(args: Arguments, op: String) = zeroPagedOp('X', args, op)
     private fun zeroPagedYOp(args: Arguments, op: String) = zeroPagedOp('Y', args, op)
 
     private fun zeroPagedOp(shift: Char, args: Arguments, op: String): String {
-        return args.let {
-            val addr = it.cpu.memory[it.cpu.registers.programCounter.toUnsignedInt()]
-            var shiftedAddr = addr.toUnsignedInt()
-            when (shift) {
-                'X' -> shiftedAddr += it.cpu.registers.indexX.toUnsignedInt()
-                'Y' -> shiftedAddr += it.cpu.registers.indexY.toUnsignedInt()
-            }
-
-            val mem = it.cpu.memory[shiftedAddr and 0xFFFF]
-            "${it.byte1} ${nValue()}  $op $${addr.toHexString()},$shift @ ${shiftedAddr.toHexString()} = ${mem.toHexString()}"
-        }
+        val resolution = TraceAddressing(args.cpu).zeroPageIndexed(shift == 'X')
+        return "${args.byte1} ${nValue()}  $op \$${args.byte1},$shift @ ${"%02X".format(resolution.address)} = ${resolution.value.toHexString()}"
     }
 
     fun cpuTick(initialPC: Short, opcodeVal: Int, cpu: Cpu) {
+        val firstOperand = cpu.memory.peek(initialPC.inc().toUnsignedInt())
         val arguments = Arguments(
-                format(cpu.memory[initialPC.inc().toUnsignedInt()]),
-                format(cpu.memory[initialPC.inc().inc().toUnsignedInt()]),
-                format((initialPC.inc() + cpu.memory[initialPC.inc().toUnsignedInt()].inc()).toShort()),
+                format(firstOperand),
+                format(cpu.memory.peek(initialPC.inc().inc().toUnsignedInt())),
+                format((initialPC.inc() + firstOperand.inc()).toShort()),
                 cpu)
 
         if (!opcodeLog.containsKey(opcodeVal)) {
