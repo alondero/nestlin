@@ -120,6 +120,22 @@ class DmcDmaStallTest {
         assertThat(cpu.workCyclesLeft, equalTo(4))
     }
 
+
+    @Test
+    fun `sprite dma does not block a pending sample refill`() {
+        val (memory, apu) = Memory.createWithApu()
+        val cpu = Cpu(memory)
+        memory[0x0000] = 0xEE.toSignedByte()
+        memory[0x0001] = 0x14.toSignedByte()
+        memory[0x0002] = 0x40.toSignedByte()
+        repeat(5) { cpu.tick() }
+        enableSample(apu)
+
+        apu.tick()
+
+        assertThat(apu.dmc.sampleBuffer != null, equalTo(true))
+    }
+
     @Test
     fun `sample fetch stall survives CPU save and load`() {
         val (memory, apu) = Memory.createWithApu()

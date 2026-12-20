@@ -277,6 +277,7 @@ class Cpu(
     }
 
     private fun nextCycleIsWrite(): Boolean = when {
+        oamDmaActive -> false
         activeInterrupt -> interruptState.nextStepIsWrite()
         activeInstruction -> instructionState.nextStepIsWrite()
         else -> false
