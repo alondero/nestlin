@@ -15,6 +15,7 @@
 - Button bitmap changes flow through one mutation point so the strobe-high mirror cannot be forgotten. Bitmaps are masked to eight bits defensively.
 - Inspection uses `peek`, which computes the same next bit without advancing the shift register. Debug tools must not desynchronise a game's input polling.
 - Transient pending keyboard input is not save-state data. After a load it is reseeded from the loaded live bitmap so stale input cannot leak into a fresh timeline.
+- Pending-input buffering is exposed through the parent-level `PendingInput` bitmap contract. Input consumers depend on that seam rather than the movie package's mutable `PendingInputBuffer` implementation; `Controller` remains the owner of pending/commit state.
 
 ### Input devices
 

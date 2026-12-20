@@ -31,6 +31,8 @@ ROM path
 | PPU | `ppu/` | 2C02 timing, VRAM/OAM/palette, rendering, NMI source | CPU instruction dispatch |
 | APU | `apu/`, `Apu.kt` | Five base channels, frame counter, mixer, resampler | Host-device lifecycle |
 | Cartridge | `gamepak/` | iNES/NES 2.0 parsing, PRG/CHR storage, mirroring, mapper registers and IRQ/audio hooks | ROM acquisition or UI presentation |
+| Input | `input/`, `Controller.kt` | Input sources/devices and the pending-input snapshot contract | Movie file/session policy |
+| Movie | `movie/` | FM2 parsing, recording, playback, and the mutable pending-buffer implementation | Input device ownership |
 | Session | `session/`, `rewind/` | Loaded ROM identity, region config, lifecycle, rewind, optional RA service | Core hardware behavior |
 | UI | `ui/` | JavaFX windows, controls, menus, screenshots, save-state actions | Direct subsystem internals; use public seams |
 | Headless tools | `cli/` and Gradle tasks | Replay, boot smoke, divergence, native smoke, benchmarks | GUI startup |

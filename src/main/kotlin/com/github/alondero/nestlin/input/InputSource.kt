@@ -1,6 +1,6 @@
 package com.github.alondero.nestlin.input
 
-import com.github.alondero.nestlin.movie.PendingInputBuffer
+import com.github.alondero.nestlin.PendingInput
 
 sealed interface InputSource {
     fun snapshot(): Int
@@ -13,7 +13,7 @@ sealed interface InputSource {
         override fun snapshot(): Int = provider()
     }
 
-    class FromPendingBuffer(private val buffer: PendingInputBuffer) : InputSource {
+    class FromPendingBuffer(private val buffer: PendingInput) : InputSource {
         override fun snapshot(): Int = buffer.value
     }
 
