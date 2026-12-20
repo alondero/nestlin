@@ -103,7 +103,7 @@ class DmcChannel(private val dmaPort: DmaPort) {
     private fun refillSampleBuffer() {
         if (sampleBuffer != null || remainingBytes == 0) return
 
-        dmaPort.stallCpu(SAMPLE_DMA_CYCLES)
+        if (!dmaPort.stallCpu(SAMPLE_DMA_CYCLES)) return
         sampleBuffer = dmaPort[currentAddress]
         currentAddress = (currentAddress + 1) and 0xFFFF
         if (currentAddress < 0x8000) {

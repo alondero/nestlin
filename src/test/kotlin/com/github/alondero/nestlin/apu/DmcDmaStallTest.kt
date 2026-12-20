@@ -62,6 +62,29 @@ class DmcDmaStallTest {
     }
 
     @Test
+    fun `sample fetch waits for a read cycle instead of stalling directly after a write`() {
+        val (memory, apu) = Memory.createWithApu()
+        val cpu = Cpu(memory)
+
+        apu.handleRegisterWrite(0x10, 0x0F.toByte())
+        apu.handleRegisterWrite(0x12, 0x00.toByte())
+        apu.handleRegisterWrite(0x13, 0x00.toByte())
+        apu.handleRegisterWrite(0x15, 0x10.toByte())
+        memory[0x0000] = 0x42.toSignedByte()
+
+        apu.tick()
+
+        assertThat(apu.dmc.sampleBuffer == null, equalTo(true))
+        assertThat(cpu.workCyclesLeft, equalTo(0))
+
+        memory[0x0000]
+        apu.tick()
+
+        assertThat(apu.dmc.sampleBuffer != null, equalTo(true))
+        assertThat(cpu.workCyclesLeft, equalTo(4))
+    }
+
+    @Test
     fun `sample fetch stall survives CPU save and load`() {
         val (memory, apu) = Memory.createWithApu()
         val cpu = Cpu(memory)
