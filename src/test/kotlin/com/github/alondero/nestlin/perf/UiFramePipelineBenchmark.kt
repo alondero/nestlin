@@ -26,7 +26,7 @@ object UiFramePipelineBenchmark {
 
     @JvmStatic
     fun main(args: Array<String>) {
-        val frames = args.getOrNull(0)?.toIntOrNull() ?: 300
+        val frames = args.getOrNull(0)?.toIntOrNull() ?: 600
         val warmup = args.getOrNull(1)?.toIntOrNull() ?: 120
         val started = CountDownLatch(1)
         Platform.startup { started.countDown() }

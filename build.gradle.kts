@@ -463,7 +463,7 @@ tasks.register<JavaExec>("uiFrameBench") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.github.alondero.nestlin.perf.UiFramePipelineBenchmark")
     jvmArgs("-Xmx256m", "-XX:ActiveProcessorCount=2")
-    args((project.findProperty("frames") ?: "300").toString(),
+    args((project.findProperty("frames") ?: "600").toString(),
          (project.findProperty("warmup") ?: "120").toString())
 }
 
