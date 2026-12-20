@@ -18,7 +18,7 @@
 ### Interrupts and stalls
 
 - Interrupt producer/consumer semantics live behind `InterruptController` and are governed by ADR-0003. NMI precedence, the one-instruction NMI dispatch latency, idle-loop dispatch, and I-flag gating must not be re-implemented inside `Cpu`.
-- `StallSource` is the only CPU back-channel exposed to the bus. Memory and DMA code may request a stall; they may not mutate CPU internals directly.
+- `StallSource` is the only CPU back-channel exposed to the bus. Memory and DMA code may request a stall; they may not mutate CPU internals directly. DMC sample-buffer refill uses that path through `DmaPort` and `Memory`, charging a fixed four-cycle stall for each sample fetch. The generic stall state is resumable and suspends an in-flight instruction rather than dropping or restarting it.
 - OAM DMA does not reset `OAMADDR`. Source bytes wrap through OAM according to the current address rather than restarting at byte zero.
 - DMC and OAM DMA arbitration pauses only the OAM source-read half-cycle while a DMC read is in progress. OAM writes continue on their normal cadence, and the transfer resumes at the same byte index and phase when the DMC read clears.
 

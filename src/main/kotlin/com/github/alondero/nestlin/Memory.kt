@@ -183,6 +183,10 @@ class Memory : DmaPort {
         return result
     }
 
+    override fun stallCpu(cycles: Int) {
+        stallSource?.stallFor(cycles)
+    }
+
     private fun readBus(address: Int, peek: Boolean): Byte = when (address) {
         in 0x0000..0x1FFF -> internalRam[address % 0x800]
         in 0x2000..0x3FFF -> if (peek) ppuAddressedMemory.peek(address % 8) else ppuAddressedMemory[address % 8]

@@ -13,6 +13,7 @@ internal object AudioTestFixture {
     fun create(region: Region, expansion: Float = 0.0f): Apu {
         val apu = Apu(object : DmaPort {
             override fun get(address: Int): Byte = ((address * 73) xor (address ushr 3)).toByte()
+            override fun stallCpu(cycles: Int) = Unit
         })
         apu.region = region
         fun write(address: Int, value: Int) = apu.handleRegisterWrite(address, value.toByte())
