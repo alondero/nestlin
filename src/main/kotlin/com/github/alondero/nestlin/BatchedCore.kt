@@ -58,6 +58,7 @@ internal class BatchedCore(private val nes: Nestlin) {
     private var loopFlags = 0
 
     fun advance(maxCycles: Int): Int {
+        val frame = ppu.completedFrames
         var done = 0
         while (done < maxCycles) {
             if (enterBatch()) {
@@ -73,7 +74,7 @@ internal class BatchedCore(private val nes: Nestlin) {
             do {
                 nes.stepCpuCycle()
                 done++
-                if (ppu.frameCompletionPending) return done
+                if (ppu.completedFrames != frame) return done
             } while (done < maxCycles && cpu.executionInFlight && cpu.oamDmaCyclesLeft == 0)
         }
         return done
@@ -348,6 +349,7 @@ internal class BatchedCore(private val nes: Nestlin) {
         if (now >= statusChange) {
             syncPpu(now + 1)
             schedulePpu()
+            sampleInterruptLines()
             loopChanged = true
         }
         loopReadsStatus = true

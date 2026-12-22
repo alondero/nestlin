@@ -190,7 +190,8 @@ class Ppu(var memory: Memory) {
     private var spriteLinesVersion = -1
     private var spriteLinesHeight = 0
 
-    internal val frameCompletionPending: Boolean get() = frameCompletedThisTick
+    internal var completedFrames = 0L
+        private set
 
     internal val isRendering: Boolean get() = rendering()
 
@@ -703,6 +704,7 @@ class Ppu(var memory: Memory) {
         frameCount++
 
         frameCompletedThisTick = true
+        completedFrames++
         for (listener in frameCompletionListeners) {
             listener.invoke()
         }

@@ -261,7 +261,7 @@ class Nestlin {
     private fun runOneFrameForRender() {
         ppu.frameJustCompleted()
         while (runLoop.isRunning) {
-            stepCpuCycle()
+            batchedCore.advance(MAX_RENDER_SLICE)
             if (ppu.frameJustCompleted()) return
         }
     }
@@ -278,6 +278,7 @@ class Nestlin {
 
     private companion object {
         private const val EMPTY_REWIND_PARK_NANOS = 16_000_000L
+        private const val MAX_RENDER_SLICE = 1789
     }
 }
 

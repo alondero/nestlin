@@ -2,6 +2,7 @@ package com.github.alondero.nestlin.session
 
 import com.github.alondero.nestlin.Nestlin
 import com.github.alondero.nestlin.Region
+import com.github.alondero.nestlin.testutil.SyntheticRom
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -52,6 +53,33 @@ class RunLoopTest {
             "With throttling on, the loop should have recorded at least one sleep")
         assertTrue(clock.recordedSleeps.all { it >= 100_000L },
             "Throttle sleeps should respect MIN_SLEEP_NANOS, got ${clock.recordedSleeps}")
+    }
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    fun `throttle accounts for cycles that overshoot a sync chunk`() {
+        val nes = Nestlin()
+        val nops = SyntheticRom.image(0, 1) { prg, _ ->
+            prg.fill(0xFE.toByte())
+            byteArrayOf(0x00, 0x03, 0x4C, 0x00, 0x80.toByte()).copyInto(prg, 1)
+            for (vector in prg.size - 6 until prg.size step 2) byteArrayOf(0, 0x80.toByte()).copyInto(prg, vector)
+        }
+        nes.loadBytes(nops, "synthetic")
+        nes.powerReset()
+        nes.config.speedThrottlingEnabled = true
+        val clock = FakeClock(now = 1_000_000_000L)
+        val loop = RunLoop(nes, nes.config, { buildSilentRewind(nes) }, clock)
+
+        val thread = Thread({ loop.start() }, "runloop-overshoot-test")
+        thread.isDaemon = true
+        thread.start()
+        while (clock.recordedSleeps.size < 3_000 && thread.isAlive) Thread.sleep(5)
+        loop.stop()
+        thread.join(2_000)
+
+        val chunks = clock.recordedSleeps.size
+        val cycles = nes.ppu.ticksElapsed / 3
+        assertTrue(cycles - chunks * 1_789L in 0L..1_800L, "$cycles cycles ran for $chunks sync chunks")
     }
 
     @Test
