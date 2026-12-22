@@ -160,7 +160,7 @@ class RaSignInManagerTest {
         try {
             val state = awaitState(f.manager) { it is RaSignInState.SignedIn }
             assertEquals("Alice", (state as RaSignInState.SignedIn).account.username)
-            assertEquals(RaCredentials("Alice", "ALICETOKEN1234567890ABCDEFGHIJ12"), f.store.load())
+            awaitStored(f, RaCredentials("Alice", "ALICETOKEN1234567890ABCDEFGHIJ12"))
         } finally {
             f.manager.shutdown()
         }
@@ -179,7 +179,7 @@ class RaSignInManagerTest {
                 "Invalid User/Password combination. Please try again",
                 (state as RaSignInState.Rejected).reason,
             )
-            assertNull(f.store.load(), "a rejected login must not leave stale credentials behind")
+            awaitStored(f, null)
         } finally {
             f.manager.shutdown()
         }
@@ -244,6 +244,12 @@ class RaSignInManagerTest {
 
     private fun bingsCalledLogin(bindings: FakeRaFacadeBindings): Boolean =
         bindings.beginPasswordCalls.isNotEmpty() || bindings.beginTokenCalls.isNotEmpty()
+
+    private fun awaitStored(f: Fixture, expected: RaCredentials?) {
+        val deadline = System.currentTimeMillis() + 3_000
+        while (f.store.load() != expected && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(expected, f.store.load(), "stored credentials after the login settled")
+    }
 
     private fun awaitState(
         manager: RaSignInManager,
