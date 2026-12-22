@@ -62,6 +62,22 @@ class DmcChannel(private val dmaPort: DmaPort) {
         }
     }
 
+    internal fun cyclesUntilFetch(): Int = when {
+        !isEnabled || remainingBytes == 0 -> Int.MAX_VALUE
+        sampleBuffer == null -> 1
+        else -> timerCounter + 2 + bitsRemaining * (dmcRateTable[rateIndex] + 1)
+    }
+
+    internal fun clockTimerWithoutFetch(clocks: Int) {
+        var remaining = clocks
+        while (timerCounter < remaining) {
+            remaining -= timerCounter + 1
+            timerCounter = dmcRateTable[rateIndex]
+            clockOutputUnit()
+        }
+        timerCounter -= remaining
+    }
+
     fun output(): Int {
         return outputLevel
     }

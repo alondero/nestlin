@@ -15,6 +15,8 @@ interface ChrMemory {
 
     fun snapshotBytes(): ByteArray? = null
 
+    val backing: ByteArray? get() = null
+
     companion object {
         fun default(chrRom: ByteArray, chrRamSize: Int = 0x2000): ChrMemory =
             DefaultChrMemory(chrRom, chrRamSize)
@@ -28,6 +30,8 @@ class DefaultChrMemory(
     private val ram: ByteArray =
         if (chrRom.isEmpty()) ByteArray(chrRamSize) else ByteArray(0)
     private val rom: ByteArray = chrRom
+
+    override val backing: ByteArray get() = if (ram.isNotEmpty()) ram else rom
 
     override fun read(offset: Int): Byte {
         val storage = if (ram.isNotEmpty()) ram else rom

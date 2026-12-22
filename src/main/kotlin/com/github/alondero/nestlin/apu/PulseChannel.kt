@@ -68,6 +68,22 @@ class PulseChannel(val channelId: Int) {
         }
     }
 
+    internal fun clockTimer(clocks: Int) {
+        if (timerCounter >= clocks) {
+            timerCounter -= clocks
+            return
+        }
+        val remaining = clocks - timerCounter - 1
+        if (remaining <= timerPeriod) {
+            timerCounter = timerPeriod - remaining
+            sequenceStep = (sequenceStep + 1) and 0x07
+        } else {
+            val length = timerPeriod + 1
+            timerCounter = timerPeriod - remaining % length
+            sequenceStep = (sequenceStep + 1 + remaining / length) and 0x07
+        }
+    }
+
     fun clockEnvelope() {
         envelope.clock()
     }

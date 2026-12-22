@@ -3,8 +3,13 @@ package com.github.alondero.nestlin.movie
 import com.github.alondero.nestlin.Nestlin
 
 fun Nestlin.runOneFrame() {
-    while (true) {
+    val alreadyCompleted = ppu.frameJustCompleted()
+    if (alreadyCompleted) {
         stepCpuCycle()
-        if (ppu.frameJustCompleted()) return
+        ppu.frameJustCompleted()
+        return
     }
+    do {
+        advance(Int.MAX_VALUE)
+    } while (!ppu.frameJustCompleted())
 }

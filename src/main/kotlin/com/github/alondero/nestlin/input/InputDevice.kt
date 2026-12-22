@@ -7,6 +7,8 @@ import java.io.DataOutput
 
 sealed interface InputDevice {
 
+    val readObservesPpu: Boolean get() = false
+
     fun read(): Byte
 
     fun peek(): Byte
@@ -57,6 +59,8 @@ class Zapper(
     private val lightSnapshot: () -> Boolean = { false },
     private val isPort2: Boolean = true,
 ) : OpenBusOnlyDevice() {
+
+    override val readObservesPpu: Boolean get() = isPort2
 
     override fun read(): Byte = if (isPort2) {
         val trigger = if (triggerProvider()) 0x10 else 0x00

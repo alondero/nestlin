@@ -14,7 +14,9 @@ data class EmulatorConfig(
 
     var rewindEnabled: Boolean = true,
 
-    var rewindCapacityFrames: Int = 600
+    var rewindCapacityFrames: Int = 600,
+
+    var batchedExecution: Boolean = true
 ) {
     companion object {
         private val configDir = File(System.getProperty("user.home"), ".config/nestlin")

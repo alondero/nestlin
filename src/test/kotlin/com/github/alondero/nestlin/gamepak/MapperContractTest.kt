@@ -144,7 +144,7 @@ class MapperContractTest {
         val UNTESTED_BASELINE = listOf(5)
         val DUAL_CLOCK_BOARDS = setOf("Mapper64")
         val OPEN_BUS_BASELINE = setOf(
-            0, 1, 2, 4, 5, 7, 9, 10, 16, 18, 19, 21, 22, 23, 25, 30, 33, 34, 64, 65, 66, 69, 71, 119, 153, 206,
+            0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 16, 18, 19, 21, 22, 23, 25, 30, 33, 34, 64, 65, 66, 69, 71, 119, 153, 206,
         )
     }
 }

@@ -155,6 +155,30 @@ open class Mapper4(private val gamePak: GamePak) : Mapper {
         }
     }
 
+    override fun bankWindows(): BankWindows? = if (this::class == Mapper4::class) windows else null
+
+    private val windows = object : BankWindows {
+        override val prgData: ByteArray get() = programRom
+        override val chrData: ByteArray get() = requireNotNull(chrMemory.backing)
+        override fun prgOffset(slot: Int): Int {
+            val fixed = (prgBankCount - 2).coerceAtLeast(0)
+            val bank = when (slot) {
+                0 -> if (prgMode) fixed else prgBank6
+                1 -> prgBankA
+                2 -> if (prgMode) prgBank6 else fixed
+                else -> (prgBankCount - 1).coerceAtLeast(0)
+            }
+            return (bank * 0x2000) % programRom.size
+        }
+        override fun chrOffset(page: Int): Int {
+            if (chrRom.isEmpty()) return page * 0x400
+            val window = if (chrPrgInvert) page xor 4 else page
+            val bank = if (window < 4) (chrBanks[window shr 1] and 0xFE) + (window and 1) else chrBanks[window - 2]
+            return (bank * 0x400) % chrRom.size
+        }
+        override val scanlineCounter: ScanlineCounter get() = this@Mapper4.scanlineCounter
+    }
+
     override fun ppuRead(address: Int): Byte {
         val maskedAddress = address and 0x1FFF
 

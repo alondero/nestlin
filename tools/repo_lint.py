@@ -43,7 +43,7 @@ def problem(path: str, data: bytes) -> str | None:
         if len(data) > budget:
             return (
                 f"agent instructions use {len(data)} bytes of a {budget}-byte budget; enforce the rule in a lint or "
-                "test, or show it earns its context with the evaluation in docs/adr/0014-agent-instruction-budget.md"
+                "test, or show it earns its context with the evaluation in docs/adr/0015-agent-instruction-budget.md"
             )
     if SECRET.search(data) and not path.endswith("test_repo_lint.py"):
         return "looks like it contains a credential"

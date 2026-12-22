@@ -34,6 +34,15 @@ class Mapper7(private val gamePak: GamePak) : Mapper {
         }
     }
 
+    override fun bankWindows(): BankWindows? = windows
+
+    private val windows = object : BankWindows {
+        override val prgData: ByteArray get() = programRom
+        override val chrData: ByteArray get() = requireNotNull(chrMemory.backing)
+        override fun prgOffset(slot: Int): Int = (prgBank * 0x8000 + slot * 0x2000) % programRom.size
+        override fun chrOffset(page: Int): Int = page * 0x400
+    }
+
     override fun ppuRead(address: Int): Byte {
         return chrMemory.read(address and 0x1FFF)
     }

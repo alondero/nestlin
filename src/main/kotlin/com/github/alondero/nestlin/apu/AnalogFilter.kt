@@ -1,6 +1,7 @@
 package com.github.alondero.nestlin.apu
 
 import kotlin.math.PI
+import kotlin.math.abs
 
 class AnalogFilter(private val sampleRate: Double) {
 
@@ -25,17 +26,23 @@ class AnalogFilter(private val sampleRate: Double) {
     fun process(input: Double): Double {
         val hp90 = hp90A0 * (input - hp90PrevIn) + hp90A1 * hp90PrevOut
         hp90PrevIn = input
-        hp90PrevOut = hp90
+        hp90PrevOut = flushTiny(hp90)
 
         val hp440 = hp440A0 * (hp90 - hp440PrevIn) + hp440A1 * hp440PrevOut
-        hp440PrevIn = hp90
-        hp440PrevOut = hp440
+        hp440PrevIn = hp90PrevOut
+        hp440PrevOut = flushTiny(hp440)
 
         val lp14k = lpA0 * (hp440 + lp14kPrevIn) + lpA1 * lp14kPrevOut
-        lp14kPrevIn = hp440
-        lp14kPrevOut = lp14k
+        lp14kPrevIn = hp440PrevOut
+        lp14kPrevOut = flushTiny(lp14k)
 
         return lp14k
+    }
+
+    private fun flushTiny(value: Double): Double = if (abs(value) < NEGLIGIBLE) 0.0 else value
+
+    private companion object {
+        const val NEGLIGIBLE = 1e-200
     }
 
     fun reset() {

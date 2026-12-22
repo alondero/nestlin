@@ -10,6 +10,8 @@ internal class CheatEngine {
 
     val cheats: List<Cheat> get() = configuration.cheats
 
+    val active: Boolean get() = configuration.byAddress != null
+
     fun replace(cheats: List<Cheat>) {
         val snapshot = Collections.unmodifiableList(cheats.toList())
         val enabled = snapshot.filter { it.enabled }.map { it.code }

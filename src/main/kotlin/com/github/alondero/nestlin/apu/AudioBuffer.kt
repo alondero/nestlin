@@ -14,18 +14,26 @@ class AudioBuffer(val sampleRate: Int = 44100, bufferSize: Int = 4096) {
     fun write(sample: Short) {
         lock.lock()
         try {
-            if (available < buffer.size) {
-                buffer[writePos] = sample
-                writePos = (writePos + 1) % buffer.size
-                available++
-            } else {
-                readPos = (readPos + 1) % buffer.size
-                buffer[writePos] = sample
-                writePos = (writePos + 1) % buffer.size
-            }
+            append(sample)
         } finally {
             lock.unlock()
         }
+    }
+
+    internal fun write(samples: ShortArray, count: Int) {
+        lock.lock()
+        try {
+            for (i in 0 until count) append(samples[i])
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private fun append(sample: Short) {
+        if (available < buffer.size) available++
+        else readPos = (readPos + 1) % buffer.size
+        buffer[writePos] = sample
+        writePos = (writePos + 1) % buffer.size
     }
 
     fun read(output: ShortArray, length: Int = output.size): Int {

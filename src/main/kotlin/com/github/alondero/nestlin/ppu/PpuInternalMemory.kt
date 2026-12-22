@@ -49,6 +49,29 @@ class PpuInternalMemory {
         }
     }
 
+    internal val a12High: Boolean get() = lastA12High
+    internal val paletteVersion: Int get() = paletteRam.version
+
+    internal fun paletteEntry(index: Int): Int = paletteRam[index].toInt() and 0x3F
+
+    internal fun nametableAt(quadrant: Int): ByteArray = nametable(0x2000 or (quadrant shl 10))
+
+    internal fun fetchA12Low(count: Int) {
+        if (lastA12High) {
+            lastA12High = false
+            m2CyclesSinceA12Low = 0
+        }
+        m2CyclesSinceA12Low += count
+    }
+
+    internal fun fetchA12High() {
+        if (!lastA12High) {
+            if (m2CyclesSinceA12Low >= 3) a12EdgeListener?.invoke(true)
+            m2CyclesSinceA12Low = 0
+            lastA12High = true
+        }
+    }
+
     fun resetA12State() {
         lastA12High = false
         m2CyclesSinceA12Low = 0
@@ -179,6 +202,9 @@ class PpuInternalMemory {
 }
 
 class PaletteRam {
+    internal var version = 0
+        private set
+
     private val memory = byteArrayOf(
         0x09, 0x01, 0x00, 0x01, 0x00, 0x02, 0x02, 0x0D,
         0x08, 0x10, 0x08, 0x24, 0x00, 0x00, 0x04, 0x2C,
@@ -196,8 +222,12 @@ class PaletteRam {
         val index = addr and 0x1F
         val mirroredIndex = if (index and 0x13 == 0x10) index and 0x0F else index
         memory[mirroredIndex] = (value.toInt() and 0x3F).toByte()
+        version++
     }
 
     fun saveState(out: DataOutput) { out.write(memory) }
-    fun loadState(input: DataInput) { input.readFully(memory) }
+    fun loadState(input: DataInput) {
+        input.readFully(memory)
+        version++
+    }
 }

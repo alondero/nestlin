@@ -17,10 +17,8 @@ class Mapper11(private val gamePak: GamePak) : Mapper {
         return value.toUnsignedInt() and romByte
     }
 
-    override var dataBus: Byte = 0
-
     override fun cpuRead(address: Int): Byte {
-        if (address < 0x8000) return dataBus
+        if (address < 0x8000) return 0
         return programRom[(prgBank * 0x8000 + (address - 0x8000)) % programRom.size]
     }
 
@@ -30,6 +28,15 @@ class Mapper11(private val gamePak: GamePak) : Mapper {
             chrBank = (valueInt shr 4) and 0x0F
             prgBank = valueInt and 0x03
         }
+    }
+
+    override fun bankWindows(): BankWindows? = windows
+
+    private val windows = object : BankWindows {
+        override val prgData: ByteArray get() = programRom
+        override val chrData: ByteArray get() = requireNotNull(chrMemory.backing)
+        override fun prgOffset(slot: Int): Int = (prgBank * 0x8000 + slot * 0x2000) % programRom.size
+        override fun chrOffset(page: Int): Int = if (chrRom.isEmpty()) page * 0x400 else (chrBank * 0x2000 + page * 0x400) % chrRom.size
     }
 
     override fun ppuRead(address: Int): Byte {

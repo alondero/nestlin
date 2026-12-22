@@ -1,4 +1,4 @@
-# ADR-0014: Agent instruction budget
+# ADR-0015: Agent instruction budget
 
 **Status:** Accepted
 **Date:** 2026-12-22
