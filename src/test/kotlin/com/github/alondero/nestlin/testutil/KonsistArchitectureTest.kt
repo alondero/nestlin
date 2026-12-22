@@ -13,12 +13,12 @@ import java.nio.file.StandardOpenOption
 class KonsistArchitectureTest {
 
     @Test
-    fun `no production code calls Enum values() — use Enum entries instead`() {
+    fun `no production code calls Enum values() - use Enum entries instead`() {
         productionFiles()
             .assertFalse(
                 additionalMessage = "Use EnumClass.entries instead of EnumClass.values() " +
                     "(Kotlin 1.9+ EnumEntries, zero allocation). " +
-                    "See CLAUDE.md 'Conventions' and SaveState.kt's readEnum helper.",
+                    "See SaveState.kt's readEnum helper.",
             ) { file ->
                 stripComments(file.text).contains(".values()")
             }
@@ -79,6 +79,21 @@ class KonsistArchitectureTest {
             "Baseline entries no longer match the leaf-cross-import rule — remove them " +
                 "from KonsistArchitectureTest.LEAF_CROSS_IMPORT_BASELINE so the list only " +
                 "shrinks: $stale",
+        )
+    }
+
+    @Test
+    fun `emulated hardware is deterministic and silent`() {
+        val offenders = productionFiles()
+            .filter { file -> file.packagee?.fullyQualifiedName.orEmpty().removePrefix("com.github.alondero.nestlin.").substringBefore('.') in CORE_PACKAGES }
+            .filter { file -> NONDETERMINISM_RE.containsMatchIn(stripComments(file.text)) }
+            .map { it.nameWithExtension }
+            .toSet()
+        org.junit.jupiter.api.Assertions.assertEquals(
+            CORE_PURITY_BASELINE,
+            offenders,
+            "cpu, ppu, apu and gamepak model hardware: RunLoop owns pacing and callers own output, so no " +
+                "wall clock, sleeping, threads, unseeded randomness or printing. Fix new offenders; delete fixed baseline entries.",
         )
     }
 
@@ -171,6 +186,12 @@ class KonsistArchitectureTest {
 
         private val PROBE_PARENT_DIR: Path =
             PROJECT_ROOT.resolve("build").resolve("konsist-probe")
+
+        private val CORE_PACKAGES = setOf("cpu", "ppu", "apu", "gamepak")
+        private val CORE_PURITY_BASELINE = setOf("Cpu.kt", "Vrc6.kt")
+        private val NONDETERMINISM_RE = Regex(
+            """System\.(nanoTime|currentTimeMillis|out|err)|Thread[.(]|\bthread\(|\bprintln\(|Math\.random|Random\(\)|Random\.next|Instant\.now"""
+        )
 
         private val LEAF_PACKAGES = listOf("input", "movie", "rewind")
 

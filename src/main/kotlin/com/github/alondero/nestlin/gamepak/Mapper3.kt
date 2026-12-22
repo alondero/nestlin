@@ -21,6 +21,7 @@ class Mapper3(private val gamePak: GamePak) : Mapper {
     }
 
     override fun cpuRead(address: Int): Byte {
+        if (address < 0x8000) return 0
         return programRom[(address - 0x8000) % programRom.size]
     }
 

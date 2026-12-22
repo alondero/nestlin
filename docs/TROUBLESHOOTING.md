@@ -46,7 +46,7 @@ When the first divergent frame matters, use:
 ./gradlew diverge -Prom=path/to/game.nes -Pframe=120
 ```
 
-The divergence classifier is intended to localise the subsystem before changing CPU, PPU, APU, or mapper code. Read [`TESTING_STRATEGY.md`](TESTING_STRATEGY.md) before turning the failure into a regression test.
+The divergence classifier is intended to localise the subsystem before changing CPU, PPU, APU, or mapper code. Turn the failure into a structured-state regression test, not a screenshot comparison.
 
 ## A replay bug cannot be reproduced
 

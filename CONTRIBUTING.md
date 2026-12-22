@@ -23,8 +23,6 @@ The pull-request template is a checklist, not a substitute for a clear descripti
 ## Development references
 
 - [Development guide](docs/DEVELOPMENT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Testing strategy](docs/TESTING_STRATEGY.md)
+- [Architecture decisions](docs/adr/)
 - [Mapper support and checklist](MAPPER_SUPPORT.md)
-- [Documentation standards](docs/DOCUMENTATION_STANDARDS.md)
 - [Agent guide](AGENTS.md)

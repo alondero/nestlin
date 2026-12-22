@@ -106,6 +106,22 @@ class BatchedCoreDifferentialTest {
         }
     }
 
+    @Test
+    fun `unmapped cartridge reads see the same open bus`() {
+        for (mapper in SyntheticRom.BATCHED_MAPPERS) {
+            val rom = SyntheticRom.image(mapper, mapper) { prg, random ->
+                writeProgram(prg, random, mapper)
+                val body = intArrayOf(
+                    0xA2, 0x04, 0xAD, 0x34, 0x52, 0x8D, 0x00, 0x03, 0xBD, 0x10, 0x43, 0x8D, 0x01, 0x03,
+                    0xBD, 0xFF, 0x71, 0x8D, 0x02, 0x03, 0xA9, 0x47, 0x85, 0x11, 0xA0, 0x03, 0xB1, 0x10, 0x8D, 0x03, 0x03,
+                    0x2C, 0x00, 0x66, 0x08, 0x68, 0x8D, 0x04, 0x03, 0x4C, 0x40, 0x80,
+                )
+                for (bank in prg.indices step BANK) body.forEachIndexed { index, byte -> prg[bank + 0x40 + index] = byte.toByte() }
+            }
+            compare(rom, Region.NTSC, Random(mapper), "mapper $mapper open bus")
+        }
+    }
+
     private fun compare(mapper: Int, region: Region, seed: Int) {
         val rom = SyntheticRom.image(mapper, seed * 1_000 + mapper, program = { prg, random -> writeProgram(prg, random, mapper) })
         val devices: (Nestlin) -> Unit = if (seed and 1 == 0) { _ -> } else ::attachZapper

@@ -99,7 +99,7 @@ python tools/docs_lint.py
 
 The cross-emulator smoke cases use ROMs that are not checked into Git. Set `NESTLIN_TESTROMS` to the directory containing `tetris.nes`, `lolo1.nes`, and `kirby.nes`; missing ROMs are reported as skipped tests.
 
-The test strategy prefers **structured state diffs** (CPU regs, OAM, palette, mapper banks, CHR window) over pixel diffs. Pixels are a downstream, lossy view; a byte-equal state is a much stronger claim. Full reasoning lives in **[`docs/TESTING_STRATEGY.md`](docs/TESTING_STRATEGY.md)**.
+The test strategy prefers **structured state diffs** (CPU regs, OAM, palette, mapper banks, CHR window) over pixel diffs. Pixels are a downstream, lossy view; a byte-equal state is a much stronger claim.
 
 The isolated allocation budget and benchmark procedure are documented in **[`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)**. The allocation lane requires JVM thread-allocation measurement and fails if the capability is unavailable.
 
@@ -109,7 +109,7 @@ The CPU has a single gold-standard regression: **`GoldenLogTest`** runs `nestest
 
 ## Project structure
 
-The current package ownership and runtime flow are maintained in the [architecture guide](docs/ARCHITECTURE.md). Contributors should start with the [development guide](docs/DEVELOPMENT.md) rather than infer support or test policy from directory names.
+Each subsystem has its own package under `src/main/kotlin/com/github/alondero/nestlin/`. Durable design decisions are in the [ADRs](docs/adr/); contributors should start with the [development guide](docs/DEVELOPMENT.md).
 
 ---
 
@@ -119,13 +119,12 @@ The [documentation index](docs/README.md) is the starting point for users and co
 
 - **[`docs/USER_GUIDE.md`](docs/USER_GUIDE.md)** — installation, launch flags, controls, files, saves, and RetroAchievements.
 - **[`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md)** — reproducible diagnostics and issue-reporting guidance.
-- **[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)** — architecture, build/test lanes, mapper workflow, and documentation workflow.
-- **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — subsystem ownership and emulator state boundaries.
-- **[`docs/TESTING_STRATEGY.md`](docs/TESTING_STRATEGY.md)** — the test pyramid and regression-test rules.
+- **[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)** — build and test lanes, tools, and hooks.
+- **[`docs/adr/`](docs/adr/)** — architecture decision records.
 - **[`MAPPER_SUPPORT.md`](MAPPER_SUPPORT.md)** — current mapper/game support and known limits.
 - **[`CONTRIBUTING.md`](CONTRIBUTING.md)** — issue, pull-request, legal, and review expectations.
 
-Developer tools remain documented next to their source: [`tools/rom_info.py`](tools/rom_info.py) decodes headers and [`tools/dump_analyzer.py`](tools/dump_analyzer.py) inspects CPU memory dumps. The [documentation standards](docs/DOCUMENTATION_STANDARDS.md) and `python tools/docs_lint.py` check keep these links from going stale.
+Developer tools remain documented next to their source: [`tools/rom_info.py`](tools/rom_info.py) decodes headers and [`tools/dump_analyzer.py`](tools/dump_analyzer.py) inspects CPU memory dumps. `python tools/docs_lint.py` keeps these links from going stale.
 
 ---
 
@@ -136,7 +135,7 @@ This is a personal learning project, so review capacity is limited. The minimum 
 1. **Build is green** (`./gradlew build`).
 2. **Tests are green** (`./gradlew test`); add a failing test first for any bug you find.
 3. **Documentation is current** and `python tools/docs_lint.py` passes.
-4. **No new `assumeTrue`-skipped tests** (see `docs/TESTING_STRATEGY.md` §2.4 — silent skips false-green CI).
+4. **No new `assumeTrue`-skipped tests** (silent skips false-green CI).
 5. **Prefer state-diff regression tests over pixel-diff ones.**
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full checklist, issue templates, security reporting, and agent/AI disclosure expectations.

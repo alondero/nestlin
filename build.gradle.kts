@@ -58,13 +58,13 @@ tasks.register("uberJar") {
 
 tasks.register("docsLint") {
     group = "verification"
-    description = "Checks required documentation files, headings, final newlines, and local links"
+    description = "Checks documentation structure and links, tracked files, and the agent-instruction budget"
     doLast {
         val configuredPython = System.getenv("PYTHON")?.takeIf { it.isNotBlank() }
         val isWindows = System.getProperty("os.name").lowercase().contains("windows")
         val python = configuredPython ?: if (isWindows) "python" else "python3"
-        exec {
-            commandLine(python, layout.projectDirectory.file("tools/docs_lint.py").asFile.absolutePath)
+        listOf("tools/docs_lint.py", "tools/repo_lint.py").forEach { script ->
+            exec { commandLine(python, layout.projectDirectory.file(script).asFile.absolutePath) }
         }
     }
 }

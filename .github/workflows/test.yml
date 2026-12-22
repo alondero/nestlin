@@ -10,8 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Require a Conventional Commit PR title
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python3 .claude/hooks/guard.py pr-title "$PR_TITLE"
       - name: Test release guards
         run: python3 tools/test_release.py
+      - name: Test agent hooks
+        run: python3 tools/test_agent_hooks.py
+      - name: Lint tracked files and documentation graph
+        run: python3 tools/test_repo_lint.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

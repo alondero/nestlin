@@ -64,5 +64,3 @@ Only after every platform passes does the workflow create or update a draft with
 Keep a failing candidate unpublished. Rerun the existing tag only for infrastructure failures; source corrections need a new version/tag. Never move a published tag. For a defective published release, explain the affected version and publish a corrected release with migration/rollback instructions.
 
 Run `python tools/test_release.py` for the dependency-free regression suite covering note/source version agreement, skipped/empty native reports, required legal files and bundled Markdown links. It also runs in PR CI and release verification.
-
-The release agent procedure is [.claude/skills/release/SKILL.md](../.claude/skills/release/SKILL.md). Invoke it with: `Use the release skill to prepare Nestlin vX.Y.Z`.

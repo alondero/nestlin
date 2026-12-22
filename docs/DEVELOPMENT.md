@@ -21,13 +21,13 @@ cd nestlin
 python tools/docs_lint.py
 ```
 
-Install the repository hooks once if you want documentation checks before commits:
+Install the repository hooks once to run the lints before commits:
 
 ```bash
 ./tools/install-hooks.sh
 ```
 
-PowerShell users can run `tools/install-hooks.ps1`. The hook only blocks a commit when staged documentation/configuration files fail the same linter used by CI.
+PowerShell users can run `tools/install-hooks.ps1`. The hooks run the repository and documentation linters and check commit subjects.
 
 ## Build and test commands
 
@@ -56,68 +56,6 @@ PowerShell users can run `tools/install-hooks.ps1`. The hook only blocks a commi
 
 The headless JAR commands and exit codes are documented in [`USER_GUIDE.md`](USER_GUIDE.md) and [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md). Do not copy machine-local absolute paths into tracked docs.
 
-## Source layout
-
-The package map is maintained in [`ARCHITECTURE.md`](ARCHITECTURE.md). The shortest useful route for a change is usually:
-
-1. Find the owning subsystem and its public seam.
-2. Read the focused tests before changing production code.
-3. Add a failing regression test for a bug.
-4. Run the smallest relevant lane, then the full fast suite.
-5. Update user/developer documentation if behavior, commands, compatibility, or invariants changed.
-
-## Mapper workflow
-
-Before mapper code, inspect the ROM header:
-
-```bash
-python tools/rom_info.py info path/to/game.nes
-```
-
-Then follow the checklist in `.claude/skills/new-mapper/SKILL.md` and update [`MAPPER_SUPPORT.md`](../MAPPER_SUPPORT.md). A mapper change is not complete until it has unit coverage, a real-game boot signal, and either Mesen2 comparison evidence or an explicit documented limitation.
-
-## Test lanes and false-green prevention
-
-The default suite intentionally excludes tests that require unavailable external tools. A green `test` result therefore does not prove that a real game boots. Use `verifyTestEnv`, `bootcheck`, and `testMesenComparison` when the change touches a mapper, timing, rendering, or input path. Never replace an unavailable oracle with a silent `assumeTrue` skip.
-
-Tests use `TestRomBuilder`; do not hand-roll new 16-byte iNES headers. Prefer state diffs over pixel diffs. See [`TESTING_STRATEGY.md`](TESTING_STRATEGY.md) for the detailed rules and lint-enforced anti-patterns.
-
-For performance work, use [`coreBench` and the measured audit](PERFORMANCE.md).
-The `performance` lane runs separately so earlier functional-test call sites do
-not alter the measured JIT profile. It asserts allocations rather than frame
-latency; wall-clock results remain a manual measurement. The benchmark prints
-median/p95/p99/maximum frame times, bytes per frame when supported, and SHA-256
-fingerprints. It uses Gradle's normal success/failure exit status and does not
-enforce a latency threshold.
-For audio measurements and the distinction between empty polls and actual device
-underflow, see [the audio pipeline measurements](PERFORMANCE.md#audio-pipeline-issue-324).
-
-For CPU dispatch work, `opcodeBench` uses the bundled nestest instruction mix,
-including unofficial operations. It compares lookup implementations in the same
-JVM, then measures the production CPU one bus cycle at a time. Run it on both the
-baseline and candidate to compare CPU execution and correctness fingerprints;
-see [`PERFORMANCE.md`](PERFORMANCE.md) for the measurement contract and limits.
-
-The PPU-only sprite scenarios step the same sparse-sprite fixture without CPU/APU
-or rewind work. They include frame-completion housekeeping in their allocation
-totals. `SpriteScratchAllocationTest` checks NTSC/PAL and 8x8/8x16 sprites against
-a 1 KiB/frame PPU budget after warm-up. `PpuSpriteScratchTest` separately pins
-serialized state, bus reads, A12 edges, per-dot status and RGB output against the
-original implementation, and checks mid-scanline save/load into reused buffers.
-
-## Documentation workflow
-
-Documentation is part of the change, not release cleanup:
-
-- User-visible behavior: update `docs/USER_GUIDE.md` or `docs/TROUBLESHOOTING.md`.
-- Compatibility: update `MAPPER_SUPPORT.md` with the mapper, game/dump identity, region, test evidence, and known limits.
-- Architecture or invariants: update `docs/ARCHITECTURE.md`, `CONTEXT.md`, or an ADR.
-- Build/test/tooling: update this guide and the relevant command reference.
-- Release/native behavior: update `docs/RELEASING.md`, `native/README.md`, or `RA_INTEGRATION.md`.
-- Every new Markdown file must be linked from [`docs/README.md`](README.md) or the appropriate GitHub entry point.
-
-Run `python tools/docs_lint.py` before opening a pull request. The linter checks local links, required documentation entry points, one H1 per document, and final newlines.
-
 ## Documentation tooling contract
 
 The repository maintainer owns the following small, dependency-light checks and hooks:
@@ -125,9 +63,10 @@ The repository maintainer owns the following small, dependency-light checks and 
 | Tool | Input and output | Exit codes |
 | --- | --- | --- |
 | `tools/docs_lint.py` | Reads the current checkout; prints failures to stderr or a passing summary to stdout. Checks required docs, headings, newlines, local links/images, and mapper-dispatch consistency. | `0` pass, `1` validation failure. |
-| `./gradlew docsLint` | Runs the same Python linter through Gradle. Honors the `PYTHON` environment variable. | Gradle's success/failure code; the linter's `0`/`1` is propagated. |
+| `tools/repo_lint.py` | Rejects tracked ROMs, saves, credentials, generated files, machine-local paths, and agent instructions over budget. | `0` pass, `1` validation failure. |
+| `./gradlew docsLint` | Runs both Python linters through Gradle. Honors the `PYTHON` environment variable. | Gradle's success/failure code; a linter's `0`/`1` is propagated. |
 | `tools/install-hooks.sh` / `.ps1` | Configures `core.hooksPath=.githooks` for the current checkout and prints the installed path. | `0` installed, non-zero if Git configuration fails. |
-| `.githooks/pre-commit` / `.ps1` | Reads staged Markdown/YAML file names and runs the documentation linter when relevant files are staged. | `0` no relevant changes or pass, `1` missing Python/lint failure. |
+| `.githooks/pre-commit` / `.ps1` | Runs `tools/repo_lint.py` and `tools/docs_lint.py` before every commit. | `0` pass, `1` missing Python/lint failure. |
 | `.githooks/commit-msg` / `.ps1` | Reads the commit-message file supplied by Git and validates the first line as a Conventional Commit. | `0` accepted, `1` rejected. |
 
 Hooks are opt-in and must never be treated as a substitute for CI. The authoritative check is `.github/workflows/docs.yml` plus the `check` dependency on `docsLint`.
@@ -140,36 +79,8 @@ Because comments are banned in source and scripts, the operational contracts for
 
 `tools/sync-master.ps1` is the guarded checkout synchroniser. It fetches the configured remote, detects line-ending-only phantom diffs, stages those with `git add --renormalize .`, switches to the target branch when clean, fast-forwards with `git merge --ff-only`, and always prints stale-worktree age/dirty/unpushed state. It never hard-resets, stashes, commits, pushes, or mutates global Git configuration. Worktree removal happens only with explicit `-PruneWorktrees`, only for clean non-current worktrees with no unpushed commits; `-DryRun` performs no mutation. Returned statuses are `Synced`, `Renormalized`, `DirtyTree`, `WorktreeHoldsBranch`, `FetchFailed`, `MergeFailed`, `CheckoutFailed`, or `NothingToDo`; exit code `0` means synced/no action, `1` means a human decision is needed, and `2` means Git failed.
 
-The Claude-specific hooks in `.claude/hooks/` are mechanical guardrails rather than CI replacements. `worktree-guard.ps1` blocks file writes from a worktree session back into the parent checkout. `mapper-verify-guard.ps1` blocks session completion when a mapper source file is dirty but the transcript contains neither a `BOOTCHECK VERDICT: PASS|WARN` nor a Mesen render/CHR match. `commit-pr-guard.ps1` rejects malformed commit subjects and PR titles before running `git commit` or `gh pr create/edit`. Hook failures fail open where a broken hook would otherwise wedge legitimate work.
+The Claude Code hooks in `.claude/hooks/guard.py` run on Windows, macOS and Linux and are tested by `tools/test_agent_hooks.py`. `worktree` mode blocks file writes from a worktree session back into the parent checkout. `mapper-verify` mode blocks session completion when a mapper source file is dirty but the transcript contains neither a `BOOTCHECK VERDICT: PASS|WARN` nor a Mesen render/CHR match. `commit` mode rejects malformed commit subjects and PR titles before running `git commit` or `gh pr create/edit`. Hook failures fail open where a broken hook would otherwise wedge legitimate work.
 
-## Lint-as-test tooling
+## Lints
 
-Two complementary mechanisms keep Kotlin style and architectural conventions from regressing. Both run as part of `./gradlew test` — there is no separate "lint" task to remember.
-
-| Layer | Tool | Lives in | Catches |
-| --- | --- | --- | --- |
-| AST rules | [Konsist](https://github.com/LemonAppDev/konsist) 0.13.0 | `src/test/kotlin/com/github/alondero/nestlin/testutil/KonsistArchitectureTest.kt` | Architectural and Kotlin-idiom rules: `Enum.entries` over `Enum.values()`, mapper classes in `gamepak/`, internal subsystem cross-imports. |
-| Source-text patterns | Plain JUnit + regex or lexical scanning | `src/test/kotlin/com/github/alondero/nestlin/testutil/HeaderConstructionLintTest.kt`, `MapperCoverageLintTest.kt`, `TestAssertsLintTest.kt`, `TaskGraphLintTest.kt`, `CommentBanLintTest.kt`, `NativeCMakeLintTest.kt`, `src/test/kotlin/com/github/alondero/nestlin/lint/SaveStateStreamLintTest.kt` | Literal-byte rules that the AST does not expose: hand-built iNES headers (`ByteArray(16)`), Mesen2-test lane wiring, `kotlin.test` imports, `Assertions.fail(<string>)` overloads, native packaging task edges, the CMake platform-link guard, the source-comment ban, and save-state stream symmetry. These files own a shrinking-baseline pattern for grandfathered offenders. |
-
-Why Konsist and not Detekt or ktlint: the project pins Kotlin 1.9.22; the latest Konsist line (0.17.x) embeds Kotlin 2.0.20 and would conflict. 0.13.0 matches the project's Kotlin toolchain, runs in the fast JUnit lane, and expresses rules in Kotlin next to existing tests — no YAML to maintain, no separate Gradle plugin to keep in lock-step. The trade-off is that rules whose signal is in literal source bytes (regex-shaped) stay in the older `*LintTest.kt` files; Konsist can host them via `KoFileDeclaration.text`, but doing so would lose the grandfathered-baseline migration machinery those tests use to shrink one offender at a time.
-
-To add a new AST rule, copy an existing test in `KonsistArchitectureTest.kt` and start from `productionFiles()`. To add a new source-text lint, copy an existing `*LintTest.kt`, define a `RAW_*_PATTERNS` regex, an `EXCLUDED` set of files that legitimately mention the pattern, and a `BASELINE` set of grandfathered offenders that must only shrink.
-
-`SaveStateStreamLintTest` is the save-state invariant: every production `saveState`/`save`/`saveRamState`/`serialize` method writing to `DataOutput` must mirror its paired `loadState`/`load`/`loadRamState`/`deserialize` method in primitive type, exact sequence, nested state calls, and version guards. The lexical scanner expands same-file stream helpers before comparing the two directions and fails if it inspects suspiciously few production pairs, so it cannot pass vacuously. Trailing load-only operations under an explicit legacy `version == N` guard older than the current `SaveState.VERSION` are migration compatibility code and are the one permitted asymmetry; new current-format writes must never use that exception.
-
-`CommentBanLintTest` is the lexical ratchet for [ADR-0013](adr/0013-comment-free-codebase-policy.md). It scans Kotlin, Gradle, C, shell, PowerShell, Python, Lua, batch, CMake, YAML, properties, and XML-like source files while skipping comment-like text inside ordinary string literals. Shebangs and PowerShell `#requires` lines are functional directives and are exempt. The baseline is currently empty; if a difficult vendored import ever needs entries, record exact per-file comment counts and reduce them in later changes rather than letting them grow.
-
-**Scope invariant:** start Konsist rules from `KonsistArchitectureTest.productionFiles()` rather than a bare `Konsist.scopeFromProduction()`. Konsist resolves the production source root by finding a `src/main/kotlin` directory anywhere under the project tree, so with the git worktrees this project parks under `.claude/worktrees/`, the unfiltered scope also returns every worktree's copy of the sources and reports violations against other branches' stale files — `./gradlew test` failed with 448 phantom violations on any machine that had a worktree checked out, while CI (no worktrees) stayed green. `productionFiles()` filters by absolute path and asserts the result is non-empty, so the rules can never pass vacuously by inspecting zero files.
-
-## Coding and commit standards
-
-Use Kotlin idioms already present in the codebase and keep changes focused. Conventional Commits are required by the repository hooks, for example:
-
-```text
-docs: add mapper troubleshooting workflow
-fix(ppu): preserve vblank latch during pre-render
-```
-
-An agent may assist with analysis or edits, but the human author is responsible for reviewing every line and reporting which checks actually ran. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md).
-
-Release tooling and packaging checks are maintained in [Releasing](RELEASING.md); update that guide and the release skill when changing the distribution contract.
+Architecture and style rules are tests, mostly under `src/test/kotlin/com/github/alondero/nestlin/testutil/`, and run in `./gradlew test`. Each failure message explains its rule. Baselines may only shrink.

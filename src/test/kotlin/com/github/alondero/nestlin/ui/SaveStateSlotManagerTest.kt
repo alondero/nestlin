@@ -124,7 +124,7 @@ class SaveStateSlotManagerTest {
     }
 
     @Test
-    fun `slot range is 1 to 9 — zero is rejected`() {
+    fun `slot range is 1 to 9 - zero is rejected`() {
         val nes = newNestlinAtReset()
         val slot = SaveStateSlotManager(nes, tempFolder)
         assertThrows<IllegalArgumentException> {
@@ -133,7 +133,7 @@ class SaveStateSlotManagerTest {
     }
 
     @Test
-    fun `slot range is 1 to 9 — ten is rejected`() {
+    fun `slot range is 1 to 9 - ten is rejected`() {
         val nes = newNestlinAtReset()
         val slot = SaveStateSlotManager(nes, tempFolder)
         assertThrows<IllegalArgumentException> {

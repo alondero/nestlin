@@ -27,7 +27,7 @@
 - Literal source-byte rules stay in focused lint tests when the signal is textual rather than a good fit for the Konsist AST.
 - Lexical Kotlin scanning treats backtick identifiers as atomic. Apostrophes are legal inside descriptive backtick test names and must not be mistaken for character/string delimiters.
 - Ratchet baselines only shrink. A grandfathered violation that disappears must be removed from the baseline in the same change, locking in progress.
-- Agent-facing instructions have one canonical root (`AGENTS.md`); compatibility files point there instead of carrying duplicated copies. Session-injected text is linted because duplication drifts and every always-loaded token has context cost.
+- Agent-facing instructions have one canonical root (`AGENTS.md`); `CLAUDE.md` only imports it. `tools/repo_lint.py` rejects any other home and enforces a byte budget; ADR-0015 records why.
 - New oracle-dependent tests use loud requirement extensions rather than bare assumptions. A missing oracle must be a visible skip or configured failure, never silent green.
 
 ### Gradle packaging and task graph
@@ -61,4 +61,4 @@
 
 ## References
 
-- `TaskGraphLintTest`, `MapperCoverageLintTest`, `KonsistArchitectureTest`, `docs/TESTING_STRATEGY.md`, and issues #21, #28, #112, #153, #267, #312, and #314.
+- `TaskGraphLintTest`, `MapperCoverageLintTest`, `KonsistArchitectureTest`, and issues #21, #28, #112, #153, #267, #312, and #314.

@@ -127,4 +127,3 @@ Issue #343 later extracted these four rules into the shared stateless `Interrupt
 - Memory note `memory-no-mapper-bus-silent-drop-2026-06-20.md` — separate but related concern (CPU bus), explicitly noted in issue #190 as out of scope.
 - `BigNoseHangTest` (Camerica mapper 71) — the canary for the 1-instruction NMI latency.
 - `MemoryOamDmaTest` — the regression for the 513-cycle OAM DMA halt; now driven through `StallSource` instead of a `Cpu?` back-reference.
-- `CONTEXT.md` — interrupt seam glossary entries.

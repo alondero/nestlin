@@ -56,7 +56,7 @@ class GamepadAutoRouteTest {
     }
 
     @Test
-    fun `three gamepads — the third is dropped (only P1 and P2 slots exist)`() {
+    fun `three gamepads - the third is dropped (only P1 and P2 slots exist)`() {
         val hub = MultiGamepadInput(listOf(Controller(), Controller()), GamepadConfig())
         val gamepads = listOf<JInputController>(
             FakeController("pad-A", JInputController.Type.GAMEPAD),

@@ -11,6 +11,16 @@ import kotlin.io.path.readText
 class TestAssertsLintTest {
 
     @Test
+    fun `test names are ASCII so every locale can write their class files`() {
+        val offenders = java.nio.file.Files.walk(java.nio.file.Paths.get("src")).use { paths ->
+            paths.filter { it.toString().endsWith(".kt") }.toList().filter { file ->
+                Regex("fun `[^`\\n]*[^\\x00-\\x7F`][^`\\n]*`").containsMatchIn(java.nio.file.Files.readString(file))
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(offenders.isEmpty(), "Non-ASCII function names in $offenders")
+    }
+
+    @Test
     fun `no new kotlin-test imports`() {
         val offenders = scan(KOTLIN_TEST_PATTERN, EXCLUDED)
         assertTrue(
@@ -43,7 +53,7 @@ class TestAssertsLintTest {
     }
 
     @Test
-    fun `Assertions_fail regex shape — lambdas pass, string args fail`() {
+    fun `Assertions_fail regex shape - lambdas pass, string args fail`() {
         val pattern = ASSERTIONS_FAIL_PATTERN[0]
 
         val allowed = listOf(

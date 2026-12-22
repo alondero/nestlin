@@ -16,6 +16,11 @@ object ReplayCli {
 
         With no --expect-* the command records: it prints state=/frame= hashes and writes a PNG.
         With --expect-* it verifies: exit 0 on a byte-identical reproduction, 1 otherwise.
+        Exit 2: usage error or ROM/movie checksum mismatch. Exit 3: the emulator threw mid-replay.
+
+        A hang does not throw; compare the hashes at several --frame values instead.
+        frame= frozen while state= advances: the CPU runs but the display is stuck (render bug).
+        Both frozen: the CPU itself has stalled (check PC, NMI and IRQ).
     """.trimIndent()
 
     sealed interface Parsed {

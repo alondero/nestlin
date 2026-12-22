@@ -10,7 +10,7 @@ Active mapper IDs: **0, 1, 2, 3, 4, 5 (stub), 7, 9, 10, 11, 16, 18, 19, 21, 22, 
 - **Supported:** the mapper path is implemented and has some regression or real-game evidence; compatibility remains title- and dump-dependent.
 - **Stub:** the mapper is routed but intentionally incomplete and should not be described as playable.
 
-When adding or changing a mapper, record the exact mapper/submapper, game or dump identity, region, test command/evidence, and known limitations. Use `python tools/rom_info.py info <rom>` before trusting a ROM header. The checklist at the end of this file and `.claude/skills/new-mapper/SKILL.md` are part of the required workflow.
+When adding or changing a mapper, record the exact mapper/submapper, game or dump identity, region, test command/evidence, and known limitations. Use `python tools/rom_info.py info <rom>` before trusting a ROM header.
 
 ## Mapper 0 (NROM)
 **Status:** Working
@@ -1210,12 +1210,3 @@ When adding or changing a mapper, record the exact mapper/submapper, game or dum
   byte-compares render output vs Mesen2 at the menu frame. Real-ROM gate: `./gradlew bootcheck`
   on *Action 52 (USA) (Rev A)* returns **PASS** (rendering on by frame 34, 27.5% non-blank,
   PRG+CHR banks moving, NMIs firing) — the game-selection menu renders.
-
-## Adding New Mappers
-
-1. Implement in `gamepak/` directory
-2. Extend `Mapper` base class or trait
-3. Update `GamePak.kt` to instantiate new mapper
-4. Add entry to `MAPPER_SUPPORT.md`
-5. Test with known-good ROM
-6. If the mapper has `$6000-$7FFF` PRG-RAM, override `batteryBackedRam()` and set `batteryDirty = true` on successful writes (see `Mapper1.kt`, `Mapper4.kt`).
