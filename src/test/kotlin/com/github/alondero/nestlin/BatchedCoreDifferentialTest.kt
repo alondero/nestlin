@@ -24,7 +24,7 @@ class BatchedCoreDifferentialTest {
 
     @Test
     fun `advance finishes the instruction in progress or stops at the end of a frame`() {
-        val nes = boot(SyntheticRom.image(0, 3, prg = { prg, random -> writeProgram(prg, random, 0) }), Region.NTSC)
+        val nes = boot(SyntheticRom.image(0, 3, program = { prg, random -> writeProgram(prg, random, 0) }), Region.NTSC)
         var elapsed = 0L
         repeat(2_000) { index ->
             val before = nes.ppu.completedFrames
@@ -38,14 +38,14 @@ class BatchedCoreDifferentialTest {
 
     @Test
     fun `an unread completed frame does not shorten later calls`() {
-        val nes = boot(SyntheticRom.image(0, 3, prg = { prg, random -> writeProgram(prg, random, 0) }), Region.NTSC)
+        val nes = boot(SyntheticRom.image(0, 3, program = { prg, random -> writeProgram(prg, random, 0) }), Region.NTSC)
         while (nes.ppu.completedFrames == 0L) nes.advance(1_789)
         assertTrue(nes.advance(1_789) >= 1_789)
     }
 
     @Test
     fun `rewind captures identical snapshots`() {
-        val rom = SyntheticRom.image(4, 9, prg = { prg, random -> writeProgram(prg, random, 4) })
+        val rom = SyntheticRom.image(4, 9, program = { prg, random -> writeProgram(prg, random, 4) })
         val batched = boot(rom, Region.NTSC).apply { config.rewindEnabled = true }
         val reference = boot(rom, Region.NTSC).apply { config.rewindEnabled = true }
         repeat(12) {
@@ -61,7 +61,7 @@ class BatchedCoreDifferentialTest {
 
     @Test
     fun `turning batching off keeps the reference core in use`() {
-        val nes = boot(SyntheticRom.image(0, 3, prg = { prg, random -> writeProgram(prg, random, 0) }), Region.NTSC)
+        val nes = boot(SyntheticRom.image(0, 3, program = { prg, random -> writeProgram(prg, random, 0) }), Region.NTSC)
         nes.config.batchedExecution = false
         assertEquals(1, nes.advance(1))
         assertEquals(1_001, nes.advance(1_001))
@@ -86,7 +86,7 @@ class BatchedCoreDifferentialTest {
     }
 
     private fun compare(mapper: Int, region: Region, seed: Int) {
-        val rom = SyntheticRom.image(mapper, seed * 1_000 + mapper, prg = { prg, random -> writeProgram(prg, random, mapper) })
+        val rom = SyntheticRom.image(mapper, seed * 1_000 + mapper, program = { prg, random -> writeProgram(prg, random, mapper) })
         compare(rom, region, Random(seed), "mapper $mapper $region seed $seed")
     }
 

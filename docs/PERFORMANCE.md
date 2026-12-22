@@ -2,6 +2,8 @@
 
 For contributors measuring emulator performance: run `./gradlew coreBench` for
 the repeatable rendering workload, then use the evidence and follow-ups below.
+The largest change, a [batched execution core](#batched-core), is described after the
+original audit table.
 
 Audit date: 2026-10-02. Performance measurements compare the PR code tree at
 `6254aa70e6a0c382024a2a19f5c7643a0892c468` with its exact master base,
@@ -32,6 +34,137 @@ requiring measurement in their own production paths.
 An initial candidate was caching `FrameCounter.Result` objects. Allocation
 profiling showed that the JVM already eliminates most of these after warm-up in
 this workload, so it was displaced by the measured PPU costs above.
+
+## Batched core
+
+Measured 2026-12-22, comparing `161b254` (cycle-stepped core) with `707d65f`.
+Design, hand-over rules and the rollback switch are in
+[ADR-0014](adr/0014-batched-execution-core.md).
+
+### Where the time went
+
+The cycle-stepped core makes about 89,000 PPU ticks, 30,000 APU ticks and 30,000
+CPU ticks per NTSC frame, and most of them change nothing a program can see. No
+single hot spot accounted for the cost, so the gain comes from removing work
+between observable events:
+
+| Opportunity | Change |
+| --- | --- |
+| Per-dot and per-cycle dispatch | Run whole instructions; advance the PPU and APU in bulk at the cycle where a register access, bank switch or predicted interrupt needs them. |
+| Per-pixel background and sprite rendering | Render eight pixels at a time from pre-expanded bit planes; resolve palette entries only when the palette or mask changes. |
+| Sprite evaluation over 64 entries per line | Keep a bitmap of sprites per line, rebuilt only after OAM changes. |
+| CHR and PRG reads through mapper calls | Read through `BankWindows` offsets for mappers that opt in. |
+| Polling and idle loops | Skip repeats that provably change nothing, up to the next event. |
+| Per-cycle sample accumulator, per-sample ring lock, denormal filter state | Advance the accumulator in exact bulk steps, write samples in blocks and flush negligible filter history to zero. PCM output is unchanged. |
+
+### Results
+
+Single Xeon 2.10 GHz cloud VM with four virtual CPUs, OpenJDK 21.0.13.1, `-Xmx256m`,
+`-XX:ActiveProcessorCount=2`, one JVM per ROM, 3,000 warm-up and 600 measured
+frames, scripted controller input, rewind disabled. Values are means of two rounds with
+baseline and candidate interleaved. Rounds differed by up to about 35%, so read
+individual ratios as approximate.
+
+| ROM | Mapper | Before, median ms | After, median ms | Before, fps | After, fps | Speed-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| `240pee.nes` | 2 | 3.21 | 0.22 | 301 | 4,090 | 13.6x |
+| `Alter_Ego.nes` | 0 | 2.82 | 0.26 | 354 | 3,711 | 10.5x |
+| `BladeBuster.nes` | 4 | 3.60 | 0.41 | 275 | 2,387 | 8.7x |
+| `Chase.nes` | 0 | 2.68 | 0.25 | 369 | 3,916 | 10.6x |
+| `Duelito.nes` | 0 | 2.30 | 0.26 | 431 | 3,650 | 8.5x |
+| `HEOHdemo.nes` | 4 | 3.13 | 0.23 | 342 | 4,112 | 12.0x |
+| `Lan_Master.nes` | 0 | 2.84 | 0.21 | 346 | 4,229 | 12.2x |
+| `Zooming_Secretary.nes` | 0 | 2.72 | 0.25 | 351 | 3,780 | 10.8x |
+| `croom.nes` | 0 | 2.62 | 0.23 | 388 | 4,278 | 11.0x |
+| `from_below_2020_09_16_v_1_0_0.nes` | 0 | 2.43 | 0.24 | 396 | 4,106 | 10.4x |
+| `hdbm-master.nes` | 69 | 1.25 | 1.22 | 778 | 821 | 1.1x |
+| `high-hopes.nes` | 4 | 3.24 | 0.47 | 316 | 2,137 | 6.8x |
+| `max-300.nes` | 4 | 2.26 | 0.52 | 426 | 1,860 | 4.4x |
+| `nes15-NTSC.nes` | 0 | 2.62 | 0.20 | 376 | 4,812 | 12.8x |
+| `nes15-PAL.nes` | 0 | 2.59 | 0.21 | 382 | 4,470 | 11.7x |
+| `quantum_disco_brothers_by_wAMMA.nes` | 3 | 1.58 | 0.24 | 472 | 3,470 | 7.4x |
+| `rhde.nes` | 0 | 2.46 | 0.21 | 406 | 4,798 | 11.8x |
+| `spritecans.nes` | 0 | 4.34 | 0.38 | 231 | 2,634 | 11.4x |
+| `thwaite.nes` | 0 | 2.93 | 0.24 | 360 | 4,226 | 11.8x |
+
+Across the 18 ROMs that use the batched core, the median speed-up is 10.9x, the
+geometric mean 10.0x and the range 4.4x to 13.6x; 13 reach 10x. With only 1,200
+warm-up frames the median was 9.3x, because the JIT is still compiling.
+
+Limits:
+
+- Mappers 0, 1, 2, 3, 4, 7, 11, 66, 71 and 206 use the batched core. Every other
+  mapper runs at its previous speed, as `hdbm-master.nes` (mapper 69) shows.
+- MMC3 games that split the screen every few lines, and games with fast DMC
+  playback, gain least because they create the most events.
+- These are emulation-core figures. They exclude JavaFX upload and audio output.
+- Rewind is on by default in the application. With it enabled, single runs of Alter Ego,
+  240p Test Suite and BladeBuster gave 3,510, 3,109 and 1,931 fps.
+- `coreBench` and `testPerformance` still drive `stepCpuCycle`, so they measure the
+  reference core.
+
+### Regression evidence
+
+- `romVerify` fingerprints cover every RGB frame, every audio sample and a save
+  state every 60 frames. Baseline and candidate match for 19 homebrew ROMs over
+  900 NTSC frames and 300 PAL frames, and for 290 accuracy-test ROMs over 600
+  frames. Four of the 290 stop with the same exception on both builds.
+- `BatchedCoreDifferentialTest` compares save state, audio and frames after random
+  cycle budgets in random programs. A one-off run of 6,000 programs per change
+  found an MMC3 IRQ sampled late during `$2002` polling, which no ROM had shown;
+  the fix has its own regression test.
+- Mesen2 comparisons were not run. The evidence shows equality with the previous
+  core, not hardware accuracy.
+
+### Remaining opportunities
+
+| Opportunity | Constraint |
+| --- | --- |
+| Opt in more mappers, starting with 69, 5, 9, 10, 19 and the VRC family. | CPU-cycle IRQ counters need an event predictor; CHR latches and nametable overrides make PPU reads stateful. |
+| Handle DMC DMA inside a batch. Each fetch currently costs about 12 cycles on the reference core and then misaligns tile rendering. | Preserve the write-cycle retry, OAM DMA overlap and stall save state. |
+| Render partial tiles after a mid-line catch-up without falling back to dots. | Preserve shift registers and A12 edges at the exact dot. |
+| Batch the pre-render line. | Vertical scroll copy, flag clears and the NTSC odd-frame skip. |
+
+## Homebrew benchmark ROMs
+
+None of these files is in the repository. Download them from the listed source and
+keep them outside the checkout. "Not confirmed" means that the author offers the
+file as a free download but no licence for the ROM was found; do not
+redistribute those.
+
+| ROM | Mapper | Source | Licence |
+| --- | --- | --- | --- |
+| Thwaite 0.03 | 0 | [pineight.com](https://pineight.com/nes/) | GPL-3.0-or-later |
+| Concentration Room 0.02 (`croom`) | 0 | [pineight.com](https://pineight.com/nes/) | GPL-3.0-or-later |
+| RHDE (`rhde`) | 0 | [pineight.com](https://pineight.com/nes/) | Not confirmed |
+| Holy Diver Batman (`hdbm-master`) | 69 | [pineight.com](https://pineight.com/nes/) | Not confirmed |
+| Alter Ego | 0 | [shiru.untergrund.net](https://shiru.untergrund.net/software.shtml) | Freeware, not public domain |
+| Lan Master | 0 | [shiru.untergrund.net](https://shiru.untergrund.net/software.shtml) | Not confirmed |
+| Zooming Secretary | 0 | [shiru.untergrund.net](https://shiru.untergrund.net/software.shtml) | Creative Commons; variant not confirmed |
+| Chase | 0 | [shiru.untergrund.net](https://shiru.untergrund.net/software.shtml) | Not confirmed |
+| HEOHdemo | 4 | [shiru.untergrund.net](https://shiru.untergrund.net/software.shtml) | Not confirmed |
+| From Below 1.0.0 | 0 | [mhughson/mbh-firstnes](https://github.com/mhughson/mbh-firstnes) | Not confirmed |
+| nes15 1.0.0 (NTSC and PAL) | 0 | [nes-test-roms](https://github.com/christopherpow/nes-test-roms) | BSD-style |
+| spritecans 2011 | 0 | [nes-test-roms](https://github.com/christopherpow/nes-test-roms) | Free to spread, per its readme |
+| 240p Test Suite (`240pee`) | 2 | [nes-test-roms](https://github.com/christopherpow/nes-test-roms) | Not confirmed |
+| BladeBuster, high-hopes, max-300 | 4 | [nes-test-roms](https://github.com/christopherpow/nes-test-roms), `other/` | Not confirmed |
+| Duelito | 0 | [nes-test-roms](https://github.com/christopherpow/nes-test-roms), `other/` | Not confirmed |
+| Quantum Disco Brothers | 3 | [nes-test-roms](https://github.com/christopherpow/nes-test-roms), `other/` | Not confirmed |
+
+[Nova the Squirrel](https://github.com/NovaSquirrel/novathesquirrel) (GPL-3.0) and
+[Super Tilt Bro](https://github.com/sgadrat/super-tilt-bro) (WTFPL) are open source
+but need to be built first; neither was benchmarked.
+
+Measure, then check for regressions against the base commit:
+
+```bash
+./gradlew romBench -Prom=/path/to/roms -Pframes=600 -Pwarmup=3000
+./gradlew romVerify -Prom=/path/to/roms -Pframes=900 -Pgolden=/path/to/golden.txt
+```
+
+`romVerify` records the golden file when it does not exist and compares otherwise.
+To record on a base commit that predates the task, copy `RomBenchmark.kt` there and
+replace its `runFrame` call with a `stepCpuCycle` loop.
 
 ## Measurements
 

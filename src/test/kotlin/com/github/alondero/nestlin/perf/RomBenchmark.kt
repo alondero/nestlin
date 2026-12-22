@@ -17,6 +17,7 @@ import kotlin.io.path.name
 object RomBenchmark {
     private const val STATE_INTERVAL = 60
     private const val REGION_PROPERTY = "nestlin.bench.region"
+    private const val REWIND_PROPERTY = "nestlin.bench.rewind"
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -149,7 +150,7 @@ object RomBenchmark {
 
     private fun boot(rom: Path): Nestlin {
         val emu = Nestlin()
-        emu.config.rewindEnabled = false
+        emu.config.rewindEnabled = java.lang.Boolean.getBoolean(REWIND_PROPERTY)
         emu.config.regionOverride = System.getProperty(REGION_PROPERTY)?.let(Region::valueOf)
         emu.loadBytes(Files.readAllBytes(rom), rom.name.substringBeforeLast('.'))
         emu.powerReset()

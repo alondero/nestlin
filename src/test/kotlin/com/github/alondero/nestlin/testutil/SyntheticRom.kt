@@ -3,28 +3,24 @@ package com.github.alondero.nestlin.testutil
 import kotlin.random.Random
 
 object SyntheticRom {
-    private const val HEADER = 16
-
     val BATCHED_MAPPERS = listOf(0, 1, 2, 3, 4, 7, 11, 66, 71, 206)
 
-    fun image(mapper: Int, seed: Int, chrRam: Boolean = false, prg: (ByteArray, Random) -> Unit = { bytes, random -> random.nextBytes(bytes) }): ByteArray {
+    fun image(
+        id: Int,
+        seed: Int,
+        chrRam: Boolean = false,
+        program: (ByteArray, Random) -> Unit = { bytes, random -> random.nextBytes(bytes) },
+    ): ByteArray = testRom {
         val random = Random(seed)
-        val prgBanks = if (mapper == 0 || mapper == 3) 2 else 8
-        val chrBanks = when {
+        mapper = id
+        verticalMirroring = seed and 1 != 0
+        prgKb = if (id == 0 || id == 3) 32 else 128
+        chrKb = when {
             chrRam -> 0
-            mapper == 0 -> 1
-            else -> 4
+            id == 0 -> 8
+            else -> 32
         }
-        val program = ByteArray(prgBanks * 0x4000)
-        prg(program, random)
-        val rom = ByteArray(HEADER + program.size + chrBanks * 0x2000)
-        byteArrayOf('N'.code.toByte(), 'E'.code.toByte(), 'S'.code.toByte(), 0x1A).copyInto(rom)
-        rom[4] = prgBanks.toByte()
-        rom[5] = chrBanks.toByte()
-        rom[6] = ((mapper and 0x0F) shl 4 or (seed and 1)).toByte()
-        rom[7] = (mapper and 0xF0).toByte()
-        program.copyInto(rom, HEADER)
-        random.nextBytes(chrBanks * 0x2000).copyInto(rom, HEADER + program.size)
-        return rom
+        program(prg, random)
+        random.nextBytes(chr)
     }
 }
