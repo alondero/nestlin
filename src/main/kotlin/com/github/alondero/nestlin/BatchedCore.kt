@@ -321,10 +321,9 @@ internal class BatchedCore(private val nes: Nestlin) {
             address < 0x4000 -> accessPpu { memory[address] }
             address < 0x4020 -> {
                 loopChanged = true
-                syncPpu(now + 1)
+                if (address == 0x4016 || address == 0x4017) return memory[address].toUnsignedInt()
                 syncApu(now + 1)
                 val value = memory[address].toUnsignedInt()
-                schedulePpu()
                 scheduleApu()
                 sampleInterruptLines()
                 return value

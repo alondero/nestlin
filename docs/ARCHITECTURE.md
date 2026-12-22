@@ -21,6 +21,8 @@ ROM path
 
 `Nestlin` owns orchestration and the emulation seam. `session/` owns loaded-ROM identity, timing, run-loop lifecycle, rewind, and optional RetroAchievements coordination. `RunLoop` owns wall-clock pacing; CPU, PPU, APU, and mapper code must not invent a second pacing loop.
 
+`Nestlin.advance` is the production entry point. It uses `BatchedCore` to run whole instructions and bring the PPU, APU and mapper up to date only at cycles where they can be observed. `Nestlin.stepCpuCycle` is the cycle-stepped reference core; `BatchedCore` hands over to it for anything it does not model, and the two must stay bit-identical. See [ADR-0014](adr/0014-batched-execution-core.md).
+
 ## Subsystem ownership
 
 | Area | Package/files | Owns | Does not own |
