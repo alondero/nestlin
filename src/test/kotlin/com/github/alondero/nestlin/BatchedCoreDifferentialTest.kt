@@ -68,6 +68,27 @@ class BatchedCoreDifferentialTest {
     }
 
     @Test
+    fun `zapper polled mid frame sees the beam where the reference core has it`() {
+        val body = intArrayOf(
+            0xA9, 0x00, 0x8D, 0x00, 0x20, 0x8D, 0x01, 0x20,
+            0xA9, 0x3F, 0x8D, 0x06, 0x20, 0xA9, 0x00, 0x8D, 0x06, 0x20, 0xA9, 0x30, 0x8D, 0x07, 0x20,
+            0xA9, 0x00, 0x8D, 0x06, 0x20, 0x8D, 0x06, 0x20,
+            0xAD, 0x17, 0x40, 0x9D, 0x00, 0x02, 0x29, 0x08, 0xD0, 0x03, 0xEE, 0x00, 0x03, 0xE8, 0x4C, 0x5F, 0x80,
+        )
+        for (region in listOf(Region.NTSC, Region.PAL)) {
+            for (padding in 0 until 8) {
+                val rom = SyntheticRom.image(0, padding) { prg, random ->
+                    writeProgram(prg, random, 0)
+                    for (bank in prg.indices step BANK) {
+                        body.forEachIndexed { index, byte -> prg[bank + 0x40 + index] = byte.toByte() }
+                    }
+                }
+                compare(rom, region, Random(padding), "zapper $padding $region", ::attachZapper)
+            }
+        }
+    }
+
+    @Test
     fun `scanline interrupt raised while polling status is taken on time`() {
         val poll = intArrayOf(0x2C, 0x02, 0x20, 0x10, 0xFB, 0x4C, 0x40, 0x80)
         for (padding in 0 until 24) {
@@ -87,12 +108,24 @@ class BatchedCoreDifferentialTest {
 
     private fun compare(mapper: Int, region: Region, seed: Int) {
         val rom = SyntheticRom.image(mapper, seed * 1_000 + mapper, program = { prg, random -> writeProgram(prg, random, mapper) })
-        compare(rom, region, Random(seed), "mapper $mapper $region seed $seed")
+        val devices: (Nestlin) -> Unit = if (seed and 1 == 0) { _ -> } else ::attachZapper
+        compare(rom, region, Random(seed), "mapper $mapper $region seed $seed", devices)
     }
 
-    private fun compare(rom: ByteArray, region: Region, random: Random, label: String) {
-        val batched = boot(rom, region)
-        val reference = boot(rom, region)
+    private fun attachZapper(nes: Nestlin) {
+        nes.memory.useZapper(1)
+        nes.memory.setZapperProviders(trigger = { false }, light = { nes.ppu.aimBrightness(128, 120) > 0 })
+    }
+
+    private fun compare(
+        rom: ByteArray,
+        region: Region,
+        random: Random,
+        label: String,
+        attachDevices: (Nestlin) -> Unit = {},
+    ) {
+        val batched = boot(rom, region).also(attachDevices)
+        val reference = boot(rom, region).also(attachDevices)
         val batchedAudio = ShortArray(batched.getAudioBufferCapacity())
         val referenceAudio = ShortArray(batchedAudio.size)
         var cycles = 0L

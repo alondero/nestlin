@@ -113,6 +113,9 @@ Limits:
   cycle budgets in random programs. A one-off run of 6,000 programs per change
   found an MMC3 IRQ sampled late during `$2002` polling, which no ROM had shown;
   the fix has its own regression test.
+- Code review found that a Zapper read of `$4017` used stale PPU state. The ROM runs
+  use gamepads only, so they could not show it. Half of the random programs now run
+  with a Zapper attached, and a dedicated test polls it mid-frame.
 - Mesen2 comparisons were not run. The evidence shows equality with the previous
   core, not hardware accuracy.
 

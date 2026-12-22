@@ -35,7 +35,7 @@ class NesInterruptController(
     var nmiArmed: Boolean = false
         private set
 
-    internal fun samples(nmiSource: NmiSource): Boolean = this.nmiSource === nmiSource && irqSources.size == 2 &&
+    internal fun hasStandardWiring(nmiSource: NmiSource): Boolean = this.nmiSource === nmiSource && irqSources.size == 2 &&
         irqSources[0] is MapperIrqSource && irqSources[1] is ApuIrqSource
 
     override fun pendingInterrupt(idle: Boolean, interruptDisable: Boolean): InterruptKind? {

@@ -4,6 +4,7 @@ import com.github.alondero.nestlin.cpu.NesInterruptController
 import com.github.alondero.nestlin.gamepak.BankWindows
 import com.github.alondero.nestlin.gamepak.Mapper
 import com.github.alondero.nestlin.gamepak.ScanlineCounter
+import com.github.alondero.nestlin.input.InputDevice
 
 internal class BatchedCore(private val nes: Nestlin) {
     private val cpu = nes.cpu
@@ -94,7 +95,7 @@ internal class BatchedCore(private val nes: Nestlin) {
     private fun enterBatch(): Boolean {
         if (!cpu.readyForBatch || !hardwareSupportsBatching()) return false
         val interrupts = cpu.interruptController as? NesInterruptController ?: return false
-        if (interrupts.nmiArmed || !interrupts.samples(registers)) return false
+        if (interrupts.nmiArmed || !interrupts.hasStandardWiring(registers)) return false
         scanlineCounter = windows.scanlineCounter
         return refreshWindows()
     }
@@ -162,8 +163,8 @@ internal class BatchedCore(private val nes: Nestlin) {
         return ppuCycles - 1 + (dots * 10 - nes.ppuDotCredit + rate - 1) / rate
     }
 
-    private fun after(origin: Int, cycles: Int): Int =
-        if (cycles == Int.MAX_VALUE) Int.MAX_VALUE else origin + cycles - 1
+    private fun cycleOfApuTick(origin: Int, ticks: Int): Int =
+        if (ticks == Int.MAX_VALUE) Int.MAX_VALUE else origin + ticks - 1
 
     private fun schedulePpu() {
         lullEnd = if (ppu.inVBlankLull) cycleOfDot(ppu.dotsUntilPreRender()) else 0
@@ -180,8 +181,8 @@ internal class BatchedCore(private val nes: Nestlin) {
 
     private fun scheduleApu() {
         val fetch = apu.cyclesUntilDmcFetch()
-        apuEvent = after(apuCycles, apu.cyclesUntilFrameIrq())
-        if (fetch != Int.MAX_VALUE) apuEvent = minOf(apuEvent, after(apuCycles, fetch) - LONGEST_INSTRUCTION)
+        apuEvent = cycleOfApuTick(apuCycles, apu.cyclesUntilFrameIrq())
+        if (fetch != Int.MAX_VALUE) apuEvent = minOf(apuEvent, cycleOfApuTick(apuCycles, fetch) - LONGEST_INSTRUCTION)
         updateHorizon()
     }
 
@@ -197,7 +198,7 @@ internal class BatchedCore(private val nes: Nestlin) {
 
     private fun mustStopBefore(cycle: Int): Boolean =
         cycleOfDot(ppu.dotsUntilFrameEnd()) - LONGEST_INSTRUCTION <= cycle ||
-            apu.cyclesUntilDmcFetch().let { it != Int.MAX_VALUE && after(apuCycles, it) - LONGEST_INSTRUCTION <= cycle }
+            apu.cyclesUntilDmcFetch().let { it != Int.MAX_VALUE && cycleOfApuTick(apuCycles, it) - LONGEST_INSTRUCTION <= cycle }
 
     private fun runBatch(cycles: Int): Int {
         now = 0
@@ -321,7 +322,8 @@ internal class BatchedCore(private val nes: Nestlin) {
             address < 0x4000 -> accessPpu { memory[address] }
             address < 0x4020 -> {
                 loopChanged = true
-                if (address == 0x4016 || address == 0x4017) return memory[address].toUnsignedInt()
+                if (address == 0x4016) return readPort(address, memory.port1)
+                if (address == 0x4017) return readPort(address, memory.port2)
                 syncApu(now + 1)
                 val value = memory[address].toUnsignedInt()
                 scheduleApu()
@@ -330,6 +332,15 @@ internal class BatchedCore(private val nes: Nestlin) {
             }
         }
         return if (address < 0x4000) lastDeviceByte else memory[address].toUnsignedInt()
+    }
+
+    private fun readPort(address: Int, device: InputDevice): Int {
+        if (device.readObservesPpu) {
+            syncPpu(now + 1)
+            schedulePpu()
+            sampleInterruptLines()
+        }
+        return memory[address].toUnsignedInt()
     }
 
     private var lastDeviceByte = 0
