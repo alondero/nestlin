@@ -32,7 +32,7 @@ class Nestlin {
     var regionConfig: RegionConfig = RegionConfig.NtscDefault
         private set
 
-    private var ppuDotCredit: Int = 0
+    internal var ppuDotCredit: Int = 0
 
     private val rewindSerializationScratch = SaveState.SerializationScratch()
 
@@ -41,6 +41,8 @@ class Nestlin {
 
     @Volatile
     internal var preFrameCaptureHook: (() -> Unit)? = null
+
+    private val batchedCore by lazy { BatchedCore(this) }
 
     internal val runLoop: RunLoop by lazy {
         RunLoop(
@@ -229,6 +231,15 @@ class Nestlin {
         }
         apu.tick()
         cpu.tick()
+    }
+
+    fun advance(maxCycles: Int): Int = batchedCore.advance(maxCycles)
+
+    fun runFrame() {
+        ppu.frameJustCompleted()
+        do {
+            batchedCore.advance(Int.MAX_VALUE)
+        } while (!ppu.frameJustCompleted())
     }
 
     fun start() = runLoop.start()

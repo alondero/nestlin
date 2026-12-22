@@ -85,6 +85,14 @@ class VramAddress {
         fineYScroll = (addr shr 12) and 0x07
     }
 
+    internal fun setAddress(address: Int) {
+        coarseXScroll = address and 0x1F
+        coarseYScroll = (address shr 5) and 0x1F
+        horizontalNameTable = (address and 0x400) != 0
+        verticalNameTable = (address and 0x800) != 0
+        fineYScroll = (address shr 12) and 0x07
+    }
+
     infix operator fun plusAssign(vramAddressIncrement: Int) {
         increment(vramAddressIncrement)
     }

@@ -98,6 +98,26 @@ class FrameCounter {
         return Result(quarterFrameClock, halfFrameClock, irq, resetClock)
     }
 
+    internal fun cyclesUntilEvent(): Int {
+        val sequence = if (mode == Mode.FOUR_STEP) fourStepSequence else fiveStepSequence
+        var next = maxCycles() - cyclesSinceReset
+        if (step < sequence.size) next = minOf(next, sequence[step] - cyclesSinceReset)
+        if (pendingMode != null) next = minOf(next, cyclesToReset)
+        return next
+    }
+
+    internal fun cyclesUntilIrq(): Int = when {
+        pendingMode != null -> cyclesToReset
+        irqInhibit || mode != Mode.FOUR_STEP -> Int.MAX_VALUE
+        step <= 3 -> fourStepSequence[3] - cyclesSinceReset
+        else -> maxCycles() - cyclesSinceReset
+    }
+
+    internal fun skipQuietCycles(cycles: Int) {
+        cyclesSinceReset += cycles
+        if (pendingMode != null) cyclesToReset -= cycles
+    }
+
     fun write4017(value: Byte, cpuCycle: Int): Boolean {
         val newMode = if (value.isBitSet(7)) Mode.FIVE_STEP else Mode.FOUR_STEP
         irqInhibit = value.isBitSet(6)

@@ -126,6 +126,11 @@ class PpuAddressedMemory : NmiSource {
         objectAttributeMemory.loadState(input)
     }
 
+    internal fun statusReadIsIdempotent(): Boolean {
+        val value = ((status.register.toInt() and 0xE0) or (openBus.toInt() and 0x1F)).toSignedByte()
+        return !writeToggle && !nmiOccurred && !status.vBlankStarted() && openBus == value
+    }
+
     fun peek(register: Int): Byte = when (register and 7) {
         0 -> openBus
         1 -> openBus

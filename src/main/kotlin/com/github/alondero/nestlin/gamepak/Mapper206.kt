@@ -72,6 +72,27 @@ class Mapper206(private val gamePak: GamePak) : Mapper {
         }
     }
 
+    override fun bankWindows(): BankWindows? = windows
+
+    private val windows = object : BankWindows {
+        override val prgData: ByteArray get() = programRom
+        override val chrData: ByteArray get() = requireNotNull(chrMemory.backing)
+        override fun prgOffset(slot: Int): Int {
+            val bank = when (slot) {
+                0 -> prgBank6
+                1 -> prgBankA
+                2 -> (prgBankCount - 2).coerceAtLeast(0)
+                else -> (prgBankCount - 1).coerceAtLeast(0)
+            }
+            return (bank * 0x2000) % programRom.size
+        }
+        override fun chrOffset(page: Int): Int {
+            if (chrRom.isEmpty()) return page * 0x400
+            val bank = if (page < 4) (chrBanks[page shr 1] and 0xFE) + (page and 1) else chrBanks[page - 2]
+            return (bank * 0x400) % chrRom.size
+        }
+    }
+
     override fun ppuRead(address: Int): Byte {
         val maskedAddress = address and 0x1FFF
 

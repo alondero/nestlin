@@ -81,6 +81,30 @@ class Cpu(
         get() = activeInstruction || activeInterrupt || activeReset ||
             oamDmaActive || genericStallCycles > 0
 
+    internal val readyForBatch: Boolean
+        get() = !executionInFlight && _workCyclesLeft <= 0 && logger == null &&
+            instructionTrace == null && !traceAfterVBlank
+
+    internal val oamDmaCyclesLeft: Int
+        get() = if (oamDmaActive && oamDmaIndex == 0 && oamDmaReading) oamDmaDummyCycles + 512 else 0
+
+    internal val oamDmaSourcePage: Int get() = oamDmaPage
+
+    internal fun completeOamDma(cycles: Int, lastByte: Byte) {
+        _cycleCount += cycles
+        oamDmaDummyCycles = 0
+        oamDmaIndex = 256
+        oamDmaReading = true
+        oamDmaBuffer = lastByte
+        oamDmaActive = false
+        _workCyclesLeft = 0
+    }
+
+    internal fun commitBatch(cycles: Int, instructions: Int) {
+        _cycleCount += cycles
+        instructionCount += instructions
+    }
+
     fun getCurrentPc(): Short = registers.programCounter
 
     private val resetSequenceCycles = 7

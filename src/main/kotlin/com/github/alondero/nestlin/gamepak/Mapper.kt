@@ -28,6 +28,8 @@ interface Mapper {
 
     fun tickCpuCycle() {}
 
+    fun bankWindows(): BankWindows? = null
+
     fun expansionAudioChannels(): List<ExpansionAudioChannel> = emptyList()
 
     fun snapshot(): MapperStateSnapshot? = null

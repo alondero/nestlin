@@ -61,6 +61,19 @@ class NoiseChannel {
         }
     }
 
+    internal fun clockTimer(clocks: Int) {
+        var remaining = clocks
+        while (remaining > 0) {
+            if (timerCounter > remaining) {
+                timerCounter -= remaining
+                return
+            }
+            remaining -= maxOf(timerCounter, 1)
+            timerCounter = 1
+            clockTimer()
+        }
+    }
+
     fun clockEnvelope() {
         envelope.clock()
     }
