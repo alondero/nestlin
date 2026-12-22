@@ -17,7 +17,10 @@ class Mapper11(private val gamePak: GamePak) : Mapper {
         return value.toUnsignedInt() and romByte
     }
 
+    override var dataBus: Byte = 0
+
     override fun cpuRead(address: Int): Byte {
+        if (address < 0x8000) return dataBus
         return programRom[(prgBank * 0x8000 + (address - 0x8000)) % programRom.size]
     }
 

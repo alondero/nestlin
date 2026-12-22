@@ -12,18 +12,18 @@ class Mapper66(private val gamePak: GamePak) : Mapper {
     private var prgBank = 0
     private var chrBank = 0
 
-    private val prgBankCount = programRom.size / 0x8000
+    private val prgBankCount = (programRom.size / 0x8000).coerceAtLeast(1)
 
     private fun applyBusConflict(address: Int, value: Byte): Int {
         val bankOffset = (prgBank % prgBankCount) * 0x8000
-        val romByte = programRom[bankOffset + (address - 0x8000)].toUnsignedInt()
+        val romByte = programRom[(bankOffset + (address - 0x8000)) % programRom.size].toUnsignedInt()
         return value.toUnsignedInt() and romByte
     }
 
     override fun cpuRead(address: Int): Byte {
         if (address < 0x8000) return 0
         val bankOffset = (prgBank % prgBankCount) * 0x8000
-        return programRom[bankOffset + (address - 0x8000)]
+        return programRom[(bankOffset + (address - 0x8000)) % programRom.size]
     }
 
     override fun cpuWrite(address: Int, value: Byte) {
