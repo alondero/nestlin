@@ -65,6 +65,13 @@ class ScanlineCounter {
 
     fun isIrqPending(): Boolean = irqPending
 
+    internal fun clocksUntilIrq(): Int = when {
+        !irqEnabled || irqPending -> Int.MAX_VALUE
+        reloadPlusOne -> 1
+        irqReload || irqCounter == 0 -> irqLatch + 1
+        else -> irqCounter
+    }
+
     fun acknowledgeIrq() {
         irqPending = false
     }

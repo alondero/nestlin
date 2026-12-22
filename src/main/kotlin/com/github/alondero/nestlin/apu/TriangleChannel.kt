@@ -56,6 +56,20 @@ class TriangleChannel {
         }
     }
 
+    internal fun clockTimer(clocks: Int) {
+        if (timerCounter >= clocks) {
+            timerCounter -= clocks
+            return
+        }
+        val remaining = clocks - timerCounter - 1
+        val length = timerPeriod + 1
+        val reloads = 1 + remaining / length
+        timerCounter = timerPeriod - remaining % length
+        if (lengthCounter.value > 0 && linearCounter > 0) {
+            sequenceStep = (sequenceStep + reloads) and 0x1F
+        }
+    }
+
     fun clockLinearCounter() {
         if (linearCounterReloadFlag) {
             linearCounter = linearCounterReload

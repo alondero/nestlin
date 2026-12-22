@@ -30,7 +30,7 @@ class Memory : DmaPort {
 
     var cpuBusObserver: ((CpuBusAccess) -> Unit)? = null
 
-    private val internalRam = ByteArray(0x800)
+    internal val internalRam = ByteArray(0x800)
     internal val cheatEngine = CheatEngine()
     val ppuAddressedMemory = PpuAddressedMemory()
 

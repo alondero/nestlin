@@ -31,5 +31,7 @@ object NesPalette {
 
     fun getRgb(index: Int): Int = colors[index and 0x3F]
 
+    internal fun emphasised(emphasis: Int): IntArray = emphasisTable[emphasis and 0x7]
+
     fun getRgb(index: Int, emphasis: Int): Int = emphasisTable[emphasis and 0x7][index and 0x3F]
 }

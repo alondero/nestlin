@@ -32,12 +32,17 @@ class Apu(private val dmaPort: DmaPort) {
 
     private val EXPANSION_GAIN = 0.15
 
+    private var sampleClock = SampleClock(SAMPLE_RATE / Region.NTSC.cpuFrequencyHz)
+    private val queuedSamples = ShortArray(256)
+    private var queuedSampleCount = 0
+
     var region: Region = Region.NTSC
         set(value) {
             field = value
             frameCounter.region = value
             noise.region = value
             dmc.region = value
+            sampleClock = SampleClock(SAMPLE_RATE / cpuFreq)
         }
 
     private val cpuFreq: Double get() = region.cpuFrequencyHz
@@ -97,7 +102,76 @@ class Apu(private val dmaPort: DmaPort) {
         }
     }
 
+    internal fun cyclesUntilDmcFetch(): Int = dmc.cyclesUntilFetch()
+
+    internal fun cyclesUntilFrameIrq(): Int = if (frameIrq) Int.MAX_VALUE else frameCounter.cyclesUntilIrq()
+
+    internal fun advance(cycles: Int) {
+        var remaining = cycles
+        if (expansionChannels.isNotEmpty()) {
+            while (remaining-- > 0) tick()
+            return
+        }
+        while (remaining > 0) {
+            val quiet = minOf(
+                frameCounter.cyclesUntilEvent(),
+                frameCounter.maxCycles() - cpuCycleCounter,
+                dmc.cyclesUntilFetch(),
+            ) - 1
+            if (quiet <= 0) {
+                flushSamples()
+                tick()
+                remaining--
+            } else {
+                val span = minOf(quiet, remaining)
+                advanceQuietly(span)
+                remaining -= span
+            }
+        }
+        flushSamples()
+    }
+
+    private fun advanceQuietly(cycles: Int) {
+        frameCounter.skipQuietCycles(cycles)
+        var remaining = cycles
+        while (remaining > 0) {
+            val span = sampleClock.advance(cycleAccumulator, remaining)
+            val accumulator = sampleClock.phase
+            val halfRateClocks = ((cpuCycleCounter + span) shr 1) - (cpuCycleCounter shr 1)
+            cpuCycleCounter += span
+            pulse1.clockTimer(halfRateClocks)
+            pulse2.clockTimer(halfRateClocks)
+            noise.clockTimer(halfRateClocks)
+            triangle.clockTimer(span)
+            dmc.clockTimerWithoutFetch(span)
+            if (accumulator >= 1.0) {
+                cycleAccumulator = accumulator - 1.0
+                queueSample(mixSample())
+            } else {
+                cycleAccumulator = accumulator
+            }
+            remaining -= span
+        }
+    }
+
+    private fun queueSample(sample: Short) {
+        if (outputMuted) return
+        queuedSamples[queuedSampleCount++] = sample
+        if (queuedSampleCount == queuedSamples.size) flushSamples()
+    }
+
+    private fun flushSamples() {
+        if (queuedSampleCount == 0) return
+        audioBuffer.write(queuedSamples, queuedSampleCount)
+        queuedSampleCount = 0
+    }
+
     private fun mixAndBuffer() {
+        val sample = mixSample()
+        if (!outputMuted) audioBuffer.write(sample)
+    }
+
+    private fun mixSample(): Short {
         val pulse1Out = pulse1.output()
         val pulse2Out = pulse2.output()
         val triangleOut = triangle.output()
@@ -118,9 +192,7 @@ class Apu(private val dmaPort: DmaPort) {
         }
 
         val filtered = analogFilter.process(mixed)
-        val sample = (filtered * 32767.0).toInt().coerceIn(-32768, 32767).toShort()
-
-        if (!outputMuted) audioBuffer.write(sample)
+        return (filtered * 32767.0).toInt().coerceIn(-32768, 32767).toShort()
     }
 
     fun getAudioSamples(output: ShortArray): Int = audioBuffer.read(output)

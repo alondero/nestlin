@@ -456,6 +456,29 @@ tasks.register<JavaExec>("coreBench") {
          (project.findProperty("warmup") ?: "300").toString())
 }
 
+tasks.register<JavaExec>("romBench") {
+    group = "verification"
+    description = "Measures whole-frame latency for a ROM or a directory of ROMs, one JVM per ROM (-Prom=path)"
+    dependsOn("testClasses", copyNativeRa, writeNativeRaManifest)
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.github.alondero.nestlin.perf.RomBenchmark")
+    args("bench", (project.findProperty("rom") ?: "src/test/resources/nestest.nes").toString(),
+         (project.findProperty("frames") ?: "1200").toString(),
+         (project.findProperty("warmup") ?: "1200").toString())
+}
+
+tasks.register<JavaExec>("romVerify") {
+    group = "verification"
+    description = "Records or compares video/audio/state fingerprints for ROMs (-Prom=path -Pgolden=file)"
+    dependsOn("testClasses", copyNativeRa, writeNativeRaManifest)
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.github.alondero.nestlin.perf.RomBenchmark")
+    project.findProperty("region")?.let { systemProperty("nestlin.bench.region", it.toString()) }
+    args("verify", (project.findProperty("rom") ?: "src/test/resources/nestest.nes").toString(),
+         (project.findProperty("frames") ?: "600").toString(), "0")
+    project.findProperty("golden")?.let { args(it.toString()) }
+}
+
 tasks.register<JavaExec>("uiFrameBench") {
     group = "verification"
     description = "Measures JavaFX frame producer conversion, upload, allocation and delivery latency"
@@ -586,6 +609,8 @@ tasks.register("validateTaskGraph") {
             "diverge" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "opcodeBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "coreBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
+            "romBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
+            "romVerify" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "raBench" to listOf("writeNativeRaManifest", "copyNativeRa"),
             "bootcheck" to listOf("writeNativeRaManifest", "copyNativeRa"),
         )

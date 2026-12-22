@@ -16,6 +16,17 @@ class Mapper0(private val gamePak: GamePak) : Mapper {
     override fun cpuWrite(address: Int, value: Byte) {
     }
 
+    override fun bankWindows(): BankWindows? = windows
+
+    private val emptyChr = ByteArray(0x2000)
+
+    private val windows = object : BankWindows {
+        override val prgData: ByteArray get() = programRom
+        override val chrData: ByteArray get() = if (chrRom.isEmpty()) emptyChr else chrRom
+        override fun prgOffset(slot: Int): Int = if (prgBankCount == 1) (slot and 1) * 0x2000 else slot * 0x2000
+        override fun chrOffset(page: Int): Int = page * 0x400
+    }
+
     override fun ppuRead(address: Int): Byte {
         if (chrRom.isEmpty()) return 0
         return chrRom[address and 0x1FFF]

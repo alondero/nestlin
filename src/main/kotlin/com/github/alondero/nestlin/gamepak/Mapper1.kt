@@ -34,7 +34,10 @@ class Mapper1(private val gamePak: GamePak) : Mapper {
             return prgRam[address - 0x6000]
         }
         if (address < 0x8000) return 0
+        return programRom[prgIndex(address)]
+    }
 
+    private fun prgIndex(address: Int): Int {
         val prgMode = controlReg.toUnsignedInt() shr 2 and 0x03
         val lowWindow = address < 0xC000
         val offset = if (lowWindow) address - 0x8000 else address - 0xC000
@@ -56,7 +59,7 @@ class Mapper1(private val gamePak: GamePak) : Mapper {
                 else if (is512k) (outer or 0x0F) else (prgBankCount - 1)
             }
         }
-        return programRom[(bank * 0x4000 + offset) % programRom.size]
+        return (bank * 0x4000 + offset) % programRom.size
     }
 
     override fun cpuWrite(address: Int, value: Byte) {
@@ -98,24 +101,44 @@ class Mapper1(private val gamePak: GamePak) : Mapper {
         cpuCycle++
     }
 
+    override fun bankWindows(): BankWindows? = windows
+
+    private val windows = object : BankWindows {
+        override val prgData: ByteArray get() = programRom
+        override val chrData: ByteArray get() = requireNotNull(chrMemory.backing)
+        override fun prgOffset(slot: Int): Int {
+            val address = 0x8000 + slot * 0x2000
+            return prgIndex(address)
+        }
+        override fun chrOffset(page: Int): Int = chrIndex(page * 0x400)
+        override fun advanceCpuCycles(cycles: Int) {
+            cpuCycle += cycles
+        }
+    }
+
     override fun ppuRead(address: Int): Byte {
         if (chrRom.isEmpty()) {
             return chrMemory.read(address and 0x1FFF)
         }
+        return chrRom[chrIndex(address)]
+    }
+
+    private fun chrIndex(address: Int): Int {
+        if (chrRom.isEmpty()) return address and 0x1FFF
         val chrMode = if (controlReg.isBitSet(4)) 1 else 0
         return if (chrMode == 0) {
             val bankBase = (chrBank0 and 0x1E)
             val offset = address and 0x1FFF
             if (offset < 0x1000) {
-                chrRom[(bankBase * 0x1000 + offset) % chrRom.size]
+                (bankBase * 0x1000 + offset) % chrRom.size
             } else {
-                chrRom[(((bankBase + 1) * 0x1000) + (offset - 0x1000)) % chrRom.size]
+                (((bankBase + 1) * 0x1000) + (offset - 0x1000)) % chrRom.size
             }
         } else {
             if (address < 0x1000) {
-                chrRom[(chrBank0 * 0x1000 + address) % chrRom.size]
+                (chrBank0 * 0x1000 + address) % chrRom.size
             } else {
-                chrRom[(chrBank1 * 0x1000 + (address - 0x1000)) % chrRom.size]
+                (chrBank1 * 0x1000 + (address - 0x1000)) % chrRom.size
             }
         }
     }

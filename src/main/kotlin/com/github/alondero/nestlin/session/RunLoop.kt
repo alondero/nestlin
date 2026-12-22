@@ -38,10 +38,9 @@ class RunLoop(
                     nextSyncDeadlineNanos = clock.nowNanos()
                 }
                 RewindStateMachine.TickAction.STEP_NORMAL -> {
-                    nestlin.stepCpuCycle()
-                    ticksSinceLastSync++
+                    ticksSinceLastSync += nestlin.advance(TICKS_PER_SYNC_CHUNK - ticksSinceLastSync)
                     if (ticksSinceLastSync >= TICKS_PER_SYNC_CHUNK) {
-                        ticksSinceLastSync = 0
+                        ticksSinceLastSync -= TICKS_PER_SYNC_CHUNK
                         syncToWallClock()
                     }
                 }

@@ -75,14 +75,15 @@ class VramAddress {
     }
 
     fun increment(amount: Int) {
-        var addr = asAddress()
-        addr = (addr + amount) and 0x3FFF
+        setAddress((asAddress() + amount) and 0x3FFF)
+    }
 
-        coarseXScroll = addr and 0x1F
-        coarseYScroll = (addr shr 5) and 0x1F
-        horizontalNameTable = (addr shr 10).isBitSet(0)
-        verticalNameTable = (addr shr 10).isBitSet(1)
-        fineYScroll = (addr shr 12) and 0x07
+    internal fun setAddress(address: Int) {
+        coarseXScroll = address and 0x1F
+        coarseYScroll = (address shr 5) and 0x1F
+        horizontalNameTable = (address and 0x400) != 0
+        verticalNameTable = (address and 0x800) != 0
+        fineYScroll = (address shr 12) and 0x07
     }
 
     infix operator fun plusAssign(vramAddressIncrement: Int) {
