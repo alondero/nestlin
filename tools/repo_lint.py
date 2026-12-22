@@ -23,6 +23,13 @@ SECRET = re.compile(
 MACHINE_PATH = re.compile(rb"\b[A-Za-z]:\\{1,2}(?:src|Users|Media)\\|/home/alond\b|/Users/[a-z]+/")
 MACHINE_PATH_EXEMPT = ("tools/rom_info.py", "native/rcheevos/", "src/test/", "tools/repo_lint.py", "tools/test_repo_lint.py", "tools/tests/")
 
+AGENT_TEXT = re.compile(
+    r"(?:^|/)(?:AGENTS|CLAUDE|GEMINI|CONTEXT|SKILL)\.md$|(?:^|/)copilot-instructions\.md$"
+    r"|(?:^|/)\.(?:cursorrules|windsurfrules)$|^\.(?:agents|devin|cursor)/|^\.claude/(?:skills|agents|commands|rules|output-styles)/",
+    re.IGNORECASE,
+)
+AGENT_TEXT_BUDGET = {"AGENTS.md": 1024, "CLAUDE.md": 64}
+
 
 def problem(path: str, data: bytes) -> str | None:
     if path in ALLOWED_ROMS or path in ALLOWED_LOGS:
@@ -31,6 +38,13 @@ def problem(path: str, data: bytes) -> str | None:
         return "ROM, save, archive, log or key material must not be tracked"
     if path.startswith("build/") or Path(path).name == "CLAUDE.local.md":
         return "generated or machine-local file must not be tracked"
+    if AGENT_TEXT.search(path):
+        budget = AGENT_TEXT_BUDGET.get(path, 0)
+        if len(data) > budget:
+            return (
+                f"agent instructions use {len(data)} bytes of a {budget}-byte budget; enforce the rule in a lint or "
+                "test, or show it earns its context with the evaluation in docs/adr/0014-agent-instruction-budget.md"
+            )
     if SECRET.search(data) and not path.endswith("test_repo_lint.py"):
         return "looks like it contains a credential"
     if b"\0" not in data and not path.startswith(MACHINE_PATH_EXEMPT):

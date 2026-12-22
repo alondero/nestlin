@@ -12,9 +12,9 @@ Knowledge previously held in comments is handled by audience:
 
 - Hardware and architecture decisions that are hard to reverse or surprising without context belong in grouped ADRs under `docs/adr/`.
 - User-facing behaviour belongs in the user guide.
-- Contributor workflow and verification policy belong in the development and testing guides.
+- Contributor workflow belongs in the development guide; verification policy belongs in lints and tests.
 - Mapper support evidence belongs in `MAPPER_SUPPORT.md`.
-- Module ownership and current subsystem shape belong in `docs/ARCHITECTURE.md`.
+- Module ownership belongs in packages, types and architecture tests.
 - Incomplete or hacky implementations belong in tracked issues, not in apologetic comments.
 - Tests should communicate intent through descriptive names, fixtures, assertions, and failure messages.
 
@@ -44,4 +44,4 @@ The preferred end state is a zero-entry baseline, and the initial sweep reached 
 
 - ADR-0004 through ADR-0012 for the grouped decisions migrated out of source comments.
 - Issues #351 through #360 for hacky or incomplete implementations whose excuse comments were removed during the initial sweep.
-- `docs/DOCUMENTATION_STANDARDS.md`, `docs/ARCHITECTURE.md`, `docs/TESTING_STRATEGY.md`, and `MAPPER_SUPPORT.md`.
+- `docs/DEVELOPMENT.md` and `MAPPER_SUPPORT.md`.

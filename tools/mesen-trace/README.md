@@ -47,3 +47,14 @@ compares full state automatically); reach for these scripts when you need the
 
 When embedding any of this in Kotlin `"""..."""` strings: `$` interpolates — use `${'$'}`
 for literal `$`, **including inside Lua comments**.
+
+## Memory types and state keys
+
+Installed builds name memory types with a `nes` prefix that the published docs omit. Dump `emu.memType` when unsure.
+`nesDebug` and `nesPpuDebug` read the CPU and PPU buses without side effects; `nesMemory` and `nesPpuMemory` trigger them.
+Others: `nesSpriteRam`, `nesSecondarySpriteRam`, `nesPaletteRam`, `nesNametableRam`, `nesChrRom`, `nesChrRam`, `nesPrgRom`,
+`nesInternalRam`, `nesWorkRam`, `nesSaveRam`, `nesMapperRam`.
+
+`emu.getState()` keys include `cpu.pc`, `cpu.ps` (status), `cpu.cycleCount`, `ppu.scanline`, `ppu.cycle`,
+`ppu.frameCount` and `mapper.chrMemoryOffset0..63`. `emu.getPrgRomOffset(address)` returns the mapped PRG byte.
+For MMC3-style A12 clocks, watch `read` on `$0000-$1FFF` and look for rising address bit 12.

@@ -220,8 +220,7 @@ end-to-end assertion against this oracle. `opcodeBench` executes part of that
 segment, but its hashes compare with the original implementation and can preserve
 existing wrong behavior; lookup-only replay of all 8,991 bytes does not assert
 their semantics. [#334](https://github.com/alondero/nestlin/issues/334) tracks full
-oracle coverage and truncation failures. See the
-[testing strategy](TESTING_STRATEGY.md#cpu-oracle-coverage) for the current limits.
+oracle coverage and truncation failures.
 
 Opcode fixes currently need coordinated updates to the canonical `Opcodes`
 definitions, the independent `Logger.opcodeLog` formatters, and

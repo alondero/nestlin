@@ -62,6 +62,7 @@ A bytes-only load has no `.sav` path, but the service still sees the same unload
 
 ### UI presentation choices
 
+- UI frames pass through `RgbFrameBuffer`, which has three buffers: one owned by the producer, one holding the newest complete frame, and one owned by the display. Only role swaps hold the lock; conversion and upload happen outside it. A buffer must not be kept or read after its owner has given it back.
 - Canvas plus `GraphicsContext.isImageSmoothing = false` is the rendering path because JavaFX `ImageView.isSmooth` is unreliable on the Windows D3D pipeline. This preserves nearest-neighbour scaling across pipelines.
 - The memory editor polls visible rows at a fixed UI rate under ADR-0001 rather than observing every memory write.
 - Battery-backed RAM is flushed periodically rather than on every write. A crash can lose only the small interval, while normal write bursts do not cause repeated disk I/O.

@@ -26,6 +26,21 @@ class RepoLint(unittest.TestCase):
         self.assertIsNone(repo_lint.problem("src/main/kotlin/A.kt", b"class A"))
         self.assertIsNone(repo_lint.problem("src/test/resources/nestest.nes", b"NES\x1a"))
 
+    def test_agent_instructions_have_a_budget_and_no_second_home(self):
+        text = b"Prefer clarity.\n"
+        self.assertIsNone(repo_lint.problem("AGENTS.md", text))
+        self.assertIsNotNone(repo_lint.problem("AGENTS.md", text * 100))
+        for path in (
+            ".claude/skills/mapper/SKILL.md", ".claude/skills/mapper/notes.txt", ".agents/skills", ".cursor/rules/a.mdc",
+            ".devin/skills/r/SKILL.md", ".github/copilot-instructions.md", "CONTEXT.md", "src/AGENTS.md", ".cursorrules",
+        ):
+            self.assertIsNotNone(repo_lint.problem(path, text), path)
+        self.assertIsNone(repo_lint.problem(".claude/hooks/guard.py", text))
+
+    def test_claude_md_only_imports_the_canonical_file(self):
+        self.assertEqual("@AGENTS.md", (repo_lint.ROOT / "CLAUDE.md").read_text().strip())
+        self.assertFalse((repo_lint.ROOT / "AGENTS.md").is_symlink())
+
     def test_the_checkout_is_clean(self):
         self.assertEqual(0, repo_lint.main())
 
