@@ -2,24 +2,16 @@
 
 set -euo pipefail
 
-if git diff --cached --quiet -- \
-    '*.md' \
-    '*.yml' \
-    '*.yaml' \
-    'src/main/kotlin/com/github/alondero/nestlin/gamepak/GamePak.kt' \
-    'MAPPER_SUPPORT.md'; then
-    exit 0
-fi
-
 python_bin="${PYTHON:-python}"
 if ! command -v "$python_bin" >/dev/null 2>&1; then
     if command -v python3 >/dev/null 2>&1; then
         python_bin=python3
     else
-        echo "ERROR: documentation-relevant changes are staged but Python 3 was not found." >&2
+        echo "ERROR: the pre-commit lints need Python 3, which was not found." >&2
         echo "Install Python 3 or set PYTHON to its executable, then retry the commit." >&2
         exit 1
     fi
 fi
 
-exec "$python_bin" tools/docs_lint.py
+"$python_bin" tools/repo_lint.py
+"$python_bin" tools/docs_lint.py

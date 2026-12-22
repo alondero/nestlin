@@ -82,7 +82,7 @@ worktree without the ROM library or Mesen2. Skipping the steps below is exactly 
    ROM library needed. Prints `BOOTCHECK VERDICT: PASS|WARN|FAIL` from loaded/rendered/non-blank/
    banks-moved/NMI+IRQ signals. A **FAIL** ("did not boot to a picture") or a blank-screen **WARN**
    is a real bug — fix it before going further. A weak model claiming success without a PASS/WARN
-   here is the failure mode this gate exists to stop. (A `Stop` hook, `mapper-verify-guard.ps1`,
+   here is the failure mode this gate exists to stop. (A `Stop` hook, `.claude/hooks/guard.py`,
    blocks ending the session when a `gamepak/Mapper*.kt` is dirty and no bootcheck PASS/WARN or
    Mesen2 MATCH appears in the transcript — so cite the verdict.)
 2. **If bootcheck is not PASS, localise before guessing — `./gradlew diverge -Prom=<rom> -Pframe=60`.**

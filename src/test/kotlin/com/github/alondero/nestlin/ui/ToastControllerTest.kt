@@ -41,7 +41,7 @@ class ToastControllerTest {
     }
 
     @Test
-    fun `ERROR toast lives 2500ms — longer than INFO`() {
+    fun `ERROR toast lives 2500ms - longer than INFO`() {
         val c = ToastController()
         c.show("Save Failed: disk full", ToastSeverity.ERROR, nowMillis = 0L)
 
@@ -75,7 +75,7 @@ class ToastControllerTest {
     }
 
     @Test
-    fun `second show replaces the first — no queue, no flicker`() {
+    fun `second show replaces the first - no queue, no flicker`() {
         val c = ToastController()
         c.show("Loaded slot 1", ToastSeverity.INFO, nowMillis = 0L)
         c.show("Saved to slot 2", ToastSeverity.INFO, nowMillis = 50L)
@@ -86,7 +86,7 @@ class ToastControllerTest {
     }
 
     @Test
-    fun `replacement extends the visible window — new clock from latest show`() {
+    fun `replacement extends the visible window - new clock from latest show`() {
         val c = ToastController()
         c.show("Loaded slot 1", ToastSeverity.INFO, nowMillis = 0L)
         c.show("Saved to slot 2", ToastSeverity.INFO, nowMillis = 800L)

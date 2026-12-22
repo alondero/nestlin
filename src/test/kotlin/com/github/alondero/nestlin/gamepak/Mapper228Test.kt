@@ -151,7 +151,7 @@ class Mapper228Test {
     }
 
     @Test
-    fun `only value bits 0-1 affect the CHR bank — bits 2-7 are discarded`() {
+    fun `only value bits 0-1 affect the CHR bank - bits 2-7 are discarded`() {
         val m = newMapper()
         val addr = regAddr(chip = 0, page = 0, mode32 = true, chrHigh = 0x5)
         m.cpuWrite(addr, 0x02.toByte())

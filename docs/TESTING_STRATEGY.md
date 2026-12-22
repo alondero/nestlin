@@ -54,7 +54,7 @@ Today's regression net for rendering/mapper bugs is heavily weighted toward **pi
 
 ## 3. What Mesen2 actually gives us
 
-Sources: [Mesen API reference](https://www.mesen.ca/docs/apireference.html), [LuaDocumentation.json](https://github.com/SourMesen/Mesen2/blob/master/UI/Debugger/Documentation/LuaDocumentation.json) (canonical), local install at `X:\src\nestlin\tools\Mesen2\`.
+Sources: [Mesen API reference](https://www.mesen.ca/docs/apireference.html), [LuaDocumentation.json](https://github.com/SourMesen/Mesen2/blob/master/UI/Debugger/Documentation/LuaDocumentation.json) (canonical), local install at `MESEN2_PATH`.
 
 ### 3.1 Memory peek (the byte-level oracle we want)
 

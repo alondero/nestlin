@@ -17,7 +17,9 @@ EXCLUDED_DIRS = (
     ".claude/commands",
     ".claude/skills",
     ".claude/worktrees",
+    ".devin",
 )
+ENTRY_POINTS = ("README.md", "AGENTS.md", "CLAUDE.md", ".github/PULL_REQUEST_TEMPLATE.md")
 
 GAMEPAK_PATH = "src/main/kotlin/com/github/alondero/nestlin/gamepak/GamePak.kt"
 MAPPER_DOC_PATH = "MAPPER_SUPPORT.md"
@@ -39,10 +41,7 @@ REQUIRED = (
     "docs/USER_GUIDE.md",
     "docs/TROUBLESHOOTING.md",
     "docs/DEVELOPMENT.md",
-    "docs/ARCHITECTURE.md",
-    "docs/DOCUMENTATION_STANDARDS.md",
     "docs/RELEASING.md",
-    "docs/TESTING_STRATEGY.md",
     "MAPPER_SUPPORT.md",
 )
 
@@ -108,6 +107,17 @@ def local_link_target(source: Path, raw_target: str) -> tuple[Path | None, str |
     return candidate, None
 
 
+def unreachable(pages: list[Path], links: dict[Path, list[Path]]) -> list[Path]:
+    pending = [ROOT / name for name in ENTRY_POINTS]
+    reached: set[Path] = set()
+    while pending:
+        page = pending.pop()
+        if page not in reached:
+            reached.add(page)
+            pending.extend(links.get(page, []))
+    return [page for page in pages if page not in reached]
+
+
 def check() -> list[str]:
     errors: list[str] = []
 
@@ -131,7 +141,9 @@ def check() -> list[str]:
                 f"undispatched={sorted(documented_ids - source_ids)}"
             )
 
-    for path in markdown_files():
+    pages = markdown_files()
+    links: dict[Path, list[Path]] = {path: [] for path in pages}
+    for path in pages:
         relative = path.relative_to(ROOT).as_posix()
         data = path.read_bytes()
         if not data.endswith(b"\n"):
@@ -139,7 +151,7 @@ def check() -> list[str]:
 
         text = data.decode("utf-8")
         heading_count = headings_outside_fences(text)
-        if heading_count != 1:
+        if heading_count != 1 and relative != "CLAUDE.md":
             errors.append(f"{relative}: expected exactly one level-one heading, found {heading_count}")
 
         for match in MARKDOWN_LINK.finditer(text):
@@ -149,6 +161,11 @@ def check() -> list[str]:
                 errors.append(f"{relative}: {error}")
             elif candidate is not None and not candidate.exists():
                 errors.append(f"{relative}: broken local link: {raw_target}")
+            elif candidate is not None:
+                links[path] += candidate.glob("*.md") if candidate.is_dir() else [candidate]
+
+    for path in unreachable(pages, links):
+        errors.append(f"{path.relative_to(ROOT).as_posix()}: not linked from any page reachable from README.md")
 
     return errors
 

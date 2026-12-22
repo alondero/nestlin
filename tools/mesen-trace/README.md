@@ -2,13 +2,13 @@
 
 Checked-in versions of the four instruments that have historically cracked Nestlin's
 hardest bugs, so they never have to be rebuilt from scratch mid-debugging-session.
-All are verified against the installed **Mesen2 v2.1.1** (`X:\src\nestlin\tools\Mesen2\Mesen.exe`),
+All are verified against the installed **Mesen2 v2.1.1** (resolved from `MESEN2_PATH`),
 whose Lua API differs from the upstream docs — see "API reality" below.
 
 ## Invocation (headless, no display needed)
 
 ```
-X:\src\nestlin\tools\Mesen2\Mesen.exe --testRunner --doNotSaveSettings <script.lua> <absolute-rom-path.nes>
+<mesen2-executable> --testRunner --doNotSaveSettings <script.lua> <absolute-rom-path.nes>
 ```
 
 - ROM path **must be absolute** (Mesen's cwd is its install dir; relative paths silently fail to load — symptom: wall time > 10s).

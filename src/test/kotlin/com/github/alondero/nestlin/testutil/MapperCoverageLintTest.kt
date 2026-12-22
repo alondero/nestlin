@@ -39,7 +39,7 @@ class MapperCoverageLintTest {
 
         assertTrue(
             problems.isEmpty(),
-            "New mapper bookkeeping is incomplete (see the new-mapper skill, Step 2/Step 4):\n  " +
+            "New mapper bookkeeping is incomplete (dispatch arm plus support-matrix entry):\n  " +
                 problems.joinToString("\n  "),
         )
     }

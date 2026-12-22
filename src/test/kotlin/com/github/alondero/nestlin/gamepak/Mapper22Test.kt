@@ -257,7 +257,7 @@ class Mapper22Test {
 
 
     @Test
-    fun `address-pin decode uses the VRC4b swap (CPU A1→bit0, CPU A0→bit1)`() {
+    fun `address-pin decode uses the VRC4b swap (CPU A1-bit0, CPU A0-bit1)`() {
         val mapper = Mapper22(build(prgKb = 32, chrKb = 32))
         mapper.cpuWrite(0xB000, 0x07.toSignedByte())
         mapper.cpuWrite(0xB002, 0x01.toSignedByte())
